@@ -91,26 +91,6 @@ its message is not (Q3).
 - **WHEN** a typed refusal keeps its code but its message text differs from the record
 - **THEN** the result satisfies the contract
 
-### Requirement: Compatible modes, configuration, and distribution
-
-The Host Agent SHALL keep the documented standalone and platform serving
-modes, their bind and port defaults, the CLI entrypoints and configuration
-precedence, and the recorded launcher, installer, and release-artifact
-contracts. Native host execution support SHALL remain Linux and WSL2. A
-packaging change SHALL NOT silently change commands, environment names,
-artifact names, or client setup. Release artifact names and their SHA-256
-hashes are contract; the order of lines in `SHA256SUMS` is not (Q10). The
-first Rust release package is version 0.3.0 and carries the Rust catalog;
-publishing it, including to npm, stays a separate rollout step (D28).
-
-#### Scenario: Standalone defaults
-- **WHEN** an operator starts the agent with the documented standalone defaults
-- **THEN** it binds the documented loopback endpoint and keeps mutations denied by default
-
-#### Scenario: Platform defaults
-- **WHEN** an enrolled operator starts the platform mode with valid identity and credentials
-- **THEN** it uses the documented platform bind and port behavior without changing Platform ownership of intent or routing
-
 ### Requirement: Typed target and effect admission
 
 The Host Agent SHALL resolve tenant-scoped canonical resource URIs and resource
@@ -118,13 +98,15 @@ kinds before execution, apply the recorded authorization, approval, effect,
 and mutation gates as amended by the accepted decisions, and pass
 tool-specific arguments to the owning capability without guessing or
 rewriting IDs. `vm:` and `container:` targets SHALL remain distinct. No
-success result may be invented from a rejected or unknown target. The
-standalone mutation gate SHALL follow `standalone-read-only-gate` (decision
-D10): with mutations disabled it runs only tools whose effect is `read`.
+success result may be invented from a rejected or unknown target. A tool
+counts as `read` as `standalone-read-only-gate` (decision D10) decides; a
+call to any other tool SHALL be admitted only when the caller's own grant
+includes mutations, as `per-client-mutation-authority` (decision D55)
+decides.
 
 #### Scenario: Mutation gate remains closed
-- **WHEN** a standalone client calls a tool whose effect is not `read` while the explicit mutation gate is disabled
-- **THEN** Rust denies the call before side effects with the recorded typed error
+- **WHEN** a caller whose grant does not include mutations calls a tool whose effect is not `read`
+- **THEN** Rust denies the call before side effects with an error naming the grant that would admit it
 
 #### Scenario: Runtime kind differs
 - **WHEN** an operation requires a container but the canonical target resolves to a virtual machine
@@ -182,18 +164,6 @@ writer.
 - **WHEN** an existing Go state copy cannot be migrated and checked without loss or ambiguity
 - **THEN** Rust does not replace the production state writer and the Go data remains recoverable
 
-### Requirement: Host Agent and Platform ownership stays separate
-
-The Host Agent SHALL execute explicit typed assignments and report observed
-outcomes. Opute Platform and its LLM layer SHALL retain intent, authorization
-decisions, cross-host orchestration, target assignment, routing, and semantic
-claims about user-request completion. A successful Host Agent tool call SHALL
-NOT itself assert that a natural-language request was satisfied.
-
-#### Scenario: Tool call succeeds
-- **WHEN** a Host Agent tool returns a successful typed result
-- **THEN** Rust records the result and evidence without inventing a Platform or model-owned semantic completion decision
-
 ### Requirement: Cutover requires specification-based evidence
 
 The Go implementation SHALL remain the production owner until the Rust
@@ -201,8 +171,9 @@ implementation passes the Rust-only contract suites, the end-to-end journey
 gates on a production-like host, each of which names the requirements it
 proves, and the state-conversion and rollback evidence, and until the Host
 Agent, Platform, release, and deployment owners have reviewed it (Q13). The
-gates are e2e-1 to e2e-4; e2e-5 joins the set once a Platform staging identity
-exists and is recorded blocked until then. A missing or blocked gate SHALL be
+gates are e2e-1 to e2e-4; e2e-5, an external orchestrator client on a host
+configured by explicit settings, run in Platform staging, joins the set once a
+Platform staging identity exists and is recorded blocked until then. A missing or blocked gate SHALL be
 recorded as unverified or blocked, not converted into a pass. After cutover,
 Go SHALL stay installed and selectable for a rollback window of 5 minutes
 (D54).
@@ -215,3 +186,64 @@ Cutover and Go retirement SHALL be separate, reversible decisions.
 #### Scenario: Rollback window ends
 - **WHEN** Rust has served the full surface through the 5-minute rollback window and required evidence remains green
 - **THEN** the owner may make a separate decision to retire Go artifacts and registrations
+
+### Requirement: An interrupted plan or task reads back truthfully
+After a restart, the Host Agent SHALL report every plan run and task the
+previous process did not finish with one truthful status in every place it is
+read, and SHALL NOT resume, re-run or compensate it implicitly (D28, Q5).
+
+#### Scenario: Graceful stop with work in flight
+- **WHEN** the agent is stopped with SIGTERM while a plan runs or a task works, and then starts again
+- **THEN** the plan reads back `cancelled`, the task reads back `cancelled` through `tasks/get` and `get_operation`, and neither runs again
+
+#### Scenario: SIGKILL with work in flight
+- **WHEN** the agent is killed while a plan runs or a task works, and then starts again
+- **THEN** the plan reads back `unknown`, the task reads back `failed` through `tasks/get` and `get_operation`, and neither runs again
+
+### Requirement: Each task runs in its own workload unit
+The Host Agent SHALL name a `run_host_command` workload unit from the
+operation and the task that run it, so that two tasks never share a unit,
+and SHALL stop that unit when the workload is cancelled or times out, so
+that a task reported cancelled has no process left running (decision of
+2026-11-08, Q29).
+
+#### Scenario: Two tasks run the same command
+- **WHEN** two `run_host_command` tasks with the same command run at the same time
+- **THEN** each runs in a unit of its own and both start
+
+#### Scenario: A cancelled workload stops its unit
+- **WHEN** a `run_host_command` task is cancelled, by `tasks/cancel` or because the agent stops, while its command runs
+- **THEN** the agent stops the task's workload unit before it reports the task cancelled, and the command no longer runs
+
+#### Scenario: The same command after a restart
+- **WHEN** a task running a command was cancelled by an agent restart and a new task runs the same command after it
+- **THEN** the new task starts and completes normally
+
+### Requirement: The Host Agent knows no orchestrator
+
+The Host Agent SHALL execute explicit typed assignments and report observed
+outcomes, the same way for every client. Orchestrators, Opute Platform and its
+LLM layer included, SHALL retain intent, authorization decisions, cross-host
+orchestration, target assignment, routing, and semantic claims about
+user-request completion. A successful Host Agent tool call SHALL NOT itself
+assert that a natural-language request was satisfied.
+
+#### Scenario: Tool call succeeds
+- **WHEN** a Host Agent tool returns a successful typed result
+- **THEN** the agent records the result and evidence for whichever client called, without inventing a semantic completion decision
+
+### Requirement: Compatible configuration and distribution
+
+The Host Agent SHALL keep the single serving profile and its documented
+defaults (`platform-neutral-host-agent`), the CLI entrypoints and configuration
+precedence, and the recorded launcher, installer, and release-artifact
+contracts. Native host execution support SHALL remain Linux and WSL2. A
+packaging change SHALL NOT silently change commands, environment names,
+artifact names, or client setup. Release artifact names and their SHA-256
+hashes are contract; the order of lines in `SHA256SUMS` is not (Q10). The
+first Rust release package is version 0.3.0 and carries the Rust catalog;
+publishing it, including to npm, stays a separate rollout step (D28).
+
+#### Scenario: Profile defaults
+- **WHEN** an operator starts the agent with only an agent id and its authentication
+- **THEN** it binds the documented loopback endpoint and keeps mutations denied by default

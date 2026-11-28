@@ -1,0 +1,942 @@
+{
+ "atomic-provider-publication": {
+  "changes": [
+   "atomic-provider-family-publication"
+  ],
+  "requirements": {
+   "Failed provider publication preserves prior family owners": [],
+   "Successful publication retains existing exclusivity and affinity": []
+  },
+  "tests": []
+ },
+ "audit-retention": {
+  "changes": [
+   "audit-retention"
+  ],
+  "requirements": {
+   "Audit rows are kept within an age and a row bound": [
+    "e2e-6/e2e6.budget"
+   ],
+   "Finished operations follow the audit after their task's TTL": []
+  },
+  "tests": []
+ },
+ "bound-mcp-request-body": {
+  "changes": [
+   "bound-mcp-request-body"
+  ],
+  "requirements": {
+   "An MCP request body is read only up to its limit": [
+    "e2e-6/e2e6.pressure"
+   ]
+  },
+  "tests": [
+   "transport::mcp"
+  ]
+ },
+ "bound-relay-request-body": {
+  "changes": [
+   "bound-relay-request-body"
+  ],
+  "requirements": {
+   "A provider's MCP request body is read only up to its limit": [],
+   "The serving relay reads a request body only up to 32 MiB": [
+    "e2e-6/e2e6.pressure"
+   ]
+  },
+  "tests": []
+ },
+ "capability-input-schemas": {
+  "changes": [
+   "declare-read-inputs"
+  ],
+  "requirements": {
+   "A tool's published input schema declares every input it reads": [
+    "e2e-2/e2e2.host-ops",
+    "e2e-2/e2e2.incus"
+   ]
+  },
+  "tests": []
+ },
+ "capability-output-schemas": {
+  "changes": [
+   "nullable-output-schemas"
+  ],
+  "requirements": {
+   "A result the published output schema allows is not refused": [
+    "e2e-2/e2e2.host-ops"
+   ]
+  },
+  "tests": []
+ },
+ "capability-seam": {
+  "changes": [
+   "three-role-capability-seam"
+  ],
+  "requirements": {
+   "Built-in and external capabilities follow one architecture": [],
+   "Every capability has three verified roles": [],
+   "Provider families cannot reach built-in families": [],
+   "The rule applies from decision D14, with delivered capabilities revised before M8": [],
+   "The seam changes no observable contract": []
+  },
+  "tests": []
+ },
+ "child-process-environment": {
+  "changes": [
+   "child-process-environment"
+  ],
+  "requirements": {
+   "A child process never receives the agent's secrets": [
+    "e2e-6/e2e6.child-env",
+    "e2e-6/e2e6.child-env",
+    "e2e-6/e2e6.secret-sweep"
+   ]
+  },
+  "tests": []
+ },
+ "cli-operation-commands": {
+  "changes": [
+   "cli-operation-commands"
+  ],
+  "requirements": {
+   "CLI operation commands call the published tools": []
+  },
+  "tests": [
+   "app::with_local_server"
+  ]
+ },
+ "cloudflare-connector-token-file": {
+  "changes": [
+   "cloudflare-connector-token-file"
+  ],
+  "requirements": {
+   "A Cloudflare connector reads its run token from a private file": []
+  },
+  "tests": []
+ },
+ "cloudflare-null-arguments": {
+  "changes": [
+   "refuse-null-cloudflare-tunnel-arguments"
+  ],
+  "requirements": {
+   "Null arguments to a host-tunnel operation are refused without ending the provider": [],
+   "The difference stays explicit in evidence": []
+  },
+  "tests": []
+ },
+ "cloudflare-tunneling": {
+  "changes": [
+   "tunnel-cname-keeps-other-records"
+  ],
+  "requirements": {
+   "A tunnel's CNAME replaces only address records": []
+  },
+  "tests": [
+   "providers::cloudflare::tests::a_tunnel_cname_keeps_the_apex_mail_records"
+  ]
+ },
+ "cluster-agent-config-stdin": {
+  "changes": [
+   "cluster-agent-config-stdin"
+  ],
+  "requirements": {
+   "The cluster agent's config never travels on argv": []
+  },
+  "tests": [
+   "clusterops::tests::the_bridge_token_never_travels_on_argv"
+  ]
+ },
+ "cluster-discovery": {
+  "changes": [
+   "report-stopped-clusters"
+  ],
+  "requirements": {
+   "A stopped cluster never reads as an empty inventory": [
+    "e2e-3/e2e3.discovery"
+   ]
+  },
+  "tests": []
+ },
+ "container-storage": {
+  "changes": [
+   "container-runtime-stdout"
+  ],
+  "requirements": {
+   "A runtime warning does not fail a storage report": [
+    "e2e-2/e2e2.oci"
+   ]
+  },
+  "tests": []
+ },
+ "core-http-proxy": {
+  "changes": [
+   "core-client-proxy-environment"
+  ],
+  "requirements": {
+   "Core HTTP clients honour the proxy environment as Go's default transport does": []
+  },
+  "tests": []
+ },
+ "evidence-redaction": {
+  "changes": [
+   "redact-unmarked-projections"
+  ],
+  "requirements": {
+   "Declared divergence from the pinned Go projection": [],
+   "Durable projection fails closed on unmarked content": [],
+   "Two named projections, chosen by destination, not a mode flag": []
+  },
+  "tests": []
+ },
+ "host-agent-contract": {
+  "changes": [
+   "per-client-mutation-authority",
+   "platform-neutral-host-agent",
+   "truthful-interrupted-plan",
+   "workload-unit-per-task"
+  ],
+  "requirements": {
+   "An interrupted plan or task reads back truthfully": [
+    "e2e-1/e2e1.migrate-upgrade",
+    "e2e-1/e2e1.restart",
+    "e2e-4/e2e4.restart",
+    "e2e-6/e2e6.kill"
+   ],
+   "Compatible authenticated MCP surface": [
+    "e2e-0/selfcheck.broken-pass",
+    "e2e-0/selfcheck.noop",
+    "e2e-1/e2e1.auth",
+    "e2e-1/e2e1.auth",
+    "e2e-1/e2e1.system-unit",
+    "e2e-1/e2e1.tutorial-clients",
+    "e2e-1/e2e1.tutorial-clients",
+    "e2e-1/e2e1.user-unit-npm"
+   ],
+   "Compatible configuration and distribution": [
+    "e2e-1/e2e1.migrate-upgrade",
+    "e2e-1/e2e1.system-unit",
+    "e2e-1/e2e1.user-unit-npm"
+   ],
+   "Cutover requires specification-based evidence": [],
+   "Durable and redacted observations": [
+    "e2e-1/e2e1.migrate-upgrade",
+    "e2e-1/e2e1.restart",
+    "e2e-1/e2e1.restart",
+    "e2e-2/e2e2.data",
+    "e2e-2/e2e2.plans",
+    "e2e-3/e2e3.discovery",
+    "e2e-3/e2e3.serving",
+    "e2e-3a/e2e3a.build",
+    "e2e-3a/e2e3a.endpoint",
+    "e2e-3a/e2e3a.lose-one",
+    "e2e-3a/e2e3a.lose-one",
+    "e2e-3a/e2e3a.quorum-removal",
+    "e2e-3a/e2e3a.workload",
+    "e2e-3a/e2e3a.workload",
+    "e2e-4/e2e4.restart",
+    "e2e-6/e2e6.budget",
+    "e2e-6/e2e6.kill",
+    "e2e-7/e2e7.public-site"
+   ],
+   "Each task runs in its own workload unit": [
+    "e2e-4/e2e4.restart"
+   ],
+   "No capability change during the language migration": [],
+   "One exact Host Agent identity": [
+    "e2e-0/selfcheck.noop",
+    "e2e-1/e2e1.migrate-upgrade",
+    "e2e-1/e2e1.system-unit",
+    "e2e-1/e2e1.two-agents",
+    "e2e-1/e2e1.user-unit-npm",
+    "e2e-4/e2e4.cutover",
+    "e2e-4/e2e4.upgrade-chain"
+   ],
+   "One typed plan and recipe execution path": [
+    "e2e-1/e2e1.tutorial-clients",
+    "e2e-2/e2e2.plans",
+    "e2e-2/e2e2.plans",
+    "e2e-7/e2e7.public-site"
+   ],
+   "Revisioned provider-neutral catalog and lifecycle": [
+    "e2e-7/e2e7.public-site"
+   ],
+   "The Host Agent knows no orchestrator": [],
+   "Typed target and effect admission": [
+    "e2e-1/e2e1.admission",
+    "e2e-1/e2e1.admission",
+    "e2e-3a/e2e3a.build",
+    "e2e-6/e2e6.pressure",
+    "e2e-6/e2e6.pressure"
+   ]
+  },
+  "tests": [
+   "plan_mcp::tests::a_task_killed_mid_flight_reads_back_failed_everywhere",
+   "provider::delegation::tests::a_callback_acts_with_the_effect_of_its_parent_operation",
+   "provider::delegation::tests::a_callback_without_a_delegation_mutates_only_inside_a_mutating_call"
+  ]
+ },
+ "host-artifacts": {
+  "changes": [
+   "artifact-download-progress-timeout"
+  ],
+  "requirements": {
+   "Artifact downloads are limited by progress and total time": []
+  },
+  "tests": []
+ },
+ "host-fault-outcomes": {
+  "changes": [
+   "host-fault-outcomes"
+  ],
+  "requirements": {
+   "A clock stepped back does not break the agent": [
+    "e2e-6/e2e6.clock"
+   ],
+   "A damaged state store stops startup": [
+    "e2e-6/e2e6.store-damage",
+    "e2e-6/e2e6.store-damage"
+   ],
+   "A failing provider command ends the call, not the agent": [
+    "e2e-6/e2e6.commands",
+    "e2e-6/e2e6.commands"
+   ],
+   "A full state directory refuses writes and recovers": [
+    "e2e-6/e2e6.disk-full",
+    "e2e-6/e2e6.disk-full"
+   ]
+  },
+  "tests": []
+ },
+ "host-service-restart": {
+  "changes": [
+   "privileged-host-service-restart"
+  ],
+  "requirements": {
+   "restart_host_service restarts Opute user services only": [
+    "e2e-2/e2e2.host-ops"
+   ]
+  },
+  "tests": []
+ },
+ "host-service-supervisor": {
+  "changes": [
+   "settle-user-service-supervisor"
+  ],
+  "requirements": {
+   "One ensure call settles the user service supervisor": [
+    "e2e-2/e2e2.host-ops"
+   ]
+  },
+  "tests": []
+ },
+ "incus-access": {
+  "changes": [
+   "incus-access-refusal-names-the-remedy"
+  ],
+  "requirements": {
+   "A refused Incus socket names the remedy": [
+    "e2e-readme/e2e9.readme"
+   ]
+  },
+  "tests": [
+   "incus::tests::a_refused_incus_socket_says_how_to_get_access"
+  ]
+ },
+ "incus-project-selection": {
+  "changes": [
+   "incus-project-selection"
+  ],
+  "requirements": {
+   "One Incus project per agent": [
+    "e2e-2/e2e2.incus"
+   ]
+  },
+  "tests": []
+ },
+ "inspect-workload": {
+  "changes": [
+   "inspect-workload"
+  ],
+  "requirements": {
+   "inspect_workload returns a fixed projection of one Deployment": [
+    "e2e-3a/e2e3a.lose-one",
+    "e2e-3a/e2e3a.workload"
+   ]
+  },
+  "tests": []
+ },
+ "k3s-join-material": {
+  "changes": [
+   "k3s-aes192-join-key"
+  ],
+  "requirements": {
+   "Sealed join material opens under every AES key size": []
+  },
+  "tests": []
+ },
+ "k3s-membership": {
+  "changes": [
+   "k3s-quorum-recovery-retirement"
+  ],
+  "requirements": {
+   "Dead servers are retired once quorum recovery settles": [
+    "e2e-3a/e2e3a.quorum-removal"
+   ]
+  },
+  "tests": []
+ },
+ "launcher-workload-slice": {
+  "changes": [
+   "launcher-workload-slice"
+  ],
+  "requirements": {
+   "The launcher provides the workload slice for mutations": []
+  },
+  "tests": []
+ },
+ "list-configmap-keys": {
+  "changes": [
+   "list-configmap-keys"
+  ],
+  "requirements": {
+   "list_configmap_keys returns a ConfigMap's key names, never values": [
+    "e2e-3/e2e3.discovery",
+    "e2e-3a/e2e3a.lose-one",
+    "e2e-3a/e2e3a.workload"
+   ]
+  },
+  "tests": []
+ },
+ "list-secret-keys": {
+  "changes": [
+   "implement-list-secret-keys"
+  ],
+  "requirements": {
+   "list_secret_keys returns a Secret's key names, never values": [
+    "e2e-3/e2e3.discovery",
+    "e2e-3a/e2e3a.lose-one",
+    "e2e-3a/e2e3a.workload"
+   ]
+  },
+  "tests": []
+ },
+ "mcp-listener": {
+  "changes": [
+   "ipv4-wildcard-bind",
+   "mode-free-spec-wording"
+  ],
+  "requirements": {
+   "An IPv4 wildcard bind listens on IPv4 only": [
+    "e2e-1/e2e1.system-unit"
+   ]
+  },
+  "tests": []
+ },
+ "neutral-cluster-tool-names": {
+  "changes": [
+   "neutral-cluster-tool-names"
+  ],
+  "requirements": {
+   "Cluster tools follow the neutral name map": [],
+   "Go names remain accepted until cutover": [],
+   "The difference stays declared and exact": []
+  },
+  "tests": [
+   "catalog::tests::revisions_match_manifest"
+  ]
+ },
+ "neutral-host-tool-names": {
+  "changes": [
+   "neutral-host-tool-names"
+  ],
+  "requirements": {
+   "Go names remain hidden, deprecated aliases until cutover": [],
+   "Host tools are published under provider-neutral names": [],
+   "The difference is declared, exact and pinned": []
+  },
+  "tests": [
+   "builtin::invoke",
+   "catalog::tests::revisions_match_manifest"
+  ]
+ },
+ "neutral-instance-tool-names": {
+  "changes": [
+   "neutral-instance-tool-names"
+  ],
+  "requirements": {
+   "Go names and fields remain accepted until cutover": [],
+   "Instance tools follow the neutral name map": [],
+   "The difference stays declared and exact": []
+  },
+  "tests": [
+   "catalog::tests::d21_aliases_route_to_neutral_names",
+   "catalog::tests::revisions_match_manifest"
+  ]
+ },
+ "neutral-oci-selector-values": {
+  "changes": [
+   "neutral-oci-selector-values"
+  ],
+  "requirements": {
+   "Go values remain accepted until cutover": [],
+   "OCI selector values follow the neutral value map": [],
+   "The difference stays declared and exact": []
+  },
+  "tests": [
+   "catalog::tests::revisions_match_manifest"
+  ]
+ },
+ "operation-records": {
+  "changes": [
+   "truthful-operation-status"
+  ],
+  "requirements": {
+   "An operation record reports its task's terminal status": [
+    "e2e-2/e2e2.plans",
+    "e2e-4/e2e4.cutover",
+    "e2e-4/e2e4.restart"
+   ]
+  },
+  "tests": []
+ },
+ "per-client-mutation-authority": {
+  "changes": [
+   "per-client-mutation-authority"
+  ],
+  "requirements": {
+   "A refusal names the grant that admits the call": [
+    "e2e-mutations/mutations.callers"
+   ],
+   "Mutation authority belongs to the caller": [
+    "e2e-mutations/mutations.callers",
+    "e2e-mutations/mutations.callers",
+    "e2e-mutations/mutations.callers"
+   ],
+   "No mutation setting other than the flag": [
+    "e2e-mutations/mutations.callers",
+    "e2e-neutral/neutral.rollback"
+   ],
+   "OAuth scopes are read and mutate": [
+    "e2e-mutations/mutations.callers",
+    "e2e-mutations/mutations.callers",
+    "e2e-mutations/mutations.callers"
+   ],
+   "Tool annotations follow the effect": [
+    "e2e-mutations/mutations.callers"
+   ]
+  },
+  "tests": [
+   "provider::delegation::tests::a_callback_acts_with_the_effect_of_its_parent_operation",
+   "provider::delegation::tests::a_callback_without_a_delegation_mutates_only_inside_a_mutating_call"
+  ]
+ },
+ "plan-reservation-inheritance": {
+  "changes": [
+   "plan-reservation-inheritance",
+   "reclaim-orphaned-plan-run-reservations"
+  ],
+  "requirements": {
+   "A crashed plan run's orphaned reservation is reclaimed without a task": [
+    "e2e-1/e2e1.restart"
+   ],
+   "A crashed plan's orphaned reservation is reclaimed on restart": [],
+   "A launched plan's reservation outlives the launching call": [],
+   "Plan nodes inherit their launcher's admission reservation": []
+  },
+  "tests": [
+   "tools::dispatch"
+  ]
+ },
+ "platform-neutral-host-agent": {
+  "changes": [
+   "per-client-mutation-authority",
+   "platform-neutral-host-agent"
+  ],
+  "requirements": {
+   "A test proves the boundary": [],
+   "Every orchestrator is an ordinary client": [
+    "e2e-neutral/neutral.profile",
+    "e2e-neutral/neutral.profile",
+    "e2e-neutral/neutral.rollback"
+   ],
+   "No mode setting exists": [
+    "e2e-neutral/neutral.profile",
+    "e2e-neutral/neutral.profile"
+   ],
+   "One serving profile": [
+    "e2e-4/e2e4.upgrade-chain",
+    "e2e-neutral/neutral.profile",
+    "e2e-neutral/neutral.profile",
+    "e2e-neutral/neutral.profile",
+    "e2e-neutral/neutral.profile",
+    "e2e-neutral/neutral.rollback"
+   ],
+   "Reserved names are operator configuration": [
+    "e2e-neutral/neutral.reserved",
+    "e2e-neutral/neutral.reserved"
+   ]
+  },
+  "tests": [
+   "provider::delegation::tests::a_callback_acts_with_the_effect_of_its_parent_operation",
+   "provider::delegation::tests::a_callback_without_a_delegation_mutates_only_inside_a_mutating_call"
+  ]
+ },
+ "provider-executables": {
+  "changes": [
+   "port-provider-executables"
+  ],
+  "requirements": {
+   "Rust provider executables match the pinned Go executables": [],
+   "The release set builds without Go": []
+  },
+  "tests": []
+ },
+ "provider-input-refusal": {
+  "changes": [
+   "reject-null-provider-input-requests"
+  ],
+  "requirements": {
+   "Null provider input-request entries are refused without a panic": [],
+   "The refusal difference remains explicit in evidence": []
+  },
+  "tests": []
+ },
+ "provider-loopback-listen": {
+  "changes": [
+   "provider-loopback-listen"
+  ],
+  "requirements": {
+   "Provider executables listen on loopback only": [
+    "e2e-7/e2e7.public-site"
+   ]
+  },
+  "tests": [
+   "providers::tests::a_provider_listens_on_loopback_only"
+  ]
+ },
+ "provider-teardown": {
+  "changes": [
+   "reclaim-provider-host-service"
+  ],
+  "requirements": {
+   "Provider teardown reclaims the provider's host service": [
+    "e2e-teardown/e2e2.provider-teardown"
+   ]
+  },
+  "tests": []
+ },
+ "public-tunnel-token-environment": {
+  "changes": [
+   "public-tunnel-token-environment"
+  ],
+  "requirements": {
+   "The public-MCP connector reads its token from its environment": []
+  },
+  "tests": [
+   "hostpublic::tests::the_tunnel_token_never_reaches_cloudflareds_arguments"
+  ]
+ },
+ "recorded-session-and-llm-tools": {
+  "changes": [
+   "recorded-session-and-llm-tools"
+  ],
+  "requirements": {
+   "The legacy LLM wrappers act on the shared Ollama runtime": [
+    "e2e-3/e2e3.serving",
+    "e2e-local-llm/e2e8.local-llm"
+   ],
+   "open_assistant_session negotiates the session contract": []
+  },
+  "tests": [
+   "seam::tests::recorded_tools_answer_as_recorded"
+  ]
+ },
+ "refuse-before-operation-record": {
+  "changes": [
+   "refuse-before-operation-record"
+  ],
+  "requirements": {
+   "Refused tasks keep the Go wire contract": [],
+   "Task-aware calls refused at admission leave no durable record": []
+  },
+  "tests": []
+ },
+ "refuse-nested-plan-runs": {
+  "changes": [
+   "refuse-nested-plan-runs"
+  ],
+  "requirements": {
+   "A plan node never starts a plan run of its own": [
+    "e2e-7/e2e7.public-site"
+   ]
+  },
+  "tests": []
+ },
+ "reject-without-audit-writes": {
+  "changes": [
+   "mode-free-spec-wording",
+   "reject-without-audit-writes"
+  ],
+  "requirements": {
+   "Rejected MCP calls leave no audit writes or execution effects": [
+    "e2e-1/e2e1.auth"
+   ],
+   "Rejections preserve subsequent read availability": [
+    "e2e-1/e2e1.auth"
+   ]
+  },
+  "tests": []
+ },
+ "remove-vm-network-device": {
+  "changes": [
+   "remove-vm-network-device"
+  ],
+  "requirements": {
+   "remove_vm_network_device removes one NIC from an instance's own configuration": [
+    "e2e-2/e2e2.incus"
+   ]
+  },
+  "tests": []
+ },
+ "resource-id-unicode-whitespace": {
+  "changes": [
+   "resource-id-unicode-whitespace"
+  ],
+  "requirements": {
+   "A printed resource URI parses back to itself": []
+  },
+  "tests": []
+ },
+ "runtime-activation": {
+  "changes": [
+   "activation-probe-inherits-run-reservation"
+  ],
+  "requirements": {
+   "An activation probe is admitted under its run": []
+  },
+  "tests": []
+ },
+ "secret-placement": {
+  "changes": [
+   "secret-placement"
+  ],
+  "requirements": {
+   "A file holding a secret is private to the agent's user": [
+    "e2e-4/e2e4.upgrade-chain",
+    "e2e-6/e2e6.secret-sweep"
+   ],
+   "A secret never travels on a command line": [
+    "e2e-6/e2e6.secret-sweep"
+   ],
+   "Logs, the store and responses carry a secret only redacted": [
+    "e2e-6/e2e6.secret-sweep"
+   ]
+  },
+  "tests": []
+ },
+ "self-probe-in-process-token": {
+  "changes": [
+   "self-probe-follows-n4",
+   "self-probe-in-process-token"
+  ],
+  "requirements": {
+   "The public-MCP connector probes the agent's own resources as a configured client": []
+  },
+  "tests": []
+ },
+ "service-exposure": {
+  "changes": [
+   "bind-standalone-service-domain",
+   "mode-free-spec-wording"
+  ],
+  "requirements": {
+   "A published service domain call can succeed": [
+    "e2e-3/e2e3.site"
+   ]
+  },
+  "tests": []
+ },
+ "serving-assignment": {
+  "changes": [
+   "truthful-serving-launch"
+  ],
+  "requirements": {
+   "A serving launch is reported only when it started": [
+    "e2e-3/e2e3.serving"
+   ]
+  },
+  "tests": []
+ },
+ "standalone-read-only-gate": {
+  "changes": [
+   "mode-free-spec-wording",
+   "standalone-read-only-gate"
+  ],
+  "requirements": {
+   "Standalone without mutations runs read tools only": [
+    "e2e-1/e2e1.admission"
+   ],
+   "The gate does not change the catalog": [],
+   "The gate refuses before any effect": [
+    "e2e-1/e2e1.admission"
+   ]
+  },
+  "tests": [
+   "catalog::standalone_read_only",
+   "tools::call"
+  ]
+ },
+ "state-directory-writer-lock": {
+  "changes": [
+   "state-directory-writer-lock"
+  ],
+  "requirements": {
+   "Go and Rust refuse each other identically": [],
+   "Go leads, Rust follows the pinned release": [],
+   "One running agent per instance state": [
+    "e2e-1/e2e1.two-agents",
+    "e2e-4/e2e4.cutover"
+   ]
+  },
+  "tests": []
+ },
+ "tailscale-auth-key-file": {
+  "changes": [
+   "tailscale-auth-key-file"
+  ],
+  "requirements": {
+   "The Tailscale join keeps its auth key off argv": []
+  },
+  "tests": [
+   "providers::tailscale::tests::the_auth_key_never_reaches_tailscales_arguments"
+  ]
+ },
+ "tailscale-ha-endpoint": {
+  "changes": [
+   "truthful-ha-endpoint-removal"
+  ],
+  "requirements": {
+   "Removing an unknown HA endpoint names no target": []
+  },
+  "tests": []
+ },
+ "typed-ha-endpoint": {
+  "changes": [
+   "typed-ha-endpoint"
+  ],
+  "requirements": {
+   "An opted-in endpoint follows membership": [
+    "e2e-3a/e2e3a.endpoint"
+   ],
+   "An opted-in endpoint is stable across server loss": [
+    "e2e-3a/e2e3a.endpoint"
+   ],
+   "Changing TLS names is an explicit, bounded effect": [
+    "e2e-3a/e2e3a.endpoint"
+   ],
+   "Opting out is a typed operation": [
+    "e2e-3a/e2e3a.endpoint"
+   ],
+   "The HA registration endpoint is optional and off by default": [
+    "e2e-3a/e2e3a.endpoint"
+   ]
+  },
+  "tests": []
+ },
+ "unadmitted-callback-task-record": {
+  "changes": [
+   "unadmitted-callback-task-record"
+  ],
+  "requirements": {
+   "An unadmitted callback task keeps no durable record": [],
+   "The difference is declared, isolated and pinned": []
+  },
+  "tests": []
+ },
+ "validation-only-node-validates": {
+  "changes": [
+   "validation-only-node-validates"
+  ],
+  "requirements": {
+   "A validation-only node always evaluates its validation": [
+    "e2e-7/e2e7.public-site"
+   ]
+  },
+  "tests": []
+ },
+ "vm-bridged-nic": {
+  "changes": [
+   "vm-bridged-nic"
+  ],
+  "requirements": {
+   "configure_network attaches one bridged NIC": [
+    "e2e-2/e2e2.incus"
+   ]
+  },
+  "tests": []
+ },
+ "vm-console-session": {
+  "changes": [
+   "vm-console-session"
+  ],
+  "requirements": {
+   "A console session runs the instance's console": [
+    "e2e-2/e2e2.incus"
+   ],
+   "A console's size can be changed": [
+    "e2e-2/e2e2.incus"
+   ],
+   "Console output is read by pull from a bounded buffer": [
+    "e2e-2/e2e2.incus"
+   ],
+   "Sessions end with the agent": [
+    "e2e-2/e2e2.incus"
+   ]
+  },
+  "tests": []
+ },
+ "withdraw-published-tools": {
+  "changes": [
+   "withdraw-platform-and-legacy-provider-tools"
+  ],
+  "requirements": {
+   "Four tools without a Host Agent owner are not published": []
+  },
+  "tests": [
+   "seam::withdrawn_tools_are_unknown"
+  ]
+ },
+ "write-only-relay-token": {
+  "changes": [
+   "write-only-relay-token"
+  ],
+  "requirements": {
+   "No durable sink keeps the relay token": [],
+   "The PostgreSQL relay token is published write-only": [],
+   "The difference stays declared and exact": []
+  },
+  "tests": []
+ },
+ "write-only-relay-upstream-token": {
+  "changes": [
+   "write-only-relay-upstream-token"
+  ],
+  "requirements": {
+   "The LLM relay's upstream token is published writeOnly": []
+  },
+  "tests": [
+   "catalog::tests::every_declared_credential_input_is_write_only"
+  ]
+ },
+ "zstd-corrupt-block-error-text": {
+  "changes": [
+   "zstd-corrupt-block-error-text"
+  ],
+  "requirements": {
+   "A corrupt zstd block fails like Go, with the decoder's own text": [],
+   "The difference is declared, isolated and pinned": []
+  },
+  "tests": []
+ }
+}

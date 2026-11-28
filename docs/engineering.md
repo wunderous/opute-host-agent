@@ -45,7 +45,7 @@ check that two clean, locked, offline builds are byte-identical.
 2. **One capability architecture.** Every capability, built in or external,
    has a service definition, a provider registered in the one service context,
    and a consumer
-   ([three-role capability seam](../openspec/changes/three-role-capability-seam/)).
+   ([three-role capability seam](../openspec/specs/capability-seam/spec.md)).
 3. **Evidence, not a green unit suite.** A release candidate passes schema and
    catalog checks, wire tests, durable-state migration tests, release
    packaging, and end-to-end journeys on a disposable VM. The journeys install

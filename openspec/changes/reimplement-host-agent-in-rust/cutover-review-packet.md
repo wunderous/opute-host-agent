@@ -165,9 +165,9 @@ decided by the owner:
 
 | Tool | Decision |
 |---|---|
-| `configure_service_domain`, `remove_service_domain` | D28 (Q28): publish the `uri` descriptor ([bind-standalone-service-domain](../bind-standalone-service-domain/proposal.md)) |
-| `restart_host_service` | D28 (Q23): describe user services only ([privileged-host-service-restart](../privileged-host-service-restart/proposal.md)) |
-| `provision_container` | D28 (Q21): declare the inputs it reads ([declare-read-inputs](../declare-read-inputs/proposal.md)) |
+| `configure_service_domain`, `remove_service_domain` | D28 (Q28): publish the `uri` descriptor ([bind-standalone-service-domain](../archive/2026-11-28-bind-standalone-service-domain/proposal.md)) |
+| `restart_host_service` | D28 (Q23): describe user services only ([privileged-host-service-restart](../archive/2026-11-28-privileged-host-service-restart/proposal.md)) |
+| `provision_container` | D28 (Q21): declare the inputs it reads ([declare-read-inputs](../archive/2026-11-28-declare-read-inputs/proposal.md)) |
 
 ## 2a. Hardening (m16)
 
@@ -356,15 +356,15 @@ no mode. The dispatch canary turns the verifier red.
 
 | Tools | Change | Decision |
 |---|---|---|
-| `list_secret_keys` | Key names of one Secret, never values | D32 (Q18), [implement-list-secret-keys](../implement-list-secret-keys/proposal.md) |
-| `list_configmap_keys` | Key names of one ConfigMap | D33, [list-configmap-keys](../list-configmap-keys/proposal.md) |
-| `inspect_workload` | A fixed projection of one Deployment: env names and references, never values | D34, [inspect-workload](../inspect-workload/proposal.md) |
-| `configure_network` | One bridged NIC on an instance | D35, [vm-bridged-nic](../vm-bridged-nic/proposal.md) |
-| `remove_vm_network_device` | Remove one NIC from the instance's own configuration | D36, [remove-vm-network-device](../remove-vm-network-device/proposal.md) |
-| `register_kubernetes_cluster`, `list_agents`, `install_provider_tools`, `uninstall_provider_tools` | Withdrawn from the catalog | D37, [withdraw-platform-and-legacy-provider-tools](../withdraw-platform-and-legacy-provider-tools/proposal.md) |
-| `stream_vm_console`, `send_console_input`, `resize_console` | The serial console (`incus console`) on a PTY; output pulled from a 64 KiB buffer in `send_console_input`'s new `output` and `closed` | D38, D39, [vm-console-session](../vm-console-session/proposal.md) |
-| `open_assistant_session`, `remove_local_llm_model`, `configure_local_llm_runtime` | As recorded in v0.2.4 (D27) | [recorded-session-and-llm-tools](../recorded-session-and-llm-tools/proposal.md) |
-| `--mode`, Platform defaults and names | Removed. `OPUTE_HOST_ALLOW_MUTATIONS` gates mutations | [platform-neutral-host-agent](../platform-neutral-host-agent/proposal.md) (PR #43) |
+| `list_secret_keys` | Key names of one Secret, never values | D32 (Q18), [implement-list-secret-keys](../archive/2026-11-28-implement-list-secret-keys/proposal.md) |
+| `list_configmap_keys` | Key names of one ConfigMap | D33, [list-configmap-keys](../archive/2026-11-28-list-configmap-keys/proposal.md) |
+| `inspect_workload` | A fixed projection of one Deployment: env names and references, never values | D34, [inspect-workload](../archive/2026-11-28-inspect-workload/proposal.md) |
+| `configure_network` | One bridged NIC on an instance | D35, [vm-bridged-nic](../archive/2026-11-28-vm-bridged-nic/proposal.md) |
+| `remove_vm_network_device` | Remove one NIC from the instance's own configuration | D36, [remove-vm-network-device](../archive/2026-11-28-remove-vm-network-device/proposal.md) |
+| `register_kubernetes_cluster`, `list_agents`, `install_provider_tools`, `uninstall_provider_tools` | Withdrawn from the catalog | D37, [withdraw-platform-and-legacy-provider-tools](../archive/2026-11-28-withdraw-platform-and-legacy-provider-tools/proposal.md) |
+| `stream_vm_console`, `send_console_input`, `resize_console` | The serial console (`incus console`) on a PTY; output pulled from a 64 KiB buffer in `send_console_input`'s new `output` and `closed` | D38, D39, [vm-console-session](../archive/2026-11-28-vm-console-session/proposal.md) |
+| `open_assistant_session`, `remove_local_llm_model`, `configure_local_llm_runtime` | As recorded in v0.2.4 (D27) | [recorded-session-and-llm-tools](../archive/2026-11-28-recorded-session-and-llm-tools/proposal.md) |
+| `--mode`, Platform defaults and names | Removed. `OPUTE_HOST_ALLOW_MUTATIONS` gates mutations | [platform-neutral-host-agent](../archive/2026-11-28-platform-neutral-host-agent/proposal.md) (PR #43) |
 
 The catalog revision for standalone was re-pinned for D37 and D39, and
 again for D51 (m19), to
@@ -377,27 +377,27 @@ delegated by the Host Agent owner on 2026-11-11.
 
 | Id | What | State in 0.4.0 |
 |---|---|---|
-| A4 (found in m15) | Every process the agent started inherited its whole environment, bearer and provider credentials included | Closed by D40, [child-process-environment](../child-process-environment/proposal.md): an allowlist at all eight spawn sites, never a secret-named variable |
-| A2 (m16) | The serving relay read a request body whole | Closed by D41, [bound-relay-request-body](../bound-relay-request-body/proposal.md): 32 MiB, 413 beyond |
+| A4 (found in m15) | Every process the agent started inherited its whole environment, bearer and provider credentials included | Closed by D40, [child-process-environment](../archive/2026-11-28-child-process-environment/proposal.md): an allowlist at all eight spawn sites, never a secret-named variable |
+| A2 (m16) | The serving relay read a request body whole | Closed by D41, [bound-relay-request-body](../archive/2026-11-28-bound-relay-request-body/proposal.md): 32 MiB, 413 beyond |
 | A5 (found in m17) | The provider executables' `/mcp` read a body whole before the 4 MiB check | Closed by D41: the SDK's 4 MiB, 413 beyond |
-| O1 (m16) | Audit rows were never pruned | Closed by D42, [audit-retention](../audit-retention/proposal.md): 30 days and 50,000 rows by default (`OPUTE_AUDIT_RETENTION_DAYS`, `OPUTE_AUDIT_RETENTION_ROWS`); finished operations follow after their task's one-hour TTL |
+| O1 (m16) | Audit rows were never pruned | Closed by D42, [audit-retention](../archive/2026-11-28-audit-retention/proposal.md): 30 days and 50,000 rows by default (`OPUTE_AUDIT_RETENTION_DAYS`, `OPUTE_AUDIT_RETENTION_ROWS`); finished operations follow after their task's one-hour TTL |
 
 Each fix has a test that failed on rc1's code
 ([`evidence/m17`](../../../evidence/m17/README.md)).
 
 Goal m19 swept every secret's placement (D46,
-[secret-placement](../secret-placement/proposal.md)) and found the same six
+[secret-placement](../archive/2026-11-28-secret-placement/proposal.md)) and found the same six
 exposures in 0.4.0 as in 0.3.0 (section 2a); `e2e6.secret-sweep` measured
 S1, S4 and S5 on rc3 (run `m19-before-040`). All six are closed in rc4 by the
 same fixes as in 0.3.0 rc6:
 
 | Id | Exposure | State in 0.4.0 |
 |---|---|---|
-| S1 | The public site's cloudflared run token on argv | Closed by D47, [public-tunnel-token-environment](../public-tunnel-token-environment/proposal.md) |
-| S2, S6 | The host and HA cloudflared connectors' run token in `ExecStart` | Closed by D48, [cloudflare-connector-token-file](../cloudflare-connector-token-file/proposal.md): a 0600 token file and `--token-file` |
-| S3 | The Tailscale auth key on `tailscale up`'s argv | Closed by D49, [tailscale-auth-key-file](../tailscale-auth-key-file/proposal.md): `--auth-key=file:/dev/stdin` |
-| S4 | The cluster agent's bridge token on argv inside its install script, in sudo's journal entry and in a 0644 config | Closed by D50, [cluster-agent-config-stdin](../cluster-agent-config-stdin/proposal.md): the config travels on stdin into a 0600 file |
-| S5 | `ensure_local_llm_relay`'s `upstreamToken` stored verbatim | Closed by D51, [write-only-relay-upstream-token](../write-only-relay-upstream-token/proposal.md) |
+| S1 | The public site's cloudflared run token on argv | Closed by D47, [public-tunnel-token-environment](../archive/2026-11-28-public-tunnel-token-environment/proposal.md) |
+| S2, S6 | The host and HA cloudflared connectors' run token in `ExecStart` | Closed by D48, [cloudflare-connector-token-file](../archive/2026-11-28-cloudflare-connector-token-file/proposal.md): a 0600 token file and `--token-file` |
+| S3 | The Tailscale auth key on `tailscale up`'s argv | Closed by D49, [tailscale-auth-key-file](../archive/2026-11-28-tailscale-auth-key-file/proposal.md): `--auth-key=file:/dev/stdin` |
+| S4 | The cluster agent's bridge token on argv inside its install script, in sudo's journal entry and in a 0644 config | Closed by D50, [cluster-agent-config-stdin](../archive/2026-11-28-cluster-agent-config-stdin/proposal.md): the config travels on stdin into a 0600 file |
+| S5 | `ensure_local_llm_relay`'s `upstreamToken` stored verbatim | Closed by D51, [write-only-relay-upstream-token](../archive/2026-11-28-write-only-relay-upstream-token/proposal.md) |
 
 Each fix has a test that fails on rc3's code
 ([`evidence/m19/before-040.log`](../../../evidence/m19/before-040.log)).
@@ -652,7 +652,7 @@ checks it.
 
 The owner ruled on 2026-11-24 that 0.5.0 keeps no compatibility for the
 mutation switch, because nobody depends on it (D55,
-[per-client-mutation-authority](../per-client-mutation-authority/proposal.md)).
+[per-client-mutation-authority](../archive/2026-11-28-per-client-mutation-authority/proposal.md)).
 Mutation authority now belongs to the caller, not to the agent:
 
 | Caller | Mutates when | Refusal names |

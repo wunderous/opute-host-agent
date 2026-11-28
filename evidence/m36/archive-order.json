@@ -1,0 +1,143 @@
+{
+ "round": "m36",
+ "date": "2026-11-28",
+ "base": "be5846e55",
+ "note": "The order m36 archived the changes in (first commit of each change). check_archive.py replays their deltas in this order.",
+ "baseRequirements": {
+  "host-agent-contract": [
+   "Compatible authenticated MCP surface",
+   "Compatible modes, configuration, and distribution",
+   "Cutover requires specification-based evidence",
+   "Durable and redacted observations",
+   "Host Agent and Platform ownership stays separate",
+   "No capability change during the language migration",
+   "One exact Host Agent identity",
+   "One typed plan and recipe execution path",
+   "Revisioned provider-neutral catalog and lifecycle",
+   "Typed target and effect admission"
+  ]
+ },
+ "order": [
+  "activation-probe-inherits-run-reservation",
+  "standalone-read-only-gate",
+  "reject-without-audit-writes",
+  "refuse-before-operation-record",
+  "redact-unmarked-projections",
+  "plan-reservation-inheritance",
+  "reject-null-provider-input-requests",
+  "atomic-provider-family-publication",
+  "unadmitted-callback-task-record",
+  "three-role-capability-seam",
+  "neutral-host-tool-names",
+  "zstd-corrupt-block-error-text",
+  "neutral-instance-tool-names",
+  "neutral-cluster-tool-names",
+  "neutral-oci-selector-values",
+  "write-only-relay-token",
+  "state-directory-writer-lock",
+  "port-provider-executables",
+  "refuse-null-cloudflare-tunnel-arguments",
+  "reclaim-orphaned-plan-run-reservations",
+  "incus-project-selection",
+  "k3s-quorum-recovery-retirement",
+  "implement-list-secret-keys",
+  "typed-ha-endpoint",
+  "declare-read-inputs",
+  "nullable-output-schemas",
+  "privileged-host-service-restart",
+  "settle-user-service-supervisor",
+  "report-stopped-clusters",
+  "truthful-operation-status",
+  "container-runtime-stdout",
+  "truthful-serving-launch",
+  "bind-standalone-service-domain",
+  "truthful-interrupted-plan",
+  "workload-unit-per-task",
+  "k3s-aes192-join-key",
+  "core-client-proxy-environment",
+  "ipv4-wildcard-bind",
+  "platform-neutral-host-agent",
+  "bound-mcp-request-body",
+  "host-fault-outcomes",
+  "resource-id-unicode-whitespace",
+  "inspect-workload",
+  "list-configmap-keys",
+  "remove-vm-network-device",
+  "vm-bridged-nic",
+  "withdraw-platform-and-legacy-provider-tools",
+  "recorded-session-and-llm-tools",
+  "vm-console-session",
+  "audit-retention",
+  "bound-relay-request-body",
+  "child-process-environment",
+  "refuse-nested-plan-runs",
+  "validation-only-node-validates",
+  "cloudflare-connector-token-file",
+  "cluster-agent-config-stdin",
+  "public-tunnel-token-environment",
+  "secret-placement",
+  "tailscale-auth-key-file",
+  "write-only-relay-upstream-token",
+  "self-probe-in-process-token",
+  "provider-loopback-listen",
+  "per-client-mutation-authority",
+  "launcher-workload-slice",
+  "cli-operation-commands",
+  "reclaim-provider-host-service",
+  "truthful-ha-endpoint-removal",
+  "artifact-download-progress-timeout",
+  "incus-access-refusal-names-the-remedy",
+  "tunnel-cname-keeps-other-records",
+  "mode-free-spec-wording",
+  "self-probe-follows-n4"
+ ],
+ "reviewedModifications": {
+  "note": "Each MODIFIED delta of a requirement that existed before m36, diffed by hand against that earlier text. A modification not listed here fails the check: an older delta can revert a decision archived after it was written (m36 finding A2, the rollback window).",
+  "host-agent-contract": {
+   "Typed target and effect admission": [
+    "platform-neutral-host-agent",
+    "per-client-mutation-authority"
+   ],
+   "Cutover requires specification-based evidence": [
+    "platform-neutral-host-agent"
+   ]
+  }
+ },
+ "journeyReferences": {
+  "note": "Committed journeys whose requirement reference no longer matches a spec by name. Their receipts pin the journey text, so the mapping lives here (m36 finding A3).",
+  "Compatible modes, configuration, and distribution": {
+   "journeys": [
+    "e2e1.migrate-upgrade",
+    "e2e1.system-unit",
+    "e2e1.user-unit-npm"
+   ],
+   "spec": "host-agent-contract",
+   "requirement": "Compatible configuration and distribution",
+   "why": "platform-neutral-host-agent removed it in 0.4.0 and named this one as its replacement; the journeys still cite the old name."
+  },
+  "A tool declares every input it reads": {
+   "journeys": [
+    "e2e2.host-ops"
+   ],
+   "spec": "capability-input-schemas",
+   "requirement": "A tool's published input schema declares every input it reads",
+   "why": "the journey shortened the name."
+  },
+  "The first ensure call settles the user service manager": {
+   "journeys": [
+    "e2e2.host-ops"
+   ],
+   "spec": "host-service-supervisor",
+   "requirement": "One ensure call settles the user service supervisor",
+   "why": "the journey used a draft name."
+  },
+  "An interrupted plan or task reads back truthfully": {
+   "journeys": [
+    "e2e6.kill"
+   ],
+   "spec": "host-agent-contract",
+   "requirement": "An interrupted plan or task reads back truthfully",
+   "why": "make_e2e6.py names the delta path specs/truthful-interrupted-plan; the change wrote it to the contract spec."
+  }
+ }
+}

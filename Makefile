@@ -8,6 +8,7 @@ export GOTOOLCHAIN := $(shell python3 -c 'import json; print(json.load(open("bas
 
 spec-validate:
 	$(OPENSPEC) validate --all --strict
+	python3 evidence/m36/check_archive.py
 
 spec-list:
 	$(OPENSPEC) list --specs

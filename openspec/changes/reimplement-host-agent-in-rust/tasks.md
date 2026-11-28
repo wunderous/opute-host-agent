@@ -160,7 +160,7 @@ tree; `make parity-ci` fails on drift; `make parity-verify-m3`).
   success, failure, cleanup, and absence of unauthorized side effects.
   Each operation is a built-in provider of a three-role service and the
   seam verifier passes for its domain (decision D14,
-  [`three-role-capability-seam`](../three-role-capability-seam/tasks.md)).
+  [`three-role-capability-seam`](../archive/2026-11-28-three-role-capability-seam/tasks.md)).
   8a (host) done 2026-10-13: T1 and T2 parity green, the seam verifier
   reports no gap, and the m8a gate passes
   ([`evidence/m8a`](../../../evidence/m8a/README.md)). The WSL tools are
@@ -340,7 +340,7 @@ Evidence for 4.2 and 4.3: [native validation](../../../evidence/local-e2e/native
 
 - [x] 7.1 Revise every capability delivered in M1–M7 onto the three-role
   seam (decision D14). Tasks and gates live in
-  [`three-role-capability-seam`](../three-role-capability-seam/tasks.md),
+  [`three-role-capability-seam`](../archive/2026-11-28-three-role-capability-seam/tasks.md),
   section 4. Gate: the seam verifier reports no gap and every affected
   milestone's parity captures rerun green. By owner decision D14 this gates
   4.1: M8 does not start until it is done. Done 2026-10-11: the seam
