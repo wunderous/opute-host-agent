@@ -20,7 +20,7 @@ function.
 
 #### Scenario: A task's own delivered result is unaffected
 - **WHEN** a task-aware capability's output schema contains a field with no `properties` entry or only a bare `additionalProperties: true`, and the call completes
-- **THEN** the result returned through `tasks/get`, both immediately and after a restart, carries that field's real value, exactly as Go returns it
+- **THEN** the result returned through `tasks/get`, both immediately and after a restart, carries that field's real value, unredacted
 
 ### Requirement: Durable projection fails closed on unmarked content
 
@@ -52,17 +52,11 @@ true` SHALL still be redacted even when it is otherwise schema-covered.
 - **WHEN** a schema-covered field is marked `writeOnly: true`
 - **THEN** it is replaced by a redaction marker regardless of this requirement
 
-### Requirement: Declared divergence from the pinned Go projection
+### Requirement: Redaction changes only what is stored
+Schema-driven redaction (owner decision D13) SHALL NOT change what any
+capability accepts from or returns to its caller. It SHALL change only what
+is written to durable storage.
 
-The pinned Go reference (`internal/hostmcp/evidence_redaction.go`) preserves
-unmarked content verbatim; this capability is a declared, owner-approved
-divergence (decision D13) scoped to durable projection only. It SHALL NOT
-change what any capability accepts from or returns to its caller, only what
-is written to durable storage. The parity harness SHALL exclude the paths
-this changes from Go-vs-Rust comparison via `tools/parity/divergences.json`
-entries citing D13, and SHALL instead assert the Rust behavior directly
-through a contract suite with Rust canaries.
-
-#### Scenario: Canary proves the redaction is load-bearing
-- **WHEN** a patched Rust build that reverts to passthrough-on-unmarked runs the `evidence-redaction` contract suite
-- **THEN** the suite fails, proving the scenario actually exercises this requirement
+#### Scenario: Unmarked content reaches the caller
+- **WHEN** a call's result carries content its output schema does not name
+- **THEN** the caller receives that content unredacted, and only the durable rows carry the redaction marker

@@ -1,7 +1,8 @@
 {
  "atomic-provider-publication": {
   "changes": [
-   "atomic-provider-family-publication"
+   "atomic-provider-family-publication",
+   "rust-relative-spec-wording"
   ],
   "requirements": {
    "Failed provider publication preserves prior family owners": [],
@@ -71,14 +72,15 @@
  },
  "capability-seam": {
   "changes": [
+   "rust-relative-spec-wording",
    "three-role-capability-seam"
   ],
   "requirements": {
    "Built-in and external capabilities follow one architecture": [],
    "Every capability has three verified roles": [],
+   "Moving onto the seam changes no observable contract": [],
    "Provider families cannot reach built-in families": [],
-   "The rule applies from decision D14, with delivered capabilities revised before M8": [],
-   "The seam changes no observable contract": []
+   "The rule applies from decision D14, with delivered capabilities revised before M8": []
   },
   "tests": []
  },
@@ -117,11 +119,11 @@
  },
  "cloudflare-null-arguments": {
   "changes": [
-   "refuse-null-cloudflare-tunnel-arguments"
+   "refuse-null-cloudflare-tunnel-arguments",
+   "rust-relative-spec-wording"
   ],
   "requirements": {
-   "Null arguments to a host-tunnel operation are refused without ending the provider": [],
-   "The difference stays explicit in evidence": []
+   "Null arguments to a host-tunnel operation are refused without ending the provider": []
   },
   "tests": []
  },
@@ -171,20 +173,22 @@
  },
  "core-http-proxy": {
   "changes": [
-   "core-client-proxy-environment"
+   "core-client-proxy-environment",
+   "rust-relative-spec-wording"
   ],
   "requirements": {
-   "Core HTTP clients honour the proxy environment as Go's default transport does": []
+   "Core HTTP clients honour the proxy environment": []
   },
   "tests": []
  },
  "evidence-redaction": {
   "changes": [
-   "redact-unmarked-projections"
+   "redact-unmarked-projections",
+   "rust-relative-spec-wording"
   ],
   "requirements": {
-   "Declared divergence from the pinned Go projection": [],
    "Durable projection fails closed on unmarked content": [],
+   "Redaction changes only what is stored": [],
    "Two named projections, chosen by destination, not a mode flag": []
   },
   "tests": []
@@ -435,12 +439,12 @@
  },
  "neutral-cluster-tool-names": {
   "changes": [
-   "neutral-cluster-tool-names"
+   "neutral-cluster-tool-names",
+   "rust-relative-spec-wording"
   ],
   "requirements": {
-   "Cluster tools follow the neutral name map": [],
-   "Go names remain accepted until cutover": [],
-   "The difference stays declared and exact": []
+   "Cluster tools are published under neutral names": [],
+   "Former cluster tool names remain hidden aliases": []
   },
   "tests": [
    "catalog::tests::revisions_match_manifest"
@@ -448,12 +452,12 @@
  },
  "neutral-host-tool-names": {
   "changes": [
-   "neutral-host-tool-names"
+   "neutral-host-tool-names",
+   "rust-relative-spec-wording"
   ],
   "requirements": {
-   "Go names remain hidden, deprecated aliases until cutover": [],
-   "Host tools are published under provider-neutral names": [],
-   "The difference is declared, exact and pinned": []
+   "Former host tool names remain hidden, deprecated aliases": [],
+   "Host tools are published under provider-neutral names": []
   },
   "tests": [
    "builtin::invoke",
@@ -462,12 +466,12 @@
  },
  "neutral-instance-tool-names": {
   "changes": [
-   "neutral-instance-tool-names"
+   "neutral-instance-tool-names",
+   "rust-relative-spec-wording"
   ],
   "requirements": {
-   "Go names and fields remain accepted until cutover": [],
-   "Instance tools follow the neutral name map": [],
-   "The difference stays declared and exact": []
+   "Instance tools are published under neutral names": [],
+   "The former instance name and field remain accepted": []
   },
   "tests": [
    "catalog::tests::d21_aliases_route_to_neutral_names",
@@ -476,15 +480,48 @@
  },
  "neutral-oci-selector-values": {
   "changes": [
-   "neutral-oci-selector-values"
+   "neutral-oci-selector-values",
+   "rust-relative-spec-wording"
   ],
   "requirements": {
-   "Go values remain accepted until cutover": [],
-   "OCI selector values follow the neutral value map": [],
-   "The difference stays declared and exact": []
+   "Former OCI selector values remain accepted": [],
+   "OCI selector values follow the neutral value map": []
   },
   "tests": [
    "catalog::tests::revisions_match_manifest"
+  ]
+ },
+ "oauth-issuance": {
+  "changes": [
+   "secure-oauth-issuance"
+  ],
+  "requirements": {
+   "Every issued token is backed by a credential or an operator approval": [],
+   "Issuance is audited without secrets": [],
+   "Issued tokens name only resources this agent serves": [],
+   "Migration revokes pre-existing tokens": [],
+   "Operator approval of interactive authorization requests": [],
+   "Provider access paths": [],
+   "Provisioned credentials for machine clients": [
+    "e2e-1/e2e1.auth"
+   ],
+   "Redirect, client metadata and abuse hardening": [],
+   "Self-probes authenticate as a configured client": []
+  },
+  "tests": [
+   "oauth::tests::a_confidential_client_with_an_empty_hash_cannot_authenticate",
+   "oauth::tests::approval_flow_issues_one_code_bound_to_the_request",
+   "oauth::tests::approval_page_has_no_control_and_escapes",
+   "oauth::tests::approved_code_redeems_with_pkce_and_consent_skips_the_wait",
+   "oauth::tests::backoff_after_repeated_failures",
+   "oauth::tests::client_credentials_require_a_registered_secret",
+   "oauth::tests::configured_machine_clients_are_provisioned_and_dropped_when_unlisted",
+   "oauth::tests::credential_files_are_private_and_hold_the_only_plaintext",
+   "oauth::tests::denial_and_limits",
+   "oauth::tests::metadata_and_ssrf_rules",
+   "oauth::tests::migration_revokes_once_and_is_idempotent",
+   "oauth::tests::redirect_rules",
+   "transport::token_endpoint"
   ]
  },
  "operation-records": {
@@ -584,21 +621,22 @@
  },
  "provider-executables": {
   "changes": [
-   "port-provider-executables"
+   "port-provider-executables",
+   "rust-relative-spec-wording"
   ],
   "requirements": {
-   "Rust provider executables match the pinned Go executables": [],
-   "The release set builds without Go": []
+   "Provider executables are Rust": [],
+   "The release set needs no Go toolchain": []
   },
   "tests": []
  },
  "provider-input-refusal": {
   "changes": [
-   "reject-null-provider-input-requests"
+   "reject-null-provider-input-requests",
+   "rust-relative-spec-wording"
   ],
   "requirements": {
-   "Null provider input-request entries are refused without a panic": [],
-   "The refusal difference remains explicit in evidence": []
+   "Null provider input-request entries are refused without a panic": []
   },
   "tests": []
  },
@@ -654,10 +692,11 @@
  },
  "refuse-before-operation-record": {
   "changes": [
-   "refuse-before-operation-record"
+   "refuse-before-operation-record",
+   "rust-relative-spec-wording"
   ],
   "requirements": {
-   "Refused tasks keep the Go wire contract": [],
+   "A refused task completes with its refusal": [],
    "Task-aware calls refused at admission leave no durable record": []
   },
   "tests": []
@@ -789,11 +828,10 @@
  },
  "state-directory-writer-lock": {
   "changes": [
+   "rust-relative-spec-wording",
    "state-directory-writer-lock"
   ],
   "requirements": {
-   "Go and Rust refuse each other identically": [],
-   "Go leads, Rust follows the pinned release": [],
    "One running agent per instance state": [
     "e2e-1/e2e1.two-agents",
     "e2e-4/e2e4.cutover"
@@ -846,11 +884,11 @@
  },
  "unadmitted-callback-task-record": {
   "changes": [
+   "rust-relative-spec-wording",
    "unadmitted-callback-task-record"
   ],
   "requirements": {
-   "An unadmitted callback task keeps no durable record": [],
-   "The difference is declared, isolated and pinned": []
+   "An unadmitted callback task keeps no durable record": []
   },
   "tests": []
  },
@@ -909,12 +947,12 @@
  },
  "write-only-relay-token": {
   "changes": [
+   "rust-relative-spec-wording",
    "write-only-relay-token"
   ],
   "requirements": {
    "No durable sink keeps the relay token": [],
-   "The PostgreSQL relay token is published write-only": [],
-   "The difference stays declared and exact": []
+   "The PostgreSQL relay token is published write-only": []
   },
   "tests": []
  },
@@ -931,11 +969,11 @@
  },
  "zstd-corrupt-block-error-text": {
   "changes": [
+   "rust-relative-spec-wording",
    "zstd-corrupt-block-error-text"
   ],
   "requirements": {
-   "A corrupt zstd block fails like Go, with the decoder's own text": [],
-   "The difference is declared, isolated and pinned": []
+   "A corrupt zstd block fails with the decoder's own text": []
   },
   "tests": []
  }

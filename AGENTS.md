@@ -1,10 +1,9 @@
 # Repository guidance
 
-This repository is the new Rust implementation target for Opute Host Agent.
-It is planning-only until the OpenSpec change is reviewed. Read
-`openspec/specs/host-agent-contract/spec.md`, the active change under
-`openspec/changes/reimplement-host-agent-in-rust/`, and
-`baseline/source-lock.json` before implementation.
+This repository is the Rust implementation of Opute Host Agent. Read
+`openspec/specs/` (start with `host-agent-contract/spec.md`), the active
+changes under `openspec/changes/`, and `baseline/source-lock.json` before
+implementation.
 
 ## Authority and scope
 
@@ -46,7 +45,7 @@ It is planning-only until the OpenSpec change is reviewed. Read
    names one for one or add trait layers without a real boundary.
    Every capability, built-in or external, has a Service Definition, a
    Service Provider registered in the one service context, and a Consumer
-   (owner decision D14, `openspec/changes/three-role-capability-seam/`).
+   (owner decision D14, `openspec/specs/capability-seam/`).
    Built-in and external capabilities follow one architecture and differ
    only in distribution, trust and declared Go-observable contracts. M1–M7
    capabilities are revised onto the seam before M8 starts.
@@ -56,6 +55,12 @@ It is planning-only until the OpenSpec change is reviewed. Read
 5. Never mutate shared Incus, Kubernetes, tunnels, or deployment state merely
    to validate a planning artifact. Later live tests require their owning
    typed capabilities and shared-runtime lease.
+6. Archive a change in the PR that checks its last task: run the pinned
+   `openspec archive`, append it to `evidence/m36/archive-order.json`, and
+   run `python3 evidence/m36/check_archive.py --write`. A MODIFIED delta of
+   an older requirement is diffed against the current spec text first, since
+   a delta written before a later decision reverts that decision. New
+   journeys cite `openspec/specs/` paths.
 
-Run `make spec-validate` for structural OpenSpec validation. Implementation
-tasks and evidence gates are in the change's `tasks.md`.
+Run `make spec-validate` for OpenSpec validation and the archive check.
+Implementation tasks and evidence gates are in each change's `tasks.md`.

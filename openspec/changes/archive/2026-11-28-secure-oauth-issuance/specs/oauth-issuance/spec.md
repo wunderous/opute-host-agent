@@ -25,66 +25,54 @@ possession of a client identifier.
 - **WHEN** a client starts `/oauth/authorize` and the operator has not approved the request and no remembered consent applies
 - **THEN** no authorization code is issued and the client never receives a redirect carrying a code
 
-### Requirement: Provisioned credentials for built-in machine clients
+### Requirement: Provisioned credentials for machine clients
 
-Host Agent SHALL hold a secret for each built-in confidential client:
-`opute-mcp-host` (from `OPUTE_HOST_OAUTH_CLIENT_SECRET` when set, otherwise
-generated) and `host-agent-provider` (always generated). Generated secrets
-SHALL be at least 256 bits of randomness. The store SHALL keep only their
-hashes. The plaintext SHALL be delivered only through files under
-`<state>/credentials/` with mode 0600 in a 0700 directory owned by the agent
-user. Secrets SHALL NOT appear on any command line, in any MCP result, or in
-any log line.
+Host Agent SHALL hold a secret for the built-in confidential client
+`host-agent-provider` and for each machine client the operator lists in
+`OPUTE_OAUTH_CLIENTS` (`platform-neutral-host-agent`). Secrets SHALL be at
+least 256 bits of randomness. The store SHALL keep only their hashes. The
+plaintext SHALL be delivered only through files under `<state>/credentials/`
+with mode 0600 in a 0700 directory owned by the agent user. A machine client
+no longer listed SHALL lose its tokens, its store row and its credential
+file at the next start. Secrets SHALL NOT appear on any command line, in any
+MCP result, or in any log line.
 
 #### Scenario: First start provisions credentials
-- **WHEN** Host Agent starts with an empty state directory
-- **THEN** `credentials/host-agent-provider.json` and, absent an operator secret, `credentials/opute-mcp-host.json` exist with mode 0600, and `authz.sqlite` holds only their hashes
+- **WHEN** Host Agent starts with an empty state directory and `OPUTE_OAUTH_CLIENTS=ci`
+- **THEN** `credentials/host-agent-provider.json` and `credentials/ci.json` exist with mode 0600, and `authz.sqlite` holds only their hashes
 
-#### Scenario: Operator-configured Platform secret wins
-- **WHEN** `OPUTE_HOST_OAUTH_CLIENT_SECRET` is set
-- **THEN** `opute-mcp-host` authenticates with that secret and no `opute-mcp-host.json` file is written
+#### Scenario: A client is no longer listed
+- **WHEN** Host Agent restarts without `ci` in `OPUTE_OAUTH_CLIENTS`
+- **THEN** `ci`'s tokens are revoked, its row is deleted and `credentials/ci.json` is gone
 
 #### Scenario: Rotation revokes outstanding tokens
-- **WHEN** the operator rotates a client's secret
+- **WHEN** the operator runs `opute-host-agent oauth rotate-secret` for a provisioned client
 - **THEN** a new secret file is written atomically, the old secret stops working, and every token issued to that client is revoked
 
 ### Requirement: Provider access paths
 
-Co-located provider processes SHALL keep reaching Host Agent over the
-loopback endpoint with the bearer from the environment file their install
-recipe gives them; this path SHALL need no token grant. A provider that
-reaches Host Agent through a public URL SHALL obtain its token with
-`client_credentials` as `host-agent-provider`, authenticating with the secret
-from the file named by `OPUTE_HOST_AGENT_CLIENT_SECRET_FILE`, which Host Agent
-SHALL include, with `OPUTE_HOST_AGENT_CLIENT_ID`, in the environment it
-gives providers. A token request from a provider without that secret SHALL be
-refused like any other unauthenticated request.
+Co-located provider processes SHALL reach Host Agent over the loopback
+endpoint with the bearer from the environment file their install recipe gives
+them; this path SHALL need no token grant. Host Agent SHALL NOT hand a
+provider an OAuth client secret. A token request through the public URL
+without client authentication SHALL be refused like any other
+unauthenticated request.
 
 #### Scenario: Co-located callback
 - **WHEN** a Cloudflare or Tailscale provider installed by its recipe calls back to the agent through the loopback endpoint with its environment-file bearer
 - **THEN** the call is authorized without any token grant
 
-#### Scenario: Public activation evidence with the provider credential
-- **WHEN** the Cloudflare provider verifies a tunnel by authenticated `tools/list` through the public URL after obtaining a token as `host-agent-provider` with its secret
-- **THEN** the token is issued for the binding's public endpoint and `tools/list` succeeds
-
 #### Scenario: Provider without the credential
 - **WHEN** a provider requests a token through the public URL without client authentication
-- **THEN** the token endpoint answers 401 `invalid_client`, no token is written, and the provider reports activation evidence as failed
+- **THEN** the token endpoint answers 401 `invalid_client` and no token is written
 
-### Requirement: Self-probes use in-process tokens
+### Requirement: Self-probes authenticate as a configured client
 
-When Host Agent probes one of its own MCP resources (activation evidence,
-`public-mcp`, the MCP exposure probe), it SHALL mint a token directly in its
-store. That token SHALL have a lifetime of at most five minutes and SHALL be
-bound to the probed resource, and the agent SHALL revoke it after the probe.
-Host Agent SHALL NOT call its own token endpoint for a probe. A probe of an
-endpoint that is not one of its own resources SHALL require a caller-supplied
-bearer.
-
-#### Scenario: Probing the agent's own public endpoint
-- **WHEN** `public-mcp` probes the public endpoint of its active binding without a bearer
-- **THEN** the probe succeeds with `authorizationMode` `in-process` and the probe token is revoked afterwards
+When Host Agent probes one of its own MCP resources, it SHALL authenticate as
+`self-probe-in-process-token` states: with `client_credentials` as a
+configured machine client, or report the endpoint `unverified` when none is
+configured (owner answer N4). A probe of an endpoint that is not one of its
+own resources SHALL require a caller-supplied bearer.
 
 #### Scenario: Probing a foreign endpoint without a bearer
 - **WHEN** the MCP exposure probe targets an endpoint that is not one of this agent's resources and no bearer is supplied
@@ -96,9 +84,9 @@ bearer.
 `S256` and the resource. It SHALL then record a pending authorization request
 with a random identifier, a short user code and an expiry of at most ten
 minutes, and show an approval page. Approval or denial SHALL be possible only
-through `opute-host-agent oauth approve|deny`, or through the
-`approve_oauth_authorization` admin tool (published with the catalog) called
-with the bootstrap bearer on a local `Host`. No route on the HTTP listener SHALL approve a request. The
+through `opute-host-agent oauth approve|deny`, run by a user who can read
+the agent's state directory. No route on the HTTP listener and no MCP tool
+SHALL approve a request. The
 approval page SHALL contain no approval control and SHALL forbid framing and
 caching.
 
@@ -124,16 +112,18 @@ caching.
 
 ### Requirement: Issued tokens name only resources this agent serves
 
-The `resource` bound to an issued token SHALL be either the canonical MCP URI
-of the issuing request or the endpoint of an active public MCP binding of
-this agent. Any other resource SHALL be refused with `invalid_target`.
+The `resource` bound to an issued token SHALL be the canonical MCP URI of the
+issuing request: its scheme (`https` when `X-Forwarded-Proto` says so), its
+`Host` and `/mcp`. A client reaching the agent through a tunnel therefore
+obtains a token for the public endpoint from the public token endpoint. Any
+other resource SHALL be refused with `invalid_target`.
 
 #### Scenario: Minting for an arbitrary host
 - **WHEN** an authenticated client requests a token for `https://unrelated.example/mcp`
 - **THEN** the token endpoint answers 400 `invalid_target` and writes no token row
 
-#### Scenario: Minting for the active public binding
-- **WHEN** the provider client requests a token for the endpoint of an active public MCP binding through the loopback listener
+#### Scenario: Minting through a tunnel
+- **WHEN** a configured client posts to `https://<public host>/oauth/token` through a tunnel that forwards `X-Forwarded-Proto: https`, for resource `https://<public host>/mcp`
 - **THEN** the token is issued with that resource
 
 ### Requirement: Redirect, client metadata and abuse hardening
@@ -159,7 +149,7 @@ per client.
 - **THEN** the fetch connects only to the vetted public address
 
 #### Scenario: Failures from a shared address do not lock out a valid client
-- **WHEN** repeated failed grants from the loopback address put it under backoff and the provider then requests a token with its valid secret from the same address
+- **WHEN** repeated failed grants from the loopback address put it under backoff and a configured client then requests a token with its valid secret from the same address
 - **THEN** the token is issued, while a further failing request answers 429 `slow_down`
 
 #### Scenario: Pending request flood
@@ -174,8 +164,8 @@ client identifier, grant, resource, outcome and remote address, and SHALL NOT
 contain a secret, token, authorization code or PKCE verifier.
 
 #### Scenario: Audit line content
-- **WHEN** a provider obtains a token
-- **THEN** one log line records `client_id=host-agent-provider`, the grant, the resource and success, and a scan of the log finds neither the secret nor the token
+- **WHEN** configured client `ci` obtains a token
+- **THEN** one log line records `client_id=ci`, the grant, the resource and success, and a scan of the log finds neither the secret nor the token
 
 ### Requirement: Migration revokes pre-existing tokens
 
@@ -183,8 +173,8 @@ On the first start of a build that implements this capability, Host Agent
 SHALL revoke every token row written before the migration, make
 `host-agent-bootstrap` a public client, provision any missing built-in
 secrets, and record the migration. The migration SHALL be idempotent, SHALL
-delete no data, and SHALL leave every pre-existing table and column with its
-Go meaning so that the Go agent can still open the store.
+delete no data, and SHALL only add tables and columns, leaving every
+pre-existing one with its meaning.
 
 #### Scenario: Upgrade with live tokens
 - **WHEN** a host with unexpired tokens starts this build for the first time
@@ -193,7 +183,3 @@ Go meaning so that the Go agent can still open the store.
 #### Scenario: Idempotent migration
 - **WHEN** the build restarts after the migration
 - **THEN** no further tokens are revoked and no credential is regenerated
-
-#### Scenario: Go can still open the store
-- **WHEN** the Go agent opens an `authz.sqlite` that this build migrated
-- **THEN** it starts, and bearer validation of a token issued by this build gives the same outcome in both

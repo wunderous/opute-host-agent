@@ -91,6 +91,47 @@ Specs with requirements that no journey or named test covers (A6):
   recommendation: drop that sentence, repoint its link to `three-role-capability-seam` at `openspec/specs/capability-seam`, and add that a change is archived in the PR that checks its last task, with
   `evidence/m36/archive-order.json` extended, and that new journeys cite `openspec/specs/` paths.
 
+## Owner answers (m36b, 2026-11-28)
+
+The owner accepted all three recommendations.
+
+| | Before m36b | After |
+| --- | --- | --- |
+| Specs | 68 (133 requirements) | 69 (131 requirements) |
+| Active changes | 2 | 2 (`reimplement-host-agent-in-rust`, and the new `oauth-approval-tool-and-provider-credential`, not accepted) |
+| Requirements with no journey and no named test | 38 | 31 |
+
+- **Q-M36-1.** `secure-oauth-issuance` was restated to 0.5.6 and archived. Each requirement was checked against
+  `oauth.rs`, `transport::token_endpoint` and the `oauth::tests` its `tasks.md` names.
+  - Machine clients come from `OPUTE_OAUTH_CLIENTS`; `opute-mcp-host` is gone.
+  - Approval is through the `oauth` CLI only.
+  - A token's audience is the canonical URI of the request that asks for it; through a tunnel, that is the public
+    endpoint.
+  - Self-probes follow N4.
+  - Its Go-relative contract delta was dropped, as in A1.
+  - Tasks 4.1 and 4.2, never built, moved to `oauth-approval-tool-and-provider-credential`. That change stays
+    active and not accepted until the owner decides whether either part is wanted.
+  - Journey `e2e1.auth` cites the old requirement name and is mapped in `archive-order.json`.
+- **Q-M36-2.** `rust-relative-spec-wording` (wording only) restated the 16 specs as Rust behavior.
+  - The 22 requirements whose only content was a Go comparison or a parity mask were removed.
+  - The former tool names, the `wslGpuLibs` field and the former OCI selector values stay accepted. Retiring them
+    needs its own change.
+  - `provider-executables` states the Rust release set, and the writer lock keeps the requirement name that
+    journeys cite.
+  - The 7 fewer uncovered requirements are all removed ones; no requirement gained a test or a journey here.
+- **Q-M36-3.** AGENTS.md now:
+  - drops "planning-only";
+  - points at `openspec/specs/` and `capability-seam`;
+  - adds work-protocol rule 6: archive in the PR that checks the last task, diff older MODIFIED deltas first, and
+    cite `openspec/specs/` from new journeys.
+- **Check changes.**
+  - `check_archive.py` now carries a renamed requirement's text under its new name.
+  - Changes listed in `wordingOnly` add no tests to coverage: they name tests for every spec they touch at once.
+    With that rule, m36's own counts are unchanged.
+
+Remaining Go mentions in `openspec/specs/` (outside the contract spec) describe the migration from Go state, the
+release set without Go, and one parenthetical in `plan-reservation-inheritance`.
+
 ## Not changed
 
 - No product code, default, tool, schema or published artifact.

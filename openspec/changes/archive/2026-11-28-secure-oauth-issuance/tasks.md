@@ -47,17 +47,21 @@
 
 ## 4. Later milestones
 
-- [ ] 4.1 Cutover (moved from M3 by the owner, 2026-10-12): the
-  `list_oauth_authorizations` / `approve_oauth_authorization` admin tools
-  (local bootstrap bearer only). Publishing them changes every Rust catalog
-  revision against Go, so they land when catalog divergence is acceptable;
-  until then the `oauth` CLI is the only approval channel.
-- [ ] 4.2 M9 (moved from M7 by the owner, 2026-10-12, to land with the
-  provider-side change): the provider environment gains `OPUTE_HOST_AGENT_CLIENT_ID` and
-  `OPUTE_HOST_AGENT_CLIENT_SECRET_FILE`, plus the provider-side
-  `client_secret_basic` change for public-URL activation evidence.
-- [ ] 4.3 M8: in-process probe tokens for the agent's own endpoints, and
-  public bindings as allowed audiences.
+Settled in m36 (owner accepted Q-M36-1, 2026-11-28): the spec states what
+0.5.6 does, and the two parts never built moved to
+`oauth-approval-tool-and-provider-credential`, which is not accepted.
+
+- [x] 4.1 Moved, not built: the `list_oauth_authorizations` /
+  `approve_oauth_authorization` admin tools. 0.5.6 approves only through the
+  `oauth` CLI, which the spec now states.
+- [x] 4.2 Moved, not built: `OPUTE_HOST_AGENT_CLIENT_ID` and
+  `OPUTE_HOST_AGENT_CLIENT_SECRET_FILE` in the provider environment.
+  Providers call back over loopback with their bearer; no code reads either
+  variable.
+- [x] 4.3 Superseded. Self-probes authenticate as a configured client (N4,
+  `self-probe-follows-n4`), and a token's audience is the issuing request's
+  canonical URI, which is the public endpoint for a request through a tunnel
+  (`transport::token_endpoint`).
 
 ## 5. Evidence
 
@@ -69,3 +73,14 @@
 - [x] 5.3 The go-sdk real client completes an approved authorization against
   Rust. Receipt: `evidence/local-e2e/native-2026-10-12-r8/oauth-sdk-client/receipt.json`
   (go-sdk v1.7.0 approve, plus a deny negative control).
+- [x] 5.4 Rust tests for the restated spec: `oauth::tests::client_credentials_require_a_registered_secret`,
+  `oauth::tests::a_confidential_client_with_an_empty_hash_cannot_authenticate`,
+  `oauth::tests::credential_files_are_private_and_hold_the_only_plaintext`,
+  `oauth::tests::configured_machine_clients_are_provisioned_and_dropped_when_unlisted`,
+  `oauth::tests::migration_revokes_once_and_is_idempotent`,
+  `oauth::tests::approval_flow_issues_one_code_bound_to_the_request`,
+  `oauth::tests::approved_code_redeems_with_pkce_and_consent_skips_the_wait`,
+  `oauth::tests::denial_and_limits`, `oauth::tests::redirect_rules`,
+  `oauth::tests::metadata_and_ssrf_rules`, `oauth::tests::backoff_after_repeated_failures`,
+  `oauth::tests::approval_page_has_no_control_and_escapes`, and the
+  `oauth-issuance` contract suite (`make parity-contracts`).
