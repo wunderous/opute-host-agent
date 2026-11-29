@@ -249,7 +249,7 @@ pub(super) fn ensure_dedicated_tunnel(args: &Args) -> Result<Dedicated, String> 
     })
 }
 
-fn dedicated_hostnames(args: &Args) -> Vec<String> {
+pub(super) fn dedicated_hostnames(args: &Args) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for value in super::hostnames_from_args(args) {
         let hostname = value.trim().to_lowercase();

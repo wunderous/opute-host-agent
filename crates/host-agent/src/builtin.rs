@@ -1081,6 +1081,7 @@ fn public_mcp(host: &crate::tools::Host) -> Service {
     ));
     let env = host.env.clone();
     let (tunnel_owner, tunnel_env) = (owner.clone(), env.clone());
+    let (removal_owner, removal_env) = (owner.clone(), env.clone());
     let (quick_owner, quick_env) = (owner.clone(), env.clone());
     Service {
         id: "public-mcp",
@@ -1116,6 +1117,32 @@ fn public_mcp(host: &crate::tools::Host) -> Service {
                     )
                     .map(|v| {
                         structured_result(v, Some("Authenticated public MCP tunnel reconciled."))
+                    })
+                }),
+            ),
+            (
+                "remove_public_mcp_tunnel",
+                op(move |call| {
+                    let owner = crate::hostfiles::Owner {
+                        instance_id: &removal_owner.0,
+                        owner_instance: &removal_owner.1,
+                    };
+                    let a = call.args;
+                    crate::hostpublic::remove_public_mcp_tunnel(
+                        &removal_env,
+                        &owner,
+                        call.ctx,
+                        text(a, "bindingId"),
+                        text(a, "artifactUri"),
+                        text(a, "artifactSha256"),
+                        text(a, "scope"),
+                        flag(a, "confirm"),
+                    )
+                    .map(|v| {
+                        structured_result(
+                            v,
+                            Some("Authenticated public MCP tunnel cleanup reconciled."),
+                        )
                     })
                 }),
             ),

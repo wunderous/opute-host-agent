@@ -6,6 +6,7 @@
 use super::super::support::{
     first_non_empty, http_do, numeric_input, string_input, Args, HostAgent, HttpRequest,
 };
+use super::record::{reference_ok, Connector, Store};
 use super::{api, connect_host_agent, provider_operation, typed_target_uri, Ctx, Outcome};
 use super::{MESH_RUNTIME, NETWORK_OVERLAY};
 use crate::goerr::quote;
@@ -34,6 +35,7 @@ const MESH_MEMBERSHIP_LEAVE: &str = "opute.capability.mesh-membership.leave";
 const PUBLIC_INGRESS_ENSURE: &str = "opute.capability.public-ingress.ensure";
 const PUBLIC_INGRESS_PROMOTE: &str = "opute.capability.public-ingress.promote";
 const PUBLIC_INGRESS_PROBE: &str = "opute.capability.public-ingress.probe";
+const PUBLIC_INGRESS_REMOVE: &str = "opute.capability.public-ingress.remove";
 const OVERLAY_VALIDATE: &str = "opute.capability.network-overlay.validate";
 const OVERLAY_PREPARE_MEMBERSHIP: &str = "opute.capability.network-overlay.prepare-membership";
 const OVERLAY_ATTACH_TARGET: &str = "opute.capability.network-overlay.attach-target";
@@ -59,16 +61,8 @@ struct Binding {
     instance_uri: String,
 }
 
-struct HaEndpoint {
-    hostname: String,
-    tunnel_name: String,
-    service_name: String,
-    target_uris: Vec<String>,
-}
-
 static RUNTIMES: LazyLock<Mutex<HashMap<String, RuntimeRecord>>> = LazyLock::new(Default::default);
 static BINDINGS: LazyLock<Mutex<HashMap<String, Binding>>> = LazyLock::new(Default::default);
-static HA_ENDPOINTS: LazyLock<Mutex<HashMap<String, HaEndpoint>>> = LazyLock::new(Default::default);
 static ARTIFACT_CACHE: Mutex<String> = Mutex::new(String::new());
 
 // --- the Service Definitions -------------------------------------------------------
@@ -199,6 +193,16 @@ pub(super) fn public_ingress_operations() -> Vec<Operation> {
                 "properties": {"targetUri": target_uri_schema(), "peerMeshIp": {"type": "string", "format": "ipv4"}},
             }),
         ),
+        // D57: the HA endpoint's removal, by the reference ensure returned.
+        mesh_operation(
+            PUBLIC_INGRESS_REMOVE,
+            "destructive",
+            json!({
+                "type": "object",
+                "required": ["targetUri", "endpointRef"],
+                "properties": {"targetUri": target_uri_schema(), "endpointRef": {"type": "string", "minLength": 1}},
+            }),
+        ),
     ]
 }
 
@@ -221,7 +225,7 @@ pub(super) fn dispatch(ctx: &Ctx, operation: &str, args: &Args) -> Option<Outcom
         }
         PUBLIC_INGRESS_PROBE | OVERLAY_PROBE_REACHABILITY => probe(ctx, args),
         OVERLAY_ATTACH_TARGET => attach(ctx, args),
-        OVERLAY_REMOVE_HA_ENDPOINT => remove_ha_endpoint(ctx, args),
+        PUBLIC_INGRESS_REMOVE | OVERLAY_REMOVE_HA_ENDPOINT => remove_ha_endpoint(ctx, args),
         _ => return None,
     })
 }
@@ -785,16 +789,63 @@ fn ensure_ha_endpoint(ctx: &Ctx, args: &Args) -> Outcome {
     let tunnel_name = args.string("tunnelName", "").trim().to_string();
     api::require_tunnel_name(&tunnel_name)?;
     let (account, zone, token) = api::creds()?;
-    let tunnel = api::ensure_tunnel_by_name(&token, &account, &tunnel_name)?;
-    let rules = api::tunnel_ingress(&token, &account, &tunnel.id)?;
+    let service_name = format!("opute-cloudflare-mesh-ha-{tunnel_name}.service");
+    // D57: the record of what this call may create, before it creates any.
+    let connector = Connector::HaGuests {
+        target_uris: targets.iter().map(Uri::to_string).collect(),
+        service_name: service_name.clone(),
+    };
+    let opened = super::open_record(
+        &tunnel_name,
+        vec![hostname.clone()],
+        connector,
+        "mesh",
+        String::new(),
+    )?;
+    let endpoint = format!("https://{hostname}");
+    let installed = install_ha_endpoint(
+        ctx,
+        &targets,
+        &hostname,
+        &tunnel_name,
+        &service_name,
+        (&account, &zone, &token),
+    );
+    let status = match installed {
+        Ok(()) => wait_for_ha_endpoint(&endpoint, Duration::from_secs(3 * 60)),
+        Err(e) => Err(e),
+    }
+    .map_err(|e| opened.roll_back(ctx, e))?;
+    Ok(json!({
+        "contractVersion": NETWORK_OVERLAY,
+        "ready": true,
+        "provider": "cloudflare-tunnel",
+        "endpoint": endpoint,
+        "endpointRef": opened.record.reference,
+        "targetCount": targets.len(),
+        "statusCode": status,
+    }))
+}
+
+/// The tunnel, its ingress and CNAME, and a connector in every target.
+fn install_ha_endpoint(
+    ctx: &Ctx,
+    targets: &[Uri],
+    hostname: &str,
+    tunnel_name: &str,
+    service_name: &str,
+    (account, zone, token): (&str, &str, &str),
+) -> Result<(), String> {
+    let tunnel = api::ensure_tunnel_by_name(token, account, tunnel_name)?;
+    let rules = api::tunnel_ingress(token, account, &tunnel.id)?;
     api::refuse_reserved_ingress(&rules)?;
     api::put_tunnel_ingress(
-        &token,
-        &account,
+        token,
+        account,
         &tunnel.id,
         &[
             api::IngressRule {
-                hostname: hostname.clone(),
+                hostname: hostname.to_string(),
                 service: "https://127.0.0.1:6443".into(),
                 origin_request: Some(json!({"noTLSVerify": true})),
             },
@@ -805,97 +856,37 @@ fn ensure_ha_endpoint(ctx: &Ctx, args: &Args) -> Outcome {
             },
         ],
     )?;
-    api::upsert_cname(&token, &zone, &hostname, &tunnel.id)?;
-    let tunnel_token = api::tunnel_token(&token, &account, &tunnel.id)?;
-    let service_name = format!("opute-cloudflare-mesh-ha-{tunnel_name}.service");
-    let unpublish = || {
-        let mut map = Map::new();
-        map.insert("hostname".into(), J::from(hostname.as_str()));
-        map.insert("tunnelName".into(), J::from(tunnel_name.as_str()));
-        let _ = api::unpublish_dedicated_tunnel(&Args::from_map(map));
-    };
+    api::upsert_cname(token, zone, hostname, &tunnel.id)?;
+    let tunnel_token = api::tunnel_token(token, account, &tunnel.id)?;
     let client = connect_host_agent(ctx)?;
-    let mut installed: Vec<&Uri> = Vec::new();
-    for target in &targets {
-        if let Err(e) = install_ha_connector(&client, target, &service_name, &tunnel_token) {
-            for done in &installed {
-                let _ = remove_ha_connector(&client, done, &service_name);
-            }
-            unpublish();
-            return Err(e);
-        }
-        installed.push(target);
+    for target in targets {
+        install_ha_connector(&client, target, service_name, &tunnel_token)?;
     }
-    let endpoint = format!("https://{hostname}");
-    let status = match wait_for_ha_endpoint(&endpoint, Duration::from_secs(3 * 60)) {
-        Ok(status) => status,
-        Err(e) => {
-            if let Ok(cleanup) = connect_host_agent(ctx) {
-                for done in &installed {
-                    let _ = remove_ha_connector(&cleanup, done, &service_name);
-                }
-            }
-            unpublish();
-            return Err(e);
-        }
-    };
-    let endpoint_ref = new_membership_ref()?;
-    HA_ENDPOINTS
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .insert(
-            endpoint_ref.clone(),
-            HaEndpoint {
-                hostname,
-                tunnel_name,
-                service_name,
-                target_uris: targets.iter().map(Uri::to_string).collect(),
-            },
-        );
-    Ok(json!({
-        "contractVersion": NETWORK_OVERLAY,
-        "ready": true,
-        "provider": "cloudflare-tunnel",
-        "endpoint": endpoint,
-        "endpointRef": endpoint_ref,
-        "targetCount": targets.len(),
-        "statusCode": status,
-    }))
+    Ok(())
 }
 
+/// D57: removal by the endpoint's record, which survives a restart. A
+/// reference the provider does not hold is already gone.
 fn remove_ha_endpoint(ctx: &Ctx, args: &Args) -> Outcome {
     let reference = args.string("endpointRef", "").trim().to_string();
     if reference.is_empty() {
         return Err("endpointRef is required".into());
     }
-    let binding = HA_ENDPOINTS
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .remove(&reference)
-        .ok_or_else(|| "network overlay HA endpoint reference is unknown or expired".to_string())?;
-    let client = connect_host_agent(ctx)?;
-    // errors.Join: every failure, one per line.
-    let mut errors = Vec::new();
-    for target in &binding.target_uris {
-        match Uri::parse(target) {
-            Err(e) => errors.push(e),
-            Ok(parsed) => {
-                if let Err(e) = remove_ha_connector(&client, &parsed, &binding.service_name) {
-                    errors.push(e);
-                }
-            }
+    let store = Store::open()?;
+    let held = if reference_ok(&reference) {
+        store.get(&reference)?
+    } else {
+        None
+    };
+    let mut out = json!({"contractVersion": NETWORK_OVERLAY, "ready": true, "deleted": true, "endpointRef": reference});
+    if let Some(record) = held {
+        super::remove_recorded(ctx, &record)?;
+        store.remove(&reference)?;
+        if let Connector::HaGuests { target_uris, .. } = &record.connector {
+            out["targetCount"] = J::from(target_uris.len());
         }
     }
-    let mut map = Map::new();
-    map.insert("hostname".into(), J::from(binding.hostname));
-    map.insert("tunnelName".into(), J::from(binding.tunnel_name));
-    if let Err(e) = api::unpublish_dedicated_tunnel(&Args::from_map(map)) {
-        errors.push(e);
-    }
-    if !errors.is_empty() {
-        return Err(errors.join("\n"));
-    }
-    Ok(json!({"contractVersion": NETWORK_OVERLAY, "ready": true, "deleted": true}))
+    Ok(out)
 }
 
 /// `targetURIsInput`: the target and its peers, at least two distinct VMs.
@@ -1110,17 +1101,10 @@ fn verified_cloudflared_artifact() -> Result<String, String> {
     Ok(cached.clone())
 }
 
-fn remove_ha_connector(client: &HostAgent, target: &Uri, service_name: &str) -> Result<(), String> {
-    client.call_host(
-        "run_instance_command",
-        json!({
-            "uri": target.to_string(),
-            "command": "bash",
-            "args": ["-lc", format!("systemctl disable --now {service_name} >/dev/null 2>&1 || true; rm -f /etc/systemd/system/{service_name} {}; systemctl daemon-reload", ha_token_file(service_name))],
-            "timeoutMs": 120_000,
-        }),
-    )?;
-    Ok(())
+/// The guest command that stops an HA connector and removes its unit and
+/// token file.
+pub(super) fn ha_connector_removal(service_name: &str) -> String {
+    format!("systemctl disable --now {service_name} >/dev/null 2>&1 || true; rm -f /etc/systemd/system/{service_name} {}; systemctl daemon-reload", ha_token_file(service_name))
 }
 
 /// `waitForHAEndpoint`: `GET <endpoint>/version` every five seconds until an

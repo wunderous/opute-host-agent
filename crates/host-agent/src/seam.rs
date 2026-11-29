@@ -140,6 +140,8 @@ fn go_published(mode: &str) -> BTreeSet<String> {
                 .unwrap_or(name)
                 .to_string()
         })
+        // Tools a later owner decision added.
+        .chain(crate::catalog::ADDED.iter().map(|name| name.to_string()))
         .collect()
 }
 

@@ -1579,6 +1579,12 @@ pub const WITHDRAWN: &[&str] = &[
     "uninstall_provider_tools",
 ];
 
+/// Tools an owner decision added after Go v0.2.4's published catalog: D57,
+/// the removal of what `ensure_public_mcp_tunnel` installs
+/// (`one-cloudflare-connector`). Only the checks against that catalog read it.
+#[cfg(test)]
+pub const ADDED: &[&str] = &["remove_public_mcp_tunnel"];
+
 pub fn served() -> &'static Snapshot {
     static SERVED: OnceLock<Snapshot> = OnceLock::new();
     SERVED.get_or_init(|| {
@@ -1836,7 +1842,7 @@ mod tests {
 
     #[test]
     fn catalog_sizes_match_go() {
-        assert_eq!(served().tools.len(), 142 - WITHDRAWN.len());
+        assert_eq!(served().tools.len(), 142 + ADDED.len() - WITHDRAWN.len());
         assert!(served().revision.starts_with("sha256:"));
     }
 
