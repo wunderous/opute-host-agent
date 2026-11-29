@@ -551,14 +551,17 @@ fn ensure_tunnel(ctx: &Ctx, args: &mut Args) -> Outcome {
         "manageHostConnector",
         !dedicated || !args.string("endpoint", "").is_empty(),
     );
-    let token_file = args.string("tokenFile", "");
-    if let (Some(provisioned), false) = (&provisioned, token_file.is_empty()) {
-        let client = connect_host_agent(ctx)?;
-        client.call_host(
-            "ensure_host_file",
-            json!({"path": token_file, "content": provisioned.run_token, "mode": 0o600}),
-        )?;
-    }
+    let run_token = provisioned.as_ref().map(|p| p.run_token.clone());
+    let placed = place_connector(
+        ctx,
+        args,
+        &placement,
+        run_token.as_deref(),
+        manage_connector,
+    );
+    with_rollback(provisioned.is_some(), placed, || {
+        let _ = api::unpublish_dedicated_tunnel(args);
+    })?;
     let mut out = json!({
         "contractVersion": TUNNELING,
         "ready": true,
@@ -567,28 +570,59 @@ fn ensure_tunnel(ctx: &Ctx, args: &mut Args) -> Outcome {
         "hostname": hostname,
         "hostnames": hostnames_from_args(args),
     });
-    if manage_connector {
-        let client = connect_host_agent(ctx)?;
-        match placement.as_str() {
-            "host" => reconcile_host_tunnel(&client, args)?,
-            "container" => reconcile_container_tunnel(&client, args)?,
-            _ => {
-                // ensureDedicatedTunnel mints runToken; the Kubernetes
-                // connector reads token.
-                if args.string("token", "").is_empty() {
-                    let token = args.string("runToken", "");
-                    args.set("token", J::from(token));
-                }
-                install_kubernetes_connector(&client, args)?;
-            }
-        }
-    }
     if let Some(provisioned) = provisioned {
         out["tunnelId"] = J::from(provisioned.tunnel_id);
         out["dnsRecordId"] = J::from(provisioned.dns_record_id);
         out["runToken"] = J::from(provisioned.run_token);
     }
     Ok(out)
+}
+
+/// m38: a connector that cannot be placed leaves no tunnel or CNAME the
+/// call minted, as the HA endpoint already rolls back.
+fn with_rollback(
+    minted: bool,
+    placed: Result<(), String>,
+    unpublish: impl FnOnce(),
+) -> Result<(), String> {
+    if placed.is_err() && minted {
+        unpublish();
+    }
+    placed
+}
+
+fn place_connector(
+    ctx: &Ctx,
+    args: &mut Args,
+    placement: &str,
+    run_token: Option<&str>,
+    manage_connector: bool,
+) -> Result<(), String> {
+    let token_file = args.string("tokenFile", "");
+    if let (Some(run_token), false) = (run_token, token_file.is_empty()) {
+        let client = connect_host_agent(ctx)?;
+        client.call_host(
+            "ensure_host_file",
+            json!({"path": token_file, "content": run_token, "mode": 0o600}),
+        )?;
+    }
+    if !manage_connector {
+        return Ok(());
+    }
+    let client = connect_host_agent(ctx)?;
+    match placement {
+        "host" => reconcile_host_tunnel(&client, args),
+        "container" => reconcile_container_tunnel(&client, args),
+        _ => {
+            // ensureDedicatedTunnel mints runToken; the Kubernetes
+            // connector reads token.
+            if args.string("token", "").is_empty() {
+                let token = args.string("runToken", "");
+                args.set("token", J::from(token));
+            }
+            install_kubernetes_connector(&client, args)
+        }
+    }
 }
 
 fn reconcile_host_tunnel(client: &HostAgent, args: &Args) -> Result<(), String> {

@@ -340,3 +340,16 @@ fn an_ha_connector_keeps_its_run_token_in_a_private_file() {
     let argv = std::fs::read_to_string(dir.path().join("argv")).unwrap();
     assert!(!argv.contains(token));
 }
+
+/// m38 (K6): a connector that cannot be placed unpublishes the tunnel and
+/// CNAME the call minted; one the caller supplied stays.
+#[test]
+fn a_failed_connector_unpublishes_the_tunnel_it_minted() {
+    let mut unpublished = 0;
+    let failed = Err("ensure_host_artifact failed".to_string());
+    assert!(with_rollback(true, failed.clone(), || unpublished += 1).is_err());
+    assert_eq!(unpublished, 1);
+    assert!(with_rollback(false, failed, || unpublished += 1).is_err());
+    assert!(with_rollback(true, Ok(()), || unpublished += 1).is_ok());
+    assert_eq!(unpublished, 1);
+}
