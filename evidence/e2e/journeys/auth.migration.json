@@ -1,0 +1,385 @@
+{
+ "id": "auth.migration",
+ "gate": "e2e-auth",
+ "description": "OAuth issuance's migration on the 0.5.7 candidate: the published Go v0.2.4 release issues a token on its own store, the candidate starts on that store twice, and the store, the token and the journal are read after each start. Go is the source install, not an oracle.",
+ "inputs": {
+  "agent": "the 0.5.7 candidate's release binary, started by the journey as transient units with explicit settings and their own state",
+  "go": "/opt/opute-e2e/releases/go/v0.2.4 (published Go v0.2.4 release, SHA256SUMS pinned)",
+  "files": {
+   "e2etool": {
+    "path": "${REPO}/evidence/e2e/guest-tools/e2etool.py",
+    "sha256": "fb3d5480cc4a6b5f352ae67e0036a2b91179fdd8b4f1ccf9aa205474b2ba89fb"
+   },
+   "mcpwire": {
+    "path": "${REPO}/evidence/e2e/mcpwire.py",
+    "sha256": "ab7a4bbac670918d7ab10f31ad5f157998404c8548b5c3ec974cae7aec0ab4fc"
+   },
+   "authprobe": {
+    "path": "${REPO}/evidence/e2e/guest-tools/authprobe.py",
+    "sha256": "e5bc1c687f756a8735698e4c41d0ff40a53ab900ddb191f49b24bec5382fbdef"
+   },
+   "candidate": {
+    "path": "${PARITY}/e2e/release/rust-0.5.7-rc1/host-agent-linux-x64.gz",
+    "sha256": "4fa2e83a6d41f021b411fb8a104c058f27ae943a07da5f335bd5b74506c536bd"
+   },
+   "go": {
+    "path": "${PARITY}/releases/go-published-v0.2.4/host-agent-linux-x64.gz",
+    "sha256": "52e2e496383142fb5a9085915df327377ad604bc3bb0d5cbe4de656918eff222"
+   }
+  }
+ },
+ "requirements": [
+  {
+   "spec": "openspec/specs/oauth-issuance/spec.md",
+   "requirement": "Migration revokes pre-existing tokens",
+   "pass": [
+    {
+     "step": "goUnpack",
+     "path": "stdout",
+     "equals": "0.2.4\n"
+    },
+    {
+     "step": "go",
+     "path": "json.health.agentId",
+     "equals": "e2e-mig"
+    },
+    {
+     "step": "goMint",
+     "path": "json.issued",
+     "equals": true
+    },
+    {
+     "step": "goUse",
+     "path": "json.status",
+     "equals": 200
+    },
+    {
+     "step": "goSchema",
+     "path": "json.live",
+     "equals": 1
+    },
+    {
+     "step": "rust",
+     "path": "json.health.agentId",
+     "equals": "e2e-mig"
+    },
+    {
+     "step": "rustGoToken",
+     "path": "json.status",
+     "equals": 401
+    },
+    {
+     "step": "rustBoot",
+     "path": "json.status",
+     "equals": 200
+    },
+    {
+     "step": "rustSchema",
+     "path": "json.revoked",
+     "equals": 1
+    },
+    {
+     "step": "rustSchema",
+     "path": "json.live",
+     "equals": 0
+    },
+    {
+     "step": "rustSchema",
+     "path": "json.tables.tokens.rows",
+     "equals": 1
+    },
+    {
+     "step": "rustSchema",
+     "path": "json.tables.clients.columns[0]",
+     "equals": "client_id"
+    },
+    {
+     "step": "rustSchema",
+     "path": "json.tables.clients.columns[1]",
+     "equals": "secret_hash"
+    },
+    {
+     "step": "rustSchema",
+     "path": "json.tables.clients.columns[2]",
+     "equals": "client_type"
+    },
+    {
+     "step": "rustSchema",
+     "path": "json.tables.clients.columns[3]",
+     "equals": "redirect_uris"
+    },
+    {
+     "step": "rustSchema",
+     "path": "json.tables.clients.columns[4]",
+     "equals": "metadata_url"
+    },
+    {
+     "step": "rustSchema",
+     "path": "json.tables.clients.columns[5]",
+     "equals": "confidential"
+    },
+    {
+     "step": "rustSchema",
+     "path": "json.tables.clients.columns[6]",
+     "equals": "created_at"
+    },
+    {
+     "step": "rustSchema",
+     "path": "json.tables.codes.columns[0]",
+     "equals": "code"
+    },
+    {
+     "step": "rustSchema",
+     "path": "json.tables.codes.columns[1]",
+     "equals": "client_id"
+    },
+    {
+     "step": "rustSchema",
+     "path": "json.tables.codes.columns[2]",
+     "equals": "resource"
+    },
+    {
+     "step": "rustSchema",
+     "path": "json.tables.codes.columns[3]",
+     "equals": "code_challenge"
+    },
+    {
+     "step": "rustSchema",
+     "path": "json.tables.codes.columns[4]",
+     "equals": "redirect_uri"
+    },
+    {
+     "step": "rustSchema",
+     "path": "json.tables.codes.columns[5]",
+     "equals": "expires_at"
+    },
+    {
+     "step": "rustSchema",
+     "path": "json.tables.codes.columns[6]",
+     "equals": "used"
+    },
+    {
+     "step": "rustSchema",
+     "path": "json.tables.tokens.columns[0]",
+     "equals": "token_hash"
+    },
+    {
+     "step": "rustSchema",
+     "path": "json.tables.tokens.columns[1]",
+     "equals": "client_id"
+    },
+    {
+     "step": "rustSchema",
+     "path": "json.tables.tokens.columns[2]",
+     "equals": "resource"
+    },
+    {
+     "step": "rustSchema",
+     "path": "json.tables.tokens.columns[3]",
+     "equals": "scope"
+    },
+    {
+     "step": "rustSchema",
+     "path": "json.tables.tokens.columns[4]",
+     "equals": "expires_at"
+    },
+    {
+     "step": "rustSchema",
+     "path": "json.tables.tokens.columns[5]",
+     "equals": "revoked"
+    },
+    {
+     "step": "rustSchema",
+     "path": "json.tables.tokens.columns[6]",
+     "equals": "created_at"
+    },
+    {
+     "step": "rustSchema",
+     "path": "json.migrations",
+     "equals": [
+      "oauth-issuance.v1",
+      "oauth-scopes.v1"
+     ]
+    }
+   ],
+   "scenario": "Upgrade with live tokens: a token Go issued is refused with 401 after the first start, the bootstrap bearer keeps working, and Go's tables keep their columns and rows"
+  },
+  {
+   "spec": "openspec/specs/oauth-issuance/spec.md",
+   "requirement": "Migration revokes pre-existing tokens",
+   "pass": [
+    {
+     "step": "again",
+     "path": "json.health.agentId",
+     "equals": "e2e-mig"
+    },
+    {
+     "step": "againBoot",
+     "path": "json.status",
+     "equals": 200
+    },
+    {
+     "step": "againSchema",
+     "path": "json.revoked",
+     "equals": 1
+    },
+    {
+     "step": "againSchema",
+     "path": "json.migrations",
+     "equals": [
+      "oauth-issuance.v1",
+      "oauth-scopes.v1"
+     ]
+    },
+    {
+     "step": "audit",
+     "path": "json.events.migrate",
+     "equals": 1
+    },
+    {
+     "step": "audit",
+     "path": "json.lines",
+     "contains": {
+      "event": "migrate",
+      "migration": "oauth-issuance.v1",
+      "revoked_tokens": "1"
+     }
+    },
+    {
+     "step": "audit",
+     "path": "json.hits",
+     "equals": {}
+    },
+    {
+     "step": "againSchema",
+     "path": "json.credentials",
+     "equalsStep": {
+      "step": "rustSchema",
+      "path": "json.credentials"
+     }
+    }
+   ],
+   "scenario": "Idempotent migration: the second start revokes nothing and regenerates no credential"
+  }
+ ],
+ "effects": {
+  "allow": [
+   "files//opt/opute-e2e/releases/rust-candidate*",
+   "files//root/e2e-auth*",
+   "files//tmp/e2e-agents",
+   "files//tmp/e2e-agents/mig*",
+   "processes//system.slice/e2e-agent-mig.service opute-host-agen",
+   "system/units/e2e-agent-mig.service",
+   "system/unitFiles/e2e-agent-mig.service",
+   "files//opt/opute-e2e/releases/go-bin*",
+   "sockets/tcp 127.0.0.1:3072 opute-host-agen"
+  ],
+  "persist": []
+ },
+ "steps": [
+  {
+   "id": "tool",
+   "copy": "e2etool",
+   "to": "/opt/opute-e2e/guest/e2etool.py"
+  },
+  {
+   "id": "wire",
+   "copy": "mcpwire",
+   "to": "/opt/opute-e2e/guest/mcpwire.py"
+  },
+  {
+   "id": "probeCopy",
+   "copy": "authprobe",
+   "to": "/opt/opute-e2e/guest/authprobe.py"
+  },
+  {
+   "id": "copyCandidate",
+   "copy": "candidate",
+   "to": "/opt/opute-e2e/releases/rust-candidate/host-agent-linux-x64.gz"
+  },
+  {
+   "id": "unpack",
+   "guest": "gzip -dc /opt/opute-e2e/releases/rust-candidate/host-agent-linux-x64.gz > /opt/opute-e2e/releases/rust-candidate/opute-host-agent && chmod 0755 /opt/opute-e2e/releases/rust-candidate/opute-host-agent && /opt/opute-e2e/releases/rust-candidate/opute-host-agent --version"
+  },
+  {
+   "id": "goCopy",
+   "copy": "go",
+   "to": "/opt/opute-e2e/releases/go-bin/host-agent-linux-x64.gz"
+  },
+  {
+   "id": "goUnpack",
+   "guest": "gzip -dc /opt/opute-e2e/releases/go-bin/host-agent-linux-x64.gz > /opt/opute-e2e/releases/go-bin/opute-host-agent && chmod 0755 /opt/opute-e2e/releases/go-bin/opute-host-agent && /opt/opute-e2e/releases/go-bin/opute-host-agent --version"
+  },
+  {
+   "id": "go",
+   "guest": "python3 /opt/opute-e2e/guest/e2etool.py agent start mig --port 3072 --id e2e-mig --binary /opt/opute-e2e/releases/go-bin/opute-host-agent --env 'MCP_AUTH_TOKEN=${SECRET:mig}' --env 'OPUTE_HOST_OAUTH_CLIENT_SECRET=${SECRET:migClient}'"
+  },
+  {
+   "id": "keepClient",
+   "guest": "python3 /opt/opute-e2e/guest/authprobe.py keep secret:migClient <<'EOF'\n${SECRET:migClient}\nEOF"
+  },
+  {
+   "id": "keepBoot",
+   "guest": "python3 /opt/opute-e2e/guest/authprobe.py keep token:boot <<'EOF'\n${SECRET:mig}\nEOF"
+  },
+  {
+   "id": "goMint",
+   "guest": "python3 /opt/opute-e2e/guest/authprobe.py mint --port 3072 --state /tmp/e2e-agents/mig/state --client opute-mcp-host --secret secret:migClient --save go"
+  },
+  {
+   "id": "goUse",
+   "guest": "python3 /opt/opute-e2e/guest/authprobe.py use --port 3072 --token go"
+  },
+  {
+   "id": "goStop",
+   "guest": "python3 /opt/opute-e2e/guest/e2etool.py agent stop mig"
+  },
+  {
+   "id": "goSchema",
+   "guest": "python3 /opt/opute-e2e/guest/authprobe.py schema --state /tmp/e2e-agents/mig/state"
+  },
+  {
+   "id": "rust",
+   "guest": "python3 /opt/opute-e2e/guest/e2etool.py agent start mig --port 3072 --id e2e-mig --binary /opt/opute-e2e/releases/rust-candidate/opute-host-agent --env 'MCP_AUTH_TOKEN=${SECRET:mig}' --env 'OPUTE_OAUTH_CLIENTS=ci'"
+  },
+  {
+   "id": "rustGoToken",
+   "guest": "python3 /opt/opute-e2e/guest/authprobe.py use --port 3072 --token go"
+  },
+  {
+   "id": "rustBoot",
+   "guest": "python3 /opt/opute-e2e/guest/authprobe.py use --port 3072 --token boot"
+  },
+  {
+   "id": "rustSchema",
+   "guest": "python3 /opt/opute-e2e/guest/authprobe.py schema --state /tmp/e2e-agents/mig/state"
+  },
+  {
+   "id": "rustStop",
+   "guest": "python3 /opt/opute-e2e/guest/e2etool.py agent stop mig"
+  },
+  {
+   "id": "again",
+   "guest": "python3 /opt/opute-e2e/guest/e2etool.py agent start mig --port 3072 --id e2e-mig --binary /opt/opute-e2e/releases/rust-candidate/opute-host-agent --env 'MCP_AUTH_TOKEN=${SECRET:mig}' --env 'OPUTE_OAUTH_CLIENTS=ci'"
+  },
+  {
+   "id": "againSchema",
+   "guest": "python3 /opt/opute-e2e/guest/authprobe.py schema --state /tmp/e2e-agents/mig/state"
+  },
+  {
+   "id": "againBoot",
+   "guest": "python3 /opt/opute-e2e/guest/authprobe.py use --port 3072 --token boot"
+  },
+  {
+   "id": "audit",
+   "guest": "python3 /opt/opute-e2e/guest/authprobe.py audit --unit e2e-agent-mig.service"
+  }
+ ],
+ "cleanup": [
+  {
+   "id": "clean",
+   "guest": "python3 /opt/opute-e2e/guest/e2etool.py agent remove mig >/dev/null; rm -rf /opt/opute-e2e/releases/go-bin; rm -rf /opt/opute-e2e/releases/rust-candidate /root/e2e-auth /opt/opute-e2e/guest/authprobe.py; rmdir /tmp/e2e-agents 2>/dev/null; true"
+  }
+ ],
+ "maxMinutes": 8
+}

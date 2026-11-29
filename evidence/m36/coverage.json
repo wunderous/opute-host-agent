@@ -115,7 +115,10 @@
   "requirements": {
    "A Cloudflare connector reads its run token from a private file": []
   },
-  "tests": []
+  "tests": [
+   "providers::cloudflare::tests::a_host_connector_never_carries_its_run_token_on_argv",
+   "providers::cloudflare::tests::an_ha_connector_keeps_its_run_token_in_a_private_file"
+  ]
  },
  "cloudflare-null-arguments": {
   "changes": [
@@ -496,20 +499,45 @@
    "secure-oauth-issuance"
   ],
   "requirements": {
-   "Every issued token is backed by a credential or an operator approval": [],
-   "Issuance is audited without secrets": [],
-   "Issued tokens name only resources this agent serves": [],
-   "Migration revokes pre-existing tokens": [],
-   "Operator approval of interactive authorization requests": [],
-   "Provider access paths": [],
-   "Provisioned credentials for machine clients": [
-    "e2e-1/e2e1.auth"
+   "Every issued token is backed by a credential or an operator approval": [
+    "e2e-auth/auth.issuance"
    ],
-   "Redirect, client metadata and abuse hardening": [],
+   "Issuance is audited without secrets": [
+    "e2e-auth/auth.issuance",
+    "e2e-auth/auth.issuance"
+   ],
+   "Issued tokens name only resources this agent serves": [
+    "e2e-auth/auth.issuance"
+   ],
+   "Migration revokes pre-existing tokens": [
+    "e2e-auth/auth.migration",
+    "e2e-auth/auth.migration"
+   ],
+   "Operator approval of interactive authorization requests": [
+    "e2e-auth/auth.issuance",
+    "e2e-auth/auth.issuance",
+    "e2e-auth/auth.issuance",
+    "e2e-auth/auth.issuance"
+   ],
+   "Provider access paths": [
+    "e2e-auth/auth.issuance"
+   ],
+   "Provisioned credentials for machine clients": [
+    "e2e-1/e2e1.auth",
+    "e2e-auth/auth.issuance",
+    "e2e-auth/auth.issuance",
+    "e2e-auth/auth.issuance"
+   ],
+   "Redirect, client metadata and abuse hardening": [
+    "e2e-auth/auth.issuance",
+    "e2e-auth/auth.issuance",
+    "e2e-auth/auth.issuance"
+   ],
    "Self-probes authenticate as a configured client": []
   },
   "tests": [
    "oauth::tests::a_confidential_client_with_an_empty_hash_cannot_authenticate",
+   "oauth::tests::a_request_past_its_expiry_cannot_be_approved",
    "oauth::tests::approval_flow_issues_one_code_bound_to_the_request",
    "oauth::tests::approval_page_has_no_control_and_escapes",
    "oauth::tests::approved_code_redeems_with_pkce_and_consent_skips_the_wait",
@@ -521,6 +549,10 @@
    "oauth::tests::metadata_and_ssrf_rules",
    "oauth::tests::migration_revokes_once_and_is_idempotent",
    "oauth::tests::redirect_rules",
+   "oauth::tests::the_metadata_fetch_connects_only_to_the_vetted_address",
+   "oauth_issuance::a_token_minted_through_a_tunnel_names_the_public_endpoint",
+   "oauth_issuance::failures_from_a_shared_address_do_not_lock_out_a_valid_client",
+   "oauth_issuance::issuance_and_revocation_are_audited_without_secrets",
    "transport::token_endpoint"
   ]
  },
@@ -780,9 +812,14 @@
    "self-probe-in-process-token"
   ],
   "requirements": {
-   "The public-MCP connector probes the agent's own resources as a configured client": []
+   "The public-MCP connector probes the agent's own resources as a configured client": [
+    "e2e-auth/auth.secrets",
+    "e2e-auth/auth.secrets"
+   ]
   },
-  "tests": []
+  "tests": [
+   "mcpprobe::tests::without_a_machine_client_a_probe_reports_unverified_and_sends_nothing"
+  ]
  },
  "service-exposure": {
   "changes": [
@@ -951,10 +988,16 @@
    "write-only-relay-token"
   ],
   "requirements": {
-   "No durable sink keeps the relay token": [],
-   "The PostgreSQL relay token is published write-only": []
+   "No durable sink keeps the relay token": [
+    "e2e-auth/auth.secrets"
+   ],
+   "The PostgreSQL relay token is published write-only": [
+    "e2e-auth/auth.secrets"
+   ]
   },
-  "tests": []
+  "tests": [
+   "catalog::tests::d24_marks_the_relay_token_write_only"
+  ]
  },
  "write-only-relay-upstream-token": {
   "changes": [

@@ -412,6 +412,16 @@ class Format(unittest.TestCase):
         for name, text in make_mutations.render().items():
             self.assertEqual((E2E / "journeys" / name).read_text(), text, f"{name}: rerun make_mutations.py")
 
+    def test_auth_journeys_are_the_generator_output(self):
+        sys.path.insert(0, str(E2E / "journeys"))
+        import make_e2e1
+        candidate = "${PARITY}/e2e/release/rust-0.5.7-rc1"
+        if not Path(candidate.replace("${PARITY}", str(make_e2e1.PARITY))).exists():
+            self.skipTest("the journeys' pinned inputs live under .parity/ (absent on CI)")
+        import make_auth  # hashes its inputs on import
+        for name, text in make_auth.render().items():
+            self.assertEqual((E2E / "journeys" / name).read_text(), text, f"{name}: rerun make_auth.py")
+
     def test_m25_probes_match_the_generator_and_gate(self):
         sys.path.insert(0, str(E2E / "journeys"))
         import make_e2e1

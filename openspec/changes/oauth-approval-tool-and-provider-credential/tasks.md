@@ -1,6 +1,7 @@
 ## 1. Decision
 
 - [ ] 1.1 Owner decides whether either part is wanted. Until then nothing below starts.
+  Put to the owner as Q-M37-2 (`evidence/m37/README.md`), with the recommendation to withdraw both parts.
 
 ## 2. Admin tools
 

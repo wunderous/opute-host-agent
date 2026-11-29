@@ -555,7 +555,7 @@ fn run_provider(args: &[String], env: Env, io: &mut Io<'_>) -> Result<()> {
 const OAUTH_USAGE: &str =
     "usage: opute-host-agent oauth <command> [--env-file FILE] [--state-dir DIR] [args]
 
-Operator channel for OAuth issuance (see openspec/changes/secure-oauth-issuance).
+Operator channel for OAuth issuance (see openspec/specs/oauth-issuance).
 It works on the Host Agent state directory; being able to open it is the trust
 boundary. Start the agent once before using it.
 
