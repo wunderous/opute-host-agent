@@ -17,6 +17,7 @@
 
 pub(crate) mod api;
 pub(crate) mod mesh;
+mod record;
 
 use super::support::{first_non_empty, string_input, Args, HostAgent, HttpRequest};
 use super::{Call, Server, Tool};
@@ -28,6 +29,7 @@ use crate::provider::definition::{
 };
 use crate::provider::ProviderRef;
 use crate::resource::Uri;
+use record::Connector;
 use serde_json::{json, Map, Value as J};
 use std::time::{Duration, Instant};
 
@@ -400,6 +402,7 @@ fn tunnel_schema() -> J {
         "localTarget": {"type": "string"},
         "runToken": {"type": "string", "writeOnly": true},
         "tunnelName": {"type": "string"},
+        "connectorRef": {"type": "string", "description": "The reference an ensure returned; removal uses its record."},
         "tokenFile": {"type": "string"},
         "manageHostConnector": {"type": "boolean"},
         "connector": {"type": "string"},
@@ -459,6 +462,7 @@ fn tunnel_output_schema() -> J {
         "hostnames": {"type": "array"},
         "tunnelId": {"type": "string"},
         "dnsRecordId": {"type": "string"},
+        "connectorRef": {"type": "string"},
         "deleted": {"type": "boolean"},
         "runToken": {"type": "string", "writeOnly": true},
     }})
@@ -541,27 +545,34 @@ fn ensure_tunnel(ctx: &Ctx, args: &mut Args) -> Outcome {
     // A hostname without a caller-supplied run token is the dedicated-host
     // path: the provider mints the tunnel and its CNAME.
     let dedicated = !hostname.is_empty() && args.string("runToken", "").is_empty();
-    let mut provisioned = None;
-    if dedicated {
-        let result = api::ensure_dedicated_tunnel(args)?;
-        args.set("runToken", J::from(result.run_token.clone()));
-        provisioned = Some(result);
-    }
     let manage_connector = args.bool(
         "manageHostConnector",
         !dedicated || !args.string("endpoint", "").is_empty(),
     );
-    let run_token = provisioned.as_ref().map(|p| p.run_token.clone());
-    let placed = place_connector(
-        ctx,
-        args,
-        &placement,
-        run_token.as_deref(),
-        manage_connector,
-    );
-    with_rollback(provisioned.is_some(), placed, || {
-        let _ = api::unpublish_dedicated_tunnel(args);
-    })?;
+    // D57: what every step needs is checked before anything is minted.
+    let connector = admit(ctx, args, &placement, dedicated, manage_connector)?;
+    let opened = if dedicated {
+        let token_copy = match connector {
+            Connector::PublicMcp { .. } => String::new(),
+            _ => args.string("tokenFile", ""),
+        };
+        Some(open_record(
+            args.string("tunnelName", "").trim(),
+            api::dedicated_hostnames(args),
+            connector,
+            "cfc",
+            token_copy,
+        )?)
+    } else {
+        None
+    };
+    let provisioned =
+        mint_and_place(ctx, args, &placement, dedicated, manage_connector).map_err(|e| {
+            match &opened {
+                Some(opened) => opened.roll_back(ctx, e),
+                None => e,
+            }
+        })?;
     let mut out = json!({
         "contractVersion": TUNNELING,
         "ready": true,
@@ -575,20 +586,217 @@ fn ensure_tunnel(ctx: &Ctx, args: &mut Args) -> Outcome {
         out["dnsRecordId"] = J::from(provisioned.dns_record_id);
         out["runToken"] = J::from(provisioned.run_token);
     }
+    if let Some(opened) = opened {
+        out["connectorRef"] = J::from(opened.record.reference);
+    }
     Ok(out)
 }
 
-/// m38: a connector that cannot be placed leaves no tunnel or CNAME the
-/// call minted, as the HA endpoint already rolls back.
-fn with_rollback(
-    minted: bool,
-    placed: Result<(), String>,
-    unpublish: impl FnOnce(),
-) -> Result<(), String> {
-    if placed.is_err() && minted {
-        unpublish();
+fn mint_and_place(
+    ctx: &Ctx,
+    args: &mut Args,
+    placement: &str,
+    dedicated: bool,
+    manage_connector: bool,
+) -> Result<Option<api::Dedicated>, String> {
+    let mut provisioned = None;
+    if dedicated {
+        let result = api::ensure_dedicated_tunnel(args)?;
+        args.set("runToken", J::from(result.run_token.clone()));
+        provisioned = Some(result);
     }
-    placed
+    let run_token = provisioned.as_ref().map(|p| p.run_token.clone());
+    place_connector(ctx, args, placement, run_token.as_deref(), manage_connector)?;
+    Ok(provisioned)
+}
+
+/// D57: the connector a call will install, once its placement, scope,
+/// target and the dedicated tunnel's inputs are known to be usable.
+fn admit(
+    ctx: &Ctx,
+    args: &Args,
+    placement: &str,
+    dedicated: bool,
+    manage_connector: bool,
+) -> Result<Connector, String> {
+    if dedicated {
+        for hostname in api::dedicated_hostnames(args) {
+            api::refuse_reserved_hostname(&hostname)?;
+        }
+        api::require_tunnel_name(&args.string("tunnelName", ""))?;
+        api::creds()?;
+    }
+    if !manage_connector {
+        return Ok(Connector::None);
+    }
+    match placement {
+        "host" => {
+            let scope = host_service_scope(args)?;
+            if !args.string("endpoint", "").is_empty() {
+                if scope == "system" {
+                    require_root_agent(&connect_host_agent(ctx)?)?;
+                }
+                return Ok(Connector::PublicMcp {
+                    binding_id: args.string("bindingId", ""),
+                    scope,
+                    artifact_uri: args.string("artifactUri", ""),
+                    artifact_sha256: args.string("artifactSha256", ""),
+                });
+            }
+            if scope == "system" {
+                return Err(SYSTEM_HOST_CONNECTOR.into());
+            }
+            let service_name = first_non_empty(&[
+                &args.string("serviceName", ""),
+                "opute-cloudflare-tunnel.service",
+            ]);
+            Ok(Connector::HostUnit {
+                service_file: first_non_empty(&[
+                    &args.string("serviceFile", ""),
+                    &default_host_service_file(&scope, &service_name),
+                ]),
+                token_file: host_token_file(&scope, &service_name),
+                scope,
+                service_name,
+            })
+        }
+        "container" => {
+            let target = typed_target_uri(&args.string("targetUri", ""), "container")?;
+            if args.string("artifactUri", "").is_empty()
+                || args.string("artifactSha256", "").is_empty()
+            {
+                return Err(
+                    "container placement requires runToken, artifactUri, and artifactSha256".into(),
+                );
+            }
+            Ok(Connector::Container {
+                target_uri: target.to_string(),
+            })
+        }
+        _ => {
+            let target = typed_target_uri(&args.string("targetUri", ""), "cluster")?;
+            let namespace =
+                first_non_empty(&[&args.string("namespace", ""), "cloudflare-connector"]);
+            let name = first_non_empty(&[&args.string("name", ""), "cloudflared"]);
+            crate::clusterops::validate_name(&namespace, "namespace")?;
+            crate::clusterops::validate_name(&format!("{name}-token"), "name")?;
+            parse_local_targets(args.get("localTargets"))?;
+            Ok(Connector::Kubernetes {
+                target_uri: target.to_string(),
+                namespace,
+            })
+        }
+    }
+}
+
+/// D57 (Q-M38-4): in system scope the agent writes only systemd unit files,
+/// so it cannot place this connector's token file or binary.
+const SYSTEM_HOST_CONNECTOR: &str = "a system-scope host connector cannot be placed: the Host Agent writes only systemd unit files in system scope; use scope user";
+
+/// The public-MCP connector's system scope needs an agent running as root.
+fn require_root_agent(client: &HostAgent) -> Result<(), String> {
+    let info = client.call_host("get_host_info", json!({}))?;
+    let scope = info
+        .get("structuredContent")
+        .and_then(|c| c.get("agent"))
+        .and_then(|a| a.get("serviceScope"))
+        .and_then(J::as_str)
+        .unwrap_or("");
+    if scope != "system" {
+        return Err(format!(
+            "a system-scope public MCP connector requires a Host Agent running as root; get_host_info reports serviceScope {}",
+            quote(scope)
+        ));
+    }
+    Ok(())
+}
+
+/// An ensure's record, written before it mints anything.
+struct OpenedRecord {
+    store: record::Store,
+    record: record::Record,
+    /// Neither the record nor the tunnel existed before this call, so a
+    /// failure removes what the call created.
+    created: bool,
+}
+
+impl OpenedRecord {
+    /// m38 (K6) and D57: a failed ensure removes what it created and its
+    /// record; a repeat that fails keeps what an earlier call made.
+    fn roll_back(&self, ctx: &Ctx, error: String) -> String {
+        if !self.created {
+            return error;
+        }
+        match remove_recorded(ctx, &self.record) {
+            Ok(()) => {
+                let _ = self.store.remove(&self.record.reference);
+                error
+            }
+            Err(e) => format!(
+                "{error}; rollback failed, connector record {} kept: {e}",
+                self.record.reference
+            ),
+        }
+    }
+}
+
+/// The record of `tunnel_name`, kept on a repeat and new otherwise; a
+/// tunnel already recorded with another connector is refused.
+fn open_record(
+    tunnel_name: &str,
+    hostnames: Vec<String>,
+    connector: Connector,
+    prefix: &str,
+    token_copy: String,
+) -> Result<OpenedRecord, String> {
+    let store = record::Store::open()?;
+    let existing = store.by_tunnel(tunnel_name)?;
+    if let Some(existing) = &existing {
+        if existing.connector != connector {
+            return Err(format!(
+                "tunnel {} is recorded with another connector ({}); remove it first",
+                quote(tunnel_name),
+                existing.reference
+            ));
+        }
+    }
+    let tunnel_existed = {
+        let (account, _, token) = api::creds()?;
+        api::find_tunnel_by_name(&token, &account, tunnel_name)?.is_some()
+    };
+    let created = existing.is_none() && !tunnel_existed;
+    let reference = match existing {
+        Some(existing) => existing.reference,
+        None => record::new_reference(prefix)?,
+    };
+    let record = record::Record {
+        reference,
+        tunnel_name: tunnel_name.to_string(),
+        hostnames,
+        connector,
+        token_copy,
+    };
+    store.put(&record)?;
+    Ok(OpenedRecord {
+        store,
+        record,
+        created,
+    })
+}
+
+/// D57: the one teardown, through the agent's host tools and Cloudflare.
+fn remove_recorded(ctx: &Ctx, record: &record::Record) -> Result<(), String> {
+    let mut client: Option<HostAgent> = None;
+    record::teardown_with(
+        record,
+        &mut |name, arguments| {
+            if client.is_none() {
+                client = Some(connect_host_agent(ctx)?);
+            }
+            client.as_ref().expect("client").call_host(name, arguments)
+        },
+        &mut |args| unpublish_when_disconnected(args, Duration::from_secs(90)),
+    )
 }
 
 fn place_connector(
@@ -599,7 +807,9 @@ fn place_connector(
     manage_connector: bool,
 ) -> Result<(), String> {
     let token_file = args.string("tokenFile", "");
-    if let (Some(run_token), false) = (run_token, token_file.is_empty()) {
+    // The public-MCP connector's token file is the host tool's own.
+    let public_mcp = placement == "host" && !args.string("endpoint", "").is_empty();
+    if let (Some(run_token), false) = (run_token, token_file.is_empty() || public_mcp) {
         let client = connect_host_agent(ctx)?;
         client.call_host(
             "ensure_host_file",
@@ -1050,7 +1260,45 @@ pub(super) fn query_escape(s: &str) -> String {
     out
 }
 
+/// D57: removal by the record `connectorRef` names, or the record of the
+/// same tunnel; a connector with no record is removed from the arguments.
 fn remove_tunnel(ctx: &Ctx, args: &Args) -> Outcome {
+    let reference = args.string("connectorRef", "").trim().to_string();
+    let tunnel_name = args.string("tunnelName", "").trim().to_string();
+    let hostname = args.string("hostname", "");
+    if !reference.is_empty() || !tunnel_name.is_empty() {
+        let store = record::Store::open()?;
+        let held = if reference.is_empty() {
+            store.by_tunnel(&tunnel_name)?
+        } else {
+            store.get(&reference)?
+        };
+        let removed = |placement: &str, reference: &str| {
+            json!({
+                "contractVersion": TUNNELING,
+                "ready": true,
+                "deleted": true,
+                "bindingId": args.string("bindingId", ""),
+                "placement": placement,
+                "hostname": hostname,
+                "connectorRef": reference,
+            })
+        };
+        if let Some(record) = held {
+            remove_recorded(ctx, &record)?;
+            store.remove(&record.reference)?;
+            return Ok(removed(record.placement(), &record.reference));
+        }
+        // A reference alone that the provider does not hold is already gone.
+        if !reference.is_empty() && tunnel_name.is_empty() && hostname.is_empty() {
+            let placement = first_non_empty(&[&args.string("placement", ""), "host"]);
+            return Ok(removed(&placement, &reference));
+        }
+    }
+    remove_from_arguments(ctx, args)
+}
+
+fn remove_from_arguments(ctx: &Ctx, args: &Args) -> Outcome {
     let scope = host_service_scope(args)?;
     let hostname = args.string("hostname", "");
     let dedicated = !hostname.is_empty() || !args.string("tunnelName", "").is_empty();
@@ -1104,6 +1352,28 @@ fn remove_tunnel(ctx: &Ctx, args: &Args) -> Outcome {
             if let (Err(e), false) = (removed, dedicated) {
                 return Err(e);
             }
+        }
+    }
+    // D57 (K5): what ensure_public_mcp_tunnel installed for an endpoint.
+    if args.string("placement", "") != "container" && !args.string("endpoint", "").is_empty() {
+        let mut arguments =
+            json!({"bindingId": args.string("bindingId", ""), "scope": scope, "confirm": true});
+        for key in ["artifactUri", "artifactSha256"] {
+            let value = args.string(key, "");
+            if !value.is_empty() {
+                arguments[key] = J::from(value);
+            }
+        }
+        let result = connect_host_agent(ctx)?.call_host("remove_public_mcp_tunnel", arguments)?;
+        let content = result.get("structuredContent");
+        if content.and_then(|c| c.get("ready")) == Some(&J::Bool(false)) {
+            return Err(format!(
+                "remove_public_mcp_tunnel reported {}",
+                content
+                    .and_then(|c| c.get("failures"))
+                    .cloned()
+                    .unwrap_or(J::Null)
+            ));
         }
     }
     if dedicated {
@@ -1352,6 +1622,9 @@ struct LocalTarget {
     target: String,
 }
 
+/// The cloudflared image's non-root user and group.
+const CONNECTOR_UID: u32 = 65532;
+
 fn cloudflared_manifest(
     namespace: &str,
     name: &str,
@@ -1367,8 +1640,13 @@ fn cloudflared_manifest(
         yaml_quote(image),
         yaml_quote(&format!("{name}-token")),
     );
-    format!("apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: {n}\n  namespace: {ns}\nspec:\n  replicas: {replicas}\n  selector:\n    matchLabels:\n      app: {n}\n  template:\n    metadata:\n      labels:\n        app: {n}\n    spec:\n      containers:\n      - name: cloudflared\n        image: {img}\n        args: [tunnel, --no-autoupdate, run, --token-file, /etc/cloudflared/tunnel-token]\n        volumeMounts:\n        - name: tunnel-token\n          mountPath: /etc/cloudflared/tunnel-token\n          subPath: tunnel-token\n          readOnly: true\n        readinessProbe:\n          exec:\n            command: [cloudflared, --version]\n          initialDelaySeconds: 5\n          periodSeconds: 10\n      volumes:\n      - name: tunnel-token\n        secret:\n          secretName: {secret}\n          defaultMode: 0444\n          items:\n          - key: token\n            path: tunnel-token\n")
-        + &forwarder_containers(targets, forwarder_image)
+    // m39 (K8): the forwarders are containers of the pod, before its volumes.
+    let forwarders = forwarder_containers(targets, forwarder_image);
+    // D57: the token is readable by root and the connector's group only
+    // (`defaultMode` 288 is 0440, decimal so no YAML reading differs). The
+    // user is set on cloudflared alone: a forwarder may bind a port below
+    // 1024, and fsGroup only sets the volume's group.
+    format!("apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: {n}\n  namespace: {ns}\nspec:\n  replicas: {replicas}\n  selector:\n    matchLabels:\n      app: {n}\n  template:\n    metadata:\n      labels:\n        app: {n}\n    spec:\n      securityContext:\n        fsGroup: {CONNECTOR_UID}\n      containers:\n      - name: cloudflared\n        image: {img}\n        args: [tunnel, --no-autoupdate, run, --token-file, /etc/cloudflared/tunnel-token]\n        securityContext:\n          runAsNonRoot: true\n          runAsUser: {CONNECTOR_UID}\n          runAsGroup: {CONNECTOR_UID}\n          allowPrivilegeEscalation: false\n          readOnlyRootFilesystem: true\n          capabilities:\n            drop: [ALL]\n        volumeMounts:\n        - name: tunnel-token\n          mountPath: /etc/cloudflared/tunnel-token\n          subPath: tunnel-token\n          readOnly: true\n        readinessProbe:\n          exec:\n            command: [cloudflared, --version]\n          initialDelaySeconds: 5\n          periodSeconds: 10\n{forwarders}      volumes:\n      - name: tunnel-token\n        secret:\n          secretName: {secret}\n          defaultMode: 288\n          items:\n          - key: token\n            path: tunnel-token\n")
 }
 
 /// `parseLocalTargets`: `[{localPort, target}]`, each target `host:port`,

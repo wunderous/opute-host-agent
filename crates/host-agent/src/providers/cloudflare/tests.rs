@@ -209,8 +209,9 @@ fn a_reserved_name_is_refused_before_the_cloudflare_api() {
 fn every_manifest_operation_is_a_tool() {
     let server = server();
     let names: Vec<&str> = server.tools.iter().map(|t| t.name.as_str()).collect();
-    assert_eq!(names.len(), 1 + 13 + 4 + 3 + 3 + 1, "{names:?}");
+    assert_eq!(names.len(), 1 + 13 + 4 + 3 + 4 + 1, "{names:?}");
     assert!(names.contains(&"opute.capability.public-ingress.probe"));
+    assert!(names.contains(&"opute.capability.public-ingress.remove"));
 }
 
 /// D28 (Q7): null arguments to a host-tunnel operation are refused as no
@@ -341,17 +342,266 @@ fn an_ha_connector_keeps_its_run_token_in_a_private_file() {
     assert!(!argv.contains(token));
 }
 
-/// m38 (K6): a connector that cannot be placed unpublishes the tunnel and
-/// CNAME the call minted; one the caller supplied stays.
+fn args_of(value: J) -> Args {
+    Args::from_map(value.as_object().unwrap().clone())
+}
+
+fn record_of(connector: Connector) -> record::Record {
+    record::Record {
+        reference: record::new_reference("cfc").unwrap(),
+        tunnel_name: "e2e-c1".into(),
+        hostnames: vec!["e2e-c1.example.com".into()],
+        connector,
+        token_copy: String::new(),
+    }
+}
+
+/// The host calls and the unpublish a teardown makes, in order.
+fn run_teardown(
+    record: &record::Record,
+    fail: &dyn Fn(&str) -> Option<String>,
+    unpublish_error: Option<&str>,
+) -> (Vec<(String, J)>, Result<(), String>) {
+    let calls = std::cell::RefCell::new(Vec::new());
+    let result = record::teardown_with(
+        record,
+        &mut |name, arguments| {
+            calls.borrow_mut().push((name.to_string(), arguments));
+            match fail(name) {
+                Some(e) => Err(e),
+                None => Ok(Map::new()),
+            }
+        },
+        &mut |args| {
+            calls
+                .borrow_mut()
+                .push(("unpublish".into(), json!(args.strings("hostnames"))));
+            unpublish_error.map_or(Ok(()), |e| Err(e.to_string()))
+        },
+    );
+    (calls.into_inner(), result)
+}
+
+/// D57: a record holds no secret, is private, and is read back by a fresh
+/// store as after a restart; only a reference the provider issues names a
+/// file.
 #[test]
-fn a_failed_connector_unpublishes_the_tunnel_it_minted() {
-    let mut unpublished = 0;
-    let failed = Err("ensure_host_artifact failed".to_string());
-    assert!(with_rollback(true, failed.clone(), || unpublished += 1).is_err());
-    assert_eq!(unpublished, 1);
-    assert!(with_rollback(false, failed, || unpublished += 1).is_err());
-    assert!(with_rollback(true, Ok(()), || unpublished += 1).is_ok());
-    assert_eq!(unpublished, 1);
+fn a_connector_record_is_private_durable_and_holds_no_token() {
+    use std::os::unix::fs::PermissionsExt;
+    let token = "run-token-0123456789abcdef0123456789";
+    let dir = tempfile::tempdir().unwrap();
+    let records = dir.path().join("connectors");
+    let ctx = Ctx {
+        delegation: String::new(),
+    };
+    for args in [
+        json!({"bindingId": "b", "placement": "host", "runToken": token, "tokenFile": "~/t"}),
+        json!({"bindingId": "b", "placement": "host", "endpoint": "https://b.example.com/mcp", "runToken": token}),
+        json!({"bindingId": "b", "placement": "container", "targetUri": "container:local:c4", "runToken": token, "artifactUri": "https://example.com/c", "artifactSha256": "abc"}),
+        json!({"bindingId": "b", "placement": "kubernetes", "targetUri": "cluster:local:k", "token": token}),
+    ] {
+        let args = args_of(args);
+        let placement = placement_input(&args).unwrap();
+        let connector = admit(&ctx, &args, &placement, false, true).unwrap();
+        let mut record = record_of(connector);
+        record.token_copy = "~/t".into();
+        let store = record::Store::at(records.clone());
+        store.put(&record).unwrap();
+        let file = records.join(format!("{}.json", record.reference));
+        let body = std::fs::read_to_string(&file).unwrap();
+        assert!(!body.contains(token), "{body}");
+        let mode = |p: &std::path::Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode(&file), 0o600);
+        assert_eq!(mode(&records), 0o700);
+        let fresh = record::Store::at(records.clone());
+        assert_eq!(fresh.get(&record.reference).unwrap(), Some(record.clone()));
+        assert_eq!(fresh.by_tunnel("e2e-c1").unwrap(), Some(record.clone()));
+        fresh.remove(&record.reference).unwrap();
+        assert_eq!(fresh.get(&record.reference).unwrap(), None);
+    }
+    let store = record::Store::at(records);
+    for unsafe_reference in ["../x", "cfc-../../etc/passwd", "CFC-0", "cfc-"] {
+        assert!(store.get(unsafe_reference).is_err(), "{unsafe_reference}");
+    }
+    assert!(record::reference_ok(
+        &record::new_reference("mesh").unwrap()
+    ));
+}
+
+/// D57: teardown stops every connector before the tunnel goes, removes the
+/// host files, and deletes the CNAMEs and tunnel last.
+#[test]
+fn teardown_removes_connectors_before_the_tunnel() {
+    let host = record_of(Connector::HostUnit {
+        scope: "user".into(),
+        service_name: "opute-cloudflare-tunnel.service".into(),
+        service_file: "~/.config/systemd/user/opute-cloudflare-tunnel.service".into(),
+        token_file: "~/.config/opute-cloudflare/opute-cloudflare-tunnel.token".into(),
+    });
+    let (calls, result) = run_teardown(&host, &|_| None, None);
+    result.unwrap();
+    let names: Vec<&str> = calls.iter().map(|(n, _)| n.as_str()).collect();
+    assert_eq!(
+        names,
+        [
+            "set_host_service_state",
+            "set_host_service_state",
+            "remove_host_file",
+            "remove_host_file",
+            "unpublish"
+        ]
+    );
+    assert_eq!(calls[0].1["state"], "stop");
+    assert_eq!(
+        calls[3].1["path"],
+        "~/.config/opute-cloudflare/opute-cloudflare-tunnel.token"
+    );
+    assert_eq!(calls[4].1, json!(["e2e-c1.example.com"]));
+    for (connector, tool) in [
+        (
+            Connector::PublicMcp {
+                binding_id: "b".into(),
+                scope: "user".into(),
+                artifact_uri: String::new(),
+                artifact_sha256: String::new(),
+            },
+            "remove_public_mcp_tunnel",
+        ),
+        (
+            Connector::Container {
+                target_uri: "container:local:c4".into(),
+            },
+            "run_instance_command",
+        ),
+        (
+            Connector::Kubernetes {
+                target_uri: "cluster:local:k".into(),
+                namespace: "ns".into(),
+            },
+            "delete_k8s_resource",
+        ),
+    ] {
+        let (calls, result) = run_teardown(&record_of(connector), &|_| None, None);
+        result.unwrap();
+        assert_eq!(calls.len(), 2, "{calls:?}");
+        assert_eq!(calls[0].0, tool);
+        assert_eq!(calls[1].0, "unpublish");
+    }
+    let ha = record_of(Connector::HaGuests {
+        target_uris: vec!["vm:local:a".into(), "vm:local:b".into()],
+        service_name: "opute-cloudflare-mesh-ha-x.service".into(),
+    });
+    let (calls, _) = run_teardown(&ha, &|_| None, None);
+    let targets: Vec<&J> = calls.iter().take(2).map(|(_, a)| &a["uri"]).collect();
+    assert_eq!(targets, [&J::from("vm:local:a"), &J::from("vm:local:b")]);
+    assert!(calls[0].1["args"][1]
+        .as_str()
+        .unwrap()
+        .contains("disable --now opute-cloudflare-mesh-ha-x.service"));
+    assert_eq!(calls[2].0, "unpublish");
+    let none = record_of(Connector::None);
+    let (calls, _) = run_teardown(&none, &|_| None, None);
+    assert_eq!(calls.len(), 1);
+}
+
+/// D57: a host file that cannot be removed stops teardown before the tunnel;
+/// a guest it cannot reach does not, but is named if the tunnel then stays.
+#[test]
+fn teardown_failures_keep_what_is_still_running() {
+    let host = record_of(Connector::HostUnit {
+        scope: "user".into(),
+        service_name: "x.service".into(),
+        service_file: "~/.config/systemd/user/x.service".into(),
+        token_file: "~/.config/opute-cloudflare/x.token".into(),
+    });
+    let (calls, result) = run_teardown(
+        &host,
+        &|name| (name == "remove_host_file").then(|| "refused".to_string()),
+        None,
+    );
+    assert!(result.unwrap_err().starts_with("remove connector: refused"));
+    assert!(calls.iter().all(|(n, _)| n != "unpublish"));
+    let (_, result) = run_teardown(
+        &host,
+        &|name| (name == "set_host_service_state").then(|| "no such unit".to_string()),
+        None,
+    );
+    result.unwrap();
+    let container = record_of(Connector::Container {
+        target_uri: "container:local:gone".into(),
+    });
+    let (calls, result) = run_teardown(&container, &|_| Some("instance not found".into()), None);
+    result.unwrap();
+    assert_eq!(calls.last().unwrap().0, "unpublish");
+    let (_, result) = run_teardown(
+        &container,
+        &|_| Some("instance not found".into()),
+        Some("\"code\":1022"),
+    );
+    let e = result.unwrap_err();
+    assert!(
+        e.contains("delete tunnel \"e2e-c1\"") && e.contains("instance not found"),
+        "{e}"
+    );
+}
+
+/// D57 (Q-M38-4): a system-scope host connector is refused before any host
+/// or Cloudflare call; the public-MCP path asks the agent first.
+#[test]
+fn a_system_scope_host_connector_is_refused_before_anything_is_minted() {
+    let args = args_of(json!({
+        "bindingId": "b", "localTarget": "http://127.0.0.1:8080", "runToken": "t",
+        "hostname": "e2e-c2.example.com", "tunnelName": "e2e-c2", "scope": "system",
+    }));
+    let e = dispatch("", "ensure_cloudflared_tunnel", args).unwrap_err();
+    assert_eq!(e, SYSTEM_HOST_CONNECTOR);
+    let ctx = Ctx {
+        delegation: String::new(),
+    };
+    let endpoint = args_of(
+        json!({"bindingId": "b", "endpoint": "https://b.example.com/mcp", "scope": "system"}),
+    );
+    let e = admit(&ctx, &endpoint, "host", false, true).unwrap_err();
+    assert!(e.contains("OPUTE_HOST_AGENT_ENDPOINT"), "{e}");
+}
+
+/// D57: the Kubernetes connector runs as the image's non-root user, and the
+/// token is readable by root and that group only.
+#[test]
+fn the_kubernetes_connector_runs_unprivileged_with_a_group_readable_token() {
+    let targets = [LocalTarget {
+        local_port: 80,
+        target: "web:80".into(),
+    }];
+    let manifest = cloudflared_manifest("ns", "cloudflared", "img", 1, &targets, "socat");
+    let doc: J = serde_yaml::from_str(&manifest).unwrap();
+    let pod = &doc["spec"]["template"]["spec"];
+    assert_eq!(pod["securityContext"]["fsGroup"], 65532);
+    let cloudflared = &pod["containers"][0]["securityContext"];
+    assert_eq!(cloudflared["runAsUser"], 65532);
+    assert_eq!(cloudflared["runAsGroup"], 65532);
+    assert_eq!(cloudflared["runAsNonRoot"], true);
+    assert_eq!(cloudflared["readOnlyRootFilesystem"], true);
+    assert_eq!(cloudflared["allowPrivilegeEscalation"], false);
+    assert_eq!(cloudflared["capabilities"]["drop"], json!(["ALL"]));
+    assert_eq!(pod["volumes"][0]["secret"]["defaultMode"], 0o440);
+    assert_eq!(pod["containers"][1]["name"], "forward-80");
+    assert!(pod["containers"][1].get("securityContext").is_none());
+}
+
+/// D57: the HA endpoint's removal is published, and a reference the provider
+/// does not hold is already removed.
+#[test]
+fn an_unknown_ha_endpoint_reference_is_already_removed() {
+    let result = dispatch(
+        "",
+        "opute.capability.public-ingress.remove",
+        args_of(json!({"targetUri": "vm:local:a", "endpointRef": "not-a-reference"})),
+    )
+    .unwrap();
+    assert_eq!(result["deleted"], true);
+    assert_eq!(result["endpointRef"], "not-a-reference");
+    assert!(result.get("targetUri").is_none());
 }
 
 /// m38 (K3): removing a container's tunnel first stops and removes the

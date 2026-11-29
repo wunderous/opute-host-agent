@@ -91,7 +91,8 @@
   "mode-free-spec-wording",
   "self-probe-follows-n4",
   "secure-oauth-issuance",
-  "rust-relative-spec-wording"
+  "rust-relative-spec-wording",
+  "one-cloudflare-connector"
  ],
  "reviewedModifications": {
   "note": "Each MODIFIED delta of a requirement that existed before m36, diffed by hand against that earlier text. A modification not listed here fails the check: an older delta can revert a decision archived after it was written (m36 finding A2, the rollback window).",
@@ -102,6 +103,11 @@
    ],
    "Cutover requires specification-based evidence": [
     "platform-neutral-host-agent"
+   ]
+  },
+  "cloudflare-connector-token-file": {
+   "A Cloudflare connector reads its run token from a private file": [
+    "one-cloudflare-connector"
    ]
   }
  },
@@ -148,6 +154,14 @@
    "spec": "oauth-issuance",
    "requirement": "Provisioned credentials for machine clients",
    "why": "m36b restated the requirement to 0.5.6 (Q-M36-1): opute-mcp-host is gone, so 'built-in' no longer fits; the journey still cites the delta's old name."
+  },
+  "The public-MCP connector reads its token from its environment": {
+   "journeys": [
+    "conn.host"
+   ],
+   "spec": "cloudflare-connector-token-file",
+   "requirement": "A Cloudflare connector reads its run token from a private file",
+   "why": "one-cloudflare-connector (D57) removed it and names this one as its replacement; m38's conn.host step c3 proved the superseded env-file connector, and conn2.host (gate e2e-connectors-2) proves the --token-file one and its migration."
   }
  },
  "wordingOnly": [
@@ -159,7 +173,8 @@
   "note": "m37: Rust tests that prove a spec but that no task of its changes names, each read against the requirement it proves (evidence/m37/README.md). A test named here must exist.",
   "cloudflare-connector-token-file": [
    "providers::cloudflare::tests::a_host_connector_never_carries_its_run_token_on_argv",
-   "providers::cloudflare::tests::an_ha_connector_keeps_its_run_token_in_a_private_file"
+   "providers::cloudflare::tests::an_ha_connector_keeps_its_run_token_in_a_private_file",
+   "hostpublic::tests::the_tunnel_token_reaches_cloudflared_only_through_its_token_file"
   ],
   "oauth-issuance": [
    "oauth_issuance::failures_from_a_shared_address_do_not_lock_out_a_valid_client",

@@ -28,7 +28,6 @@ const DEFAULT_ARTIFACT_SHA256: &str =
 const SERVICE_PREFIX: &str = "opute-cloudflared-";
 const QUICK_SERVICE_PREFIX: &str = "opute-cloudflared-quick-";
 const CONTRACT_VERSION: &str = "mcp-exposure.v1";
-const TOKEN_ENV: &str = "OPUTE_CLOUDFLARED_TUNNEL_TOKEN";
 const MANAGED_MARKER: &str = "# Managed by Opute Host Agent: public MCP tunnel\n";
 const QUICK_MARKER: &str = "# Managed by Opute Host Agent: public MCP quick tunnel\n";
 const PROBE_RETRY_WINDOW: Duration = Duration::from_secs(90);
@@ -391,6 +390,8 @@ struct TunnelPaths {
     artifact_sha256: String,
     artifact_path: String,
     token_file: String,
+    /// The env file a connector before D57 read `TUNNEL_TOKEN` from.
+    env_file: String,
     service_name: String,
     service_file: String,
     unit_artifact: String,
@@ -430,10 +431,11 @@ fn resolve_tunnel(args: &TunnelArgs) -> Result<(TunnelPaths, String, String), St
                 &instance,
                 "cloudflared",
             ]),
-            token_file: join(&[&home, ".config/opute/tunnels", &format!("{instance}.env")]),
+            token_file: join(&[&home, ".config/opute/tunnels", &format!("{instance}.token")]),
+            env_file: join(&[&home, ".config/opute/tunnels", &format!("{instance}.env")]),
             service_file: join(&[&home, ".config/systemd/user", &service_name]),
             unit_artifact: join(&["%h/.local/share/opute/tunnels", &instance, "cloudflared"]),
-            unit_token_file: join(&["%h/.config/opute/tunnels", &format!("{instance}.env")]),
+            unit_token_file: join(&["%h/.config/opute/tunnels", &format!("{instance}.token")]),
             scope,
             binding_id: binding_id.into(),
             artifact_uri,
@@ -442,12 +444,13 @@ fn resolve_tunnel(args: &TunnelArgs) -> Result<(TunnelPaths, String, String), St
         }
     } else {
         let artifact_path = join(&["/opt/opute/tunnels", &instance, "cloudflared"]);
-        let token_file = join(&["/etc/opute/tunnels", &format!("{instance}.env")]);
+        let token_file = join(&["/etc/opute/tunnels", &format!("{instance}.token")]);
         TunnelPaths {
             unit_artifact: artifact_path.clone(),
             unit_token_file: token_file.clone(),
             artifact_path,
             token_file,
+            env_file: join(&["/etc/opute/tunnels", &format!("{instance}.env")]),
             service_file: join(&["/etc/systemd/system", &service_name]),
             scope,
             binding_id: binding_id.into(),
@@ -458,12 +461,27 @@ fn resolve_tunnel(args: &TunnelArgs) -> Result<(TunnelPaths, String, String), St
     };
     // Go ranges over a map here, so with several moved paths the one it
     // names varies; this checks them in declaration order.
-    for (label, provided, expected) in [
-        ("artifactPath", &args.artifact_path, &paths.artifact_path),
-        ("tokenFile", &args.token_file, &paths.token_file),
-        ("serviceFile", &args.service_file, &paths.service_file),
+    // A caller that recorded the pre-D57 env file names the same connector.
+    for (label, provided, expected, earlier) in [
+        (
+            "artifactPath",
+            &args.artifact_path,
+            &paths.artifact_path,
+            None,
+        ),
+        (
+            "tokenFile",
+            &args.token_file,
+            &paths.token_file,
+            Some(&paths.env_file),
+        ),
+        ("serviceFile", &args.service_file, &paths.service_file, None),
     ] {
-        if !provided.trim().is_empty() && clean(provided) != *expected {
+        let provided_path = clean(provided);
+        if !provided.trim().is_empty()
+            && provided_path != *expected
+            && Some(&provided_path) != earlier
+        {
             return Err(format!(
                 "{label} must remain at the Opute-owned public MCP path"
             ));
@@ -492,14 +510,30 @@ fn render_unit(
     )
 }
 
-/// The connector unit's command, run by `/bin/sh -c` with the token file
-/// as the unit's environment. cloudflared reads the token from
-/// `TUNNEL_TOKEN`, never from its arguments (D47).
-fn tunnel_exec(artifact: &str) -> String {
+/// The connector unit's command, run by `/bin/sh -c`. cloudflared reads the
+/// token from its token file, never its arguments or environment (D57).
+fn tunnel_exec(artifact: &str, token_file: &str) -> String {
     format!(
-        "TUNNEL_TOKEN=\"${TOKEN_ENV}\"; export TUNNEL_TOKEN; exec {} tunnel --no-autoupdate run",
-        shell_quote(artifact)
+        "exec {} tunnel --no-autoupdate run --token-file {}",
+        shell_quote(artifact),
+        shell_quote(token_file)
     )
+}
+
+/// The token file holds the token alone, so it carries no marker; only a
+/// regular file at the Opute-owned path is replaced.
+fn require_regular_or_absent(path: &str) -> Result<(), String> {
+    match std::fs::symlink_metadata(path) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(format!(
+            "inspect Opute-owned public MCP file: {}",
+            path_error("lstat", Path::new(path), &e).0
+        )),
+        Ok(meta) if !meta.file_type().is_file() => {
+            Err("refusing to overwrite non-regular Opute public MCP path".into())
+        }
+        Ok(_) => Ok(()),
+    }
 }
 
 /// The connector binary beneath the scope's Opute tunnel directory.
@@ -549,23 +583,29 @@ pub fn ensure_public_mcp_tunnel(
         &paths.artifact_sha256,
     )
     .map_err(|e| format!("ensure public MCP connector artifact: {e}"))?;
-    let token_content = format!("{MANAGED_MARKER}{TOKEN_ENV}={token}\n");
-    require_owned(&paths.token_file, MANAGED_MARKER)?;
-    let token_file = ensure_scoped_file(owner, &paths.scope, &paths.token_file, &token_content)
+    require_regular_or_absent(&paths.token_file)?;
+    let token_file = ensure_scoped_file(owner, &paths.scope, &paths.token_file, token)
         .map_err(|e| format!("store public MCP tunnel token: {e}"))?;
     let unit = render_unit(
         &paths.scope,
-        &tunnel_exec(&paths.unit_artifact),
+        &tunnel_exec(&paths.unit_artifact, &paths.unit_token_file),
         "Opute authenticated public MCP tunnel",
-        &format!("EnvironmentFile={}\n", paths.unit_token_file),
+        "",
         "",
     );
     require_owned(&paths.service_file, MANAGED_MARKER)?;
-    ensure_host_file(owner, &paths.service_file, &unit, 0o600, &paths.scope)
+    let service_file = ensure_host_file(owner, &paths.service_file, &unit, 0o600, &paths.scope)
         .map_err(|e| format!("write public MCP connector service: {e}"))?;
     crate::hostservice::ensure_host_service_supervisor(env, owner, &paths.scope)
         .map_err(|e| format!("ensure public MCP connector supervisor: {e}"))?;
-    for (state, what) in [("enable", "enable"), ("start", "start")] {
+    // A running connector rereads neither its unit nor its token file.
+    let changed = |o: &J| o.get("changed") == Some(&J::Bool(true));
+    let run = if changed(&token_file) || changed(&service_file) {
+        "restart"
+    } else {
+        "start"
+    };
+    for state in ["enable", run] {
         crate::hostservice::set_host_service_state(
             env,
             owner,
@@ -573,8 +613,11 @@ pub fn ensure_public_mcp_tunnel(
             state,
             &paths.scope,
         )
-        .map_err(|e| format!("{what} public MCP connector service: {e}"))?;
+        .map_err(|e| format!("{state} public MCP connector service: {e}"))?;
     }
+    // D57: the connector now runs from its token file, so the env file an
+    // earlier version wrote goes; one without the Opute marker stays.
+    let env_file_removed = remove_owned_file(&paths.env_file, MANAGED_MARKER).unwrap_or(false);
     // An MCP resource answers GET with 405, so the origin gets the same
     // authenticated tools/list probe as the public endpoint.
     let origin = probe_origin(env, &local_target, "")?;
@@ -591,10 +634,163 @@ pub fn ensure_public_mcp_tunnel(
         "serviceName": paths.service_name,
         "serviceFile": paths.service_file,
         "tokenFile": token_file,
+        "envFileRemoved": env_file_removed,
         "artifact": artifact,
         "origin": origin,
         "publicAuth": public,
     }))
+}
+
+/// D57: `remove_public_mcp_tunnel`, the counterpart of
+/// `ensure_public_mcp_tunnel`. Every attempt is reported, and a failed
+/// cleanup is `ready:false`, never a pass.
+#[allow(clippy::too_many_arguments)]
+pub fn remove_public_mcp_tunnel(
+    env: &Env,
+    owner: &Owner,
+    ctx: &RunCtx,
+    binding_id: &str,
+    artifact_uri: &str,
+    artifact_sha256: &str,
+    scope: &str,
+    confirm: bool,
+) -> Result<J, String> {
+    require_shared_host_owner(
+        owner.instance_id,
+        owner.owner_instance,
+        "remove_public_mcp_tunnel",
+    )?;
+    if !confirm {
+        return Err("remove_public_mcp_tunnel requires confirm=true".into());
+    }
+    if let Some(err) = ctx.err() {
+        return Err(err);
+    }
+    // Only the binding and scope name the paths; the probe inputs are fixed.
+    let paths = resolve_tunnel(&TunnelArgs {
+        binding_id: binding_id.into(),
+        endpoint: "https://removal.invalid/mcp".into(),
+        local_target: "http://127.0.0.1/mcp".into(),
+        artifact_uri: artifact_uri.into(),
+        artifact_sha256: artifact_sha256.into(),
+        scope: scope.into(),
+        ..TunnelArgs::default()
+    })?
+    .0;
+    let mut attempts = Vec::new();
+    let mut failures: Vec<String> = Vec::new();
+    let service_exists = std::fs::symlink_metadata(&paths.service_file).is_ok();
+    let stopped = if service_exists {
+        crate::hostservice::set_host_service_state(
+            env,
+            owner,
+            &paths.service_name,
+            "disable",
+            &paths.scope,
+        )
+        .and_then(|_| {
+            crate::hostservice::set_host_service_state(
+                env,
+                owner,
+                &paths.service_name,
+                "stop",
+                &paths.scope,
+            )
+        })
+        .map(|_| ())
+    } else {
+        Ok(())
+    };
+    match stopped {
+        Ok(()) => attempts.push(
+            json!({"resource": "service", "path": paths.service_name, "removed": service_exists}),
+        ),
+        Err(e) => {
+            let failure = format!("stop service {}: {e}", paths.service_name);
+            attempts.push(json!({"resource": "service", "path": paths.service_name, "removed": false, "error": failure}));
+            failures.push(failure);
+        }
+    }
+    let token_removed = match std::fs::symlink_metadata(&paths.token_file) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(path_error("lstat", Path::new(&paths.token_file), &e).0),
+        Ok(meta) if !meta.file_type().is_file() => {
+            Err("refusing to remove non-regular managed path".to_string())
+        }
+        Ok(_) => std::fs::remove_file(&paths.token_file)
+            .map(|_| true)
+            .map_err(|e| path_error("remove", Path::new(&paths.token_file), &e).0),
+    };
+    let removals = [
+        (
+            "serviceFile",
+            paths.service_file.clone(),
+            remove_owned_file(&paths.service_file, MANAGED_MARKER),
+        ),
+        ("tokenFile", paths.token_file.clone(), token_removed),
+        (
+            "envFile",
+            paths.env_file.clone(),
+            remove_owned_file(&paths.env_file, MANAGED_MARKER),
+        ),
+        (
+            "artifact",
+            paths.artifact_path.clone(),
+            remove_pinned_artifact(
+                &paths.artifact_path,
+                &paths.artifact_sha256,
+                "tunnel artifact",
+            ),
+        ),
+    ];
+    for (name, path, outcome) in removals {
+        let mut attempt = json!({"resource": name, "path": path, "removed": false});
+        match outcome {
+            Ok(removed) => attempt["removed"] = J::Bool(removed),
+            Err(e) => {
+                failures.push(format!("remove {name}: {e}"));
+                attempt["error"] = J::from(e);
+            }
+        }
+        attempts.push(attempt);
+    }
+    if service_exists && failures.is_empty() {
+        if let Err(e) = crate::hostservice::reload_service_manager(env, &paths.scope) {
+            failures.push(format!("reload service manager: {e}"));
+        }
+    }
+    let mut result = json!({
+        "contractVersion": CONTRACT_VERSION,
+        "ready": failures.is_empty(),
+        "status": "removed",
+        "bindingId": paths.binding_id,
+        "scope": paths.scope,
+        "serviceName": paths.service_name,
+        "attempts": attempts,
+    });
+    if !failures.is_empty() {
+        result["status"] = J::from("cleanup_failed");
+        result["failures"] = J::from(failures);
+    }
+    Ok(result)
+}
+
+/// The pinned connector binary, removed only when its digest matches.
+fn remove_pinned_artifact(path: &str, sha256: &str, what: &str) -> Result<bool, String> {
+    match std::fs::symlink_metadata(path) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(false),
+        Err(e) => return Err(path_error("lstat", Path::new(path), &e).0),
+        Ok(meta) if !meta.file_type().is_file() => {
+            return Err(format!("refusing to remove non-regular {what}"))
+        }
+        Ok(_) => {}
+    }
+    let observed = crate::hostartifact::file_sha256(path)?;
+    if !crate::gojson::equal_fold(&observed, sha256) {
+        return Err(format!("{what} hash mismatch; refusing removal"));
+    }
+    std::fs::remove_file(path).map_err(|e| path_error("remove", Path::new(path), &e).0)?;
+    Ok(true)
 }
 
 struct QuickPaths {
@@ -1061,21 +1257,11 @@ fn remove_owned_file(path: &str, marker: &str) -> Result<bool, String> {
 
 /// `removeOwnedQuickArtifact`: only the pinned binary is removed.
 fn remove_owned_artifact(paths: &QuickPaths) -> Result<bool, String> {
-    let path = &paths.artifact_path;
-    match std::fs::symlink_metadata(path) {
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(false),
-        Err(e) => return Err(path_error("lstat", Path::new(path), &e).0),
-        Ok(meta) if !meta.file_type().is_file() => {
-            return Err("refusing to remove non-regular quick tunnel artifact".into())
-        }
-        Ok(_) => {}
-    }
-    let observed = crate::hostartifact::file_sha256(path)?;
-    if !crate::gojson::equal_fold(&observed, &paths.artifact_sha256) {
-        return Err("quick tunnel artifact hash mismatch; refusing removal".into());
-    }
-    std::fs::remove_file(path).map_err(|e| path_error("remove", Path::new(path), &e).0)?;
-    Ok(true)
+    remove_pinned_artifact(
+        &paths.artifact_path,
+        &paths.artifact_sha256,
+        "quick tunnel artifact",
+    )
 }
 
 /// `Service.RemovePublicMcpQuickTunnel`: every attempt is reported, and a
@@ -1193,36 +1379,142 @@ pub fn remove_public_mcp_quick_tunnel(
 mod tests {
     use super::*;
 
-    /// m19 (S1): cloudflared gets the tunnel token from its environment,
-    /// never its arguments (any local user reads `/proc/PID/cmdline`).
+    /// D57: cloudflared reads the tunnel token from its token file, never its
+    /// arguments (`/proc/PID/cmdline`) or environment (`/proc/PID/environ`).
     #[test]
-    fn the_tunnel_token_never_reaches_cloudflareds_arguments() {
+    fn the_tunnel_token_reaches_cloudflared_only_through_its_token_file() {
         use std::os::unix::fs::PermissionsExt;
         let dir = tempfile::tempdir().unwrap();
         let d = dir.path().display();
         let stub = dir.path().join("cloudflared");
         std::fs::write(
             &stub,
-            format!("#!/bin/sh\nprintf '%s\\n' \"$@\" > {d}/argv\nprintf '%s' \"$TUNNEL_TOKEN\" > {d}/env\n"),
+            format!("#!/bin/sh\nprintf '%s\\n' \"$@\" > {d}/argv\nenv > {d}/env\ncat \"$5\" > {d}/read\n"),
         )
         .unwrap();
         std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755)).unwrap();
         let token = "tunnel-token-0123456789abcdef0123456789";
+        let token_file = dir.path().join("binding.token");
+        std::fs::write(&token_file, token).unwrap();
         let status = std::process::Command::new("/bin/sh")
             .arg("-c")
-            .arg(tunnel_exec(&stub.display().to_string()))
+            .arg(tunnel_exec(
+                &stub.display().to_string(),
+                &token_file.display().to_string(),
+            ))
             .env_clear()
-            .env(TOKEN_ENV, token)
             .status()
             .unwrap();
         assert!(status.success());
         let argv = std::fs::read_to_string(dir.path().join("argv")).unwrap();
-        assert!(argv.starts_with("tunnel\n--no-autoupdate\nrun\n"), "{argv}");
-        assert!(!argv.contains(token), "the token is on cloudflared's argv");
         assert_eq!(
-            std::fs::read_to_string(dir.path().join("env")).unwrap(),
+            argv,
+            format!(
+                "tunnel\n--no-autoupdate\nrun\n--token-file\n{}\n",
+                token_file.display()
+            )
+        );
+        let environment = std::fs::read_to_string(dir.path().join("env")).unwrap();
+        assert!(
+            !environment.contains(token),
+            "the token is in cloudflared's environment"
+        );
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("read")).unwrap(),
             token
         );
+    }
+
+    /// D57: the unit names the token file and has no `EnvironmentFile`; the
+    /// token file is the `.token` path, and the pre-D57 env file still names
+    /// the same connector.
+    #[test]
+    fn the_public_mcp_unit_reads_a_token_file() {
+        let args = TunnelArgs {
+            binding_id: "tenant-a".into(),
+            endpoint: "https://tenant-a.example.com/mcp".into(),
+            local_target: "http://127.0.0.1:3014/mcp".into(),
+            scope: "user".into(),
+            ..TunnelArgs::default()
+        };
+        let (paths, _, _) = resolve_tunnel(&args).unwrap();
+        assert!(paths
+            .token_file
+            .ends_with("/.config/opute/tunnels/tenant-a.token"));
+        assert!(paths
+            .env_file
+            .ends_with("/.config/opute/tunnels/tenant-a.env"));
+        let unit = render_unit(
+            &paths.scope,
+            &tunnel_exec(&paths.unit_artifact, &paths.unit_token_file),
+            "Opute authenticated public MCP tunnel",
+            "",
+            "",
+        );
+        assert!(!unit.contains("EnvironmentFile"), "{unit}");
+        assert!(!unit.contains("TUNNEL_TOKEN"), "{unit}");
+        assert!(
+            unit.contains("run --token-file '\\''%h/.config/opute/tunnels/tenant-a.token'\\'''\n"),
+            "{unit}"
+        );
+        for token_file in [&paths.token_file, &paths.env_file] {
+            let named = TunnelArgs {
+                token_file: token_file.clone(),
+                ..args_like(&args)
+            };
+            assert!(resolve_tunnel(&named).is_ok(), "{token_file}");
+        }
+        let elsewhere = TunnelArgs {
+            token_file: "/tmp/elsewhere.token".into(),
+            ..args_like(&args)
+        };
+        assert!(resolve_tunnel(&elsewhere).is_err());
+    }
+
+    fn args_like(args: &TunnelArgs) -> TunnelArgs {
+        TunnelArgs {
+            binding_id: args.binding_id.clone(),
+            endpoint: args.endpoint.clone(),
+            local_target: args.local_target.clone(),
+            scope: args.scope.clone(),
+            ..TunnelArgs::default()
+        }
+    }
+
+    /// D57: migration removes only an Opute-owned env file, and removal only
+    /// a pinned binary.
+    #[test]
+    fn only_opute_owned_files_are_removed() {
+        let dir = tempfile::tempdir().unwrap();
+        let owned = dir.path().join("owned.env");
+        let foreign = dir.path().join("foreign.env");
+        std::fs::write(
+            &owned,
+            format!("{MANAGED_MARKER}OPUTE_CLOUDFLARED_TUNNEL_TOKEN=x\n"),
+        )
+        .unwrap();
+        std::fs::write(&foreign, "TUNNEL_TOKEN=x\n").unwrap();
+        let owned_path = owned.display().to_string();
+        let foreign_path = foreign.display().to_string();
+        assert_eq!(remove_owned_file(&owned_path, MANAGED_MARKER), Ok(true));
+        assert!(!owned.exists());
+        assert!(remove_owned_file(&foreign_path, MANAGED_MARKER).is_err());
+        assert!(foreign.exists());
+        assert_eq!(remove_owned_file(&owned_path, MANAGED_MARKER), Ok(false));
+        let binary = dir.path().join("cloudflared");
+        std::fs::write(&binary, b"not the pinned connector").unwrap();
+        let binary_path = binary.display().to_string();
+        assert!(
+            remove_pinned_artifact(&binary_path, DEFAULT_ARTIFACT_SHA256, "tunnel artifact")
+                .is_err()
+        );
+        assert!(binary.exists());
+        let digest = crate::hostartifact::file_sha256(&binary_path).unwrap();
+        assert_eq!(
+            remove_pinned_artifact(&binary_path, &digest, "tunnel artifact"),
+            Ok(true)
+        );
+        assert!(!binary.exists());
     }
 
     #[test]

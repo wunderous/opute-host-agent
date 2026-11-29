@@ -108,28 +108,89 @@
    "app::with_local_server"
   ]
  },
+ "cloudflare-connector-record": {
+  "changes": [
+   "one-cloudflare-connector"
+  ],
+  "requirements": {
+   "A connector call is admitted before anything is minted": [
+    "e2e-connectors-2/conn2.host"
+   ],
+   "An HA endpoint is removed by its reference": [
+    "e2e-connectors-2/conn2.ha"
+   ],
+   "Every connector has a durable record": [
+    "e2e-connectors-2/conn2.host",
+    "e2e-connectors-2/conn2.restart"
+   ],
+   "One teardown removes what a record names": [
+    "e2e-connectors-2/conn2.container",
+    "e2e-connectors-2/conn2.host",
+    "e2e-connectors-2/conn2.kubernetes"
+   ]
+  },
+  "tests": [
+   "catalog::tests::catalog_sizes_match_go",
+   "catalog::tests::revisions_match_manifest",
+   "hostpublic::tests::only_opute_owned_files_are_removed",
+   "hostpublic::tests::the_public_mcp_unit_reads_a_token_file",
+   "hostpublic::tests::the_tunnel_token_reaches_cloudflared_only_through_its_token_file",
+   "providers::cloudflare::tests::a_connector_record_is_private_durable_and_holds_no_token",
+   "providers::cloudflare::tests::a_system_scope_host_connector_is_refused_before_anything_is_minted",
+   "providers::cloudflare::tests::an_unknown_ha_endpoint_reference_is_already_removed",
+   "providers::cloudflare::tests::every_manifest_operation_is_a_tool",
+   "providers::cloudflare::tests::teardown_failures_keep_what_is_still_running",
+   "providers::cloudflare::tests::teardown_removes_connectors_before_the_tunnel",
+   "providers::cloudflare::tests::the_kubernetes_connector_runs_unprivileged_with_a_group_readable_token"
+  ]
+ },
  "cloudflare-connector-token-file": {
   "changes": [
-   "cloudflare-connector-token-file"
+   "cloudflare-connector-token-file",
+   "one-cloudflare-connector"
   ],
   "requirements": {
    "A Cloudflare connector reads its run token from a private file": [
+    "e2e-connectors-2/conn2.container",
+    "e2e-connectors-2/conn2.container",
+    "e2e-connectors-2/conn2.ha",
+    "e2e-connectors-2/conn2.ha",
+    "e2e-connectors-2/conn2.host",
+    "e2e-connectors-2/conn2.host",
+    "e2e-connectors-2/conn2.kubernetes",
+    "e2e-connectors-2/conn2.restart",
     "e2e-connectors/conn.container",
     "e2e-connectors/conn.container",
     "e2e-connectors/conn.container",
     "e2e-connectors/conn.ha",
     "e2e-connectors/conn.ha",
     "e2e-connectors/conn.ha",
+    "e2e-connectors/conn.host",
     "e2e-connectors/conn.host",
     "e2e-connectors/conn.host",
     "e2e-connectors/conn.host",
     "e2e-connectors/conn.host",
     "e2e-connectors/conn.kubernetes"
+   ],
+   "An env-file public-MCP connector migrates on its next ensure": [
+    "e2e-connectors-2/conn2.host"
    ]
   },
   "tests": [
+   "catalog::tests::catalog_sizes_match_go",
+   "catalog::tests::revisions_match_manifest",
+   "hostpublic::tests::only_opute_owned_files_are_removed",
+   "hostpublic::tests::the_public_mcp_unit_reads_a_token_file",
+   "hostpublic::tests::the_tunnel_token_reaches_cloudflared_only_through_its_token_file",
+   "providers::cloudflare::tests::a_connector_record_is_private_durable_and_holds_no_token",
    "providers::cloudflare::tests::a_host_connector_never_carries_its_run_token_on_argv",
-   "providers::cloudflare::tests::an_ha_connector_keeps_its_run_token_in_a_private_file"
+   "providers::cloudflare::tests::a_system_scope_host_connector_is_refused_before_anything_is_minted",
+   "providers::cloudflare::tests::an_ha_connector_keeps_its_run_token_in_a_private_file",
+   "providers::cloudflare::tests::an_unknown_ha_endpoint_reference_is_already_removed",
+   "providers::cloudflare::tests::every_manifest_operation_is_a_tool",
+   "providers::cloudflare::tests::teardown_failures_keep_what_is_still_running",
+   "providers::cloudflare::tests::teardown_removes_connectors_before_the_tunnel",
+   "providers::cloudflare::tests::the_kubernetes_connector_runs_unprivileged_with_a_group_readable_token"
   ]
  },
  "cloudflare-null-arguments": {
@@ -257,6 +318,7 @@
     "e2e-6/e2e6.budget",
     "e2e-6/e2e6.kill",
     "e2e-7/e2e7.public-site",
+    "e2e-connectors-2/conn2.kubernetes",
     "e2e-connectors/conn.kubernetes"
    ],
    "Each task runs in its own workload unit": [
@@ -277,10 +339,12 @@
     "e2e-2/e2e2.plans",
     "e2e-2/e2e2.plans",
     "e2e-7/e2e7.public-site",
+    "e2e-connectors-2/conn2.kubernetes",
     "e2e-connectors/conn.kubernetes"
    ],
    "Revisioned provider-neutral catalog and lifecycle": [
     "e2e-7/e2e7.public-site",
+    "e2e-connectors-2/conn2.kubernetes",
     "e2e-connectors/conn.kubernetes"
    ],
    "The Host Agent knows no orchestrator": [],
@@ -694,6 +758,7 @@
   "requirements": {
    "Provider executables listen on loopback only": [
     "e2e-7/e2e7.public-site",
+    "e2e-connectors-2/conn2.kubernetes",
     "e2e-connectors/conn.kubernetes"
    ]
   },
@@ -712,17 +777,28 @@
   },
   "tests": []
  },
- "public-tunnel-token-environment": {
+ "public-mcp-tunnel-removal": {
   "changes": [
-   "public-tunnel-token-environment"
+   "one-cloudflare-connector"
   ],
   "requirements": {
-   "The public-MCP connector reads its token from its environment": [
-    "e2e-connectors/conn.host"
+   "The public-MCP connector can be removed": [
+    "e2e-connectors-2/conn2.host"
    ]
   },
   "tests": [
-   "hostpublic::tests::the_tunnel_token_never_reaches_cloudflareds_arguments"
+   "catalog::tests::catalog_sizes_match_go",
+   "catalog::tests::revisions_match_manifest",
+   "hostpublic::tests::only_opute_owned_files_are_removed",
+   "hostpublic::tests::the_public_mcp_unit_reads_a_token_file",
+   "hostpublic::tests::the_tunnel_token_reaches_cloudflared_only_through_its_token_file",
+   "providers::cloudflare::tests::a_connector_record_is_private_durable_and_holds_no_token",
+   "providers::cloudflare::tests::a_system_scope_host_connector_is_refused_before_anything_is_minted",
+   "providers::cloudflare::tests::an_unknown_ha_endpoint_reference_is_already_removed",
+   "providers::cloudflare::tests::every_manifest_operation_is_a_tool",
+   "providers::cloudflare::tests::teardown_failures_keep_what_is_still_running",
+   "providers::cloudflare::tests::teardown_removes_connectors_before_the_tunnel",
+   "providers::cloudflare::tests::the_kubernetes_connector_runs_unprivileged_with_a_group_readable_token"
   ]
  },
  "recorded-session-and-llm-tools": {
@@ -758,6 +834,7 @@
   "requirements": {
    "A plan node never starts a plan run of its own": [
     "e2e-7/e2e7.public-site",
+    "e2e-connectors-2/conn2.kubernetes",
     "e2e-connectors/conn.kubernetes"
    ]
   },
@@ -957,6 +1034,7 @@
   "requirements": {
    "A validation-only node always evaluates its validation": [
     "e2e-7/e2e7.public-site",
+    "e2e-connectors-2/conn2.kubernetes",
     "e2e-connectors/conn.kubernetes"
    ]
   },

@@ -5148,6 +5148,64 @@
    "title": "Remove public MCP quick tunnel"
   },
   {
+   "_meta": {
+    "effect": "destructive",
+    "needsApproval": true,
+    "resourceCost": {
+     "class": "heavy",
+     "cpuCores": 2,
+     "memoryBytes": 2147483648,
+     "tasks": 8
+    }
+   },
+   "description": "Stop and remove the Opute-owned cloudflared connector ensure_public_mcp_tunnel installed for one binding, with its unit, token file and verified artifact, after explicit confirmation; unrelated paths are refused.",
+   "inputSchema": {
+    "properties": {
+     "artifactSha256": {
+      "pattern": "^(sha256:)?[0-9a-fA-F]{64}$",
+      "type": "string"
+     },
+     "artifactUri": {
+      "format": "uri",
+      "type": "string"
+     },
+     "bindingId": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,254}$",
+      "type": "string"
+     },
+     "confirm": {
+      "type": "boolean"
+     },
+     "scope": {
+      "enum": [
+       "user",
+       "system"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "bindingId",
+     "confirm"
+    ],
+    "type": "object"
+   },
+   "name": "remove_public_mcp_tunnel",
+   "outputSchema": {
+    "required": [
+     "contractVersion",
+     "ready",
+     "status",
+     "bindingId",
+     "scope",
+     "serviceName",
+     "attempts"
+    ],
+    "type": "object"
+   },
+   "title": "Remove public MCP tunnel"
+  },
+  {
    "description": "Remove an isolated caller-scoped SQLite database after explicit confirmation.",
    "inputSchema": {
     "properties": {
@@ -8442,6 +8500,24 @@
    "standaloneMutation": true,
    "taskAware": true
   },
+  "remove_public_mcp_tunnel": {
+   "admissionClass": "heavy",
+   "effect": "destructive",
+   "resourceCost": {
+    "class": "heavy",
+    "cpuCores": 2,
+    "memoryBytes": 2147483648,
+    "tasks": 8
+   },
+   "standaloneMetadata": {
+    "opute": {
+     "classification": "destructive",
+     "support": "experimental"
+    }
+   },
+   "standaloneMutation": true,
+   "taskAware": true
+  },
   "remove_service_domain": {
    "admissionClass": "normal",
    "effect": "destructive",
@@ -11612,6 +11688,64 @@
     ],
     "type": "object"
    }
+  },
+  {
+   "_meta": {
+    "effect": "destructive",
+    "needsApproval": true,
+    "resourceCost": {
+     "class": "heavy",
+     "cpuCores": 2,
+     "memoryBytes": 2147483648,
+     "tasks": 8
+    }
+   },
+   "description": "Stop and remove the Opute-owned cloudflared connector ensure_public_mcp_tunnel installed for one binding, with its unit, token file and verified artifact, after explicit confirmation; unrelated paths are refused.",
+   "inputSchema": {
+    "properties": {
+     "artifactSha256": {
+      "pattern": "^(sha256:)?[0-9a-fA-F]{64}$",
+      "type": "string"
+     },
+     "artifactUri": {
+      "format": "uri",
+      "type": "string"
+     },
+     "bindingId": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,254}$",
+      "type": "string"
+     },
+     "confirm": {
+      "type": "boolean"
+     },
+     "scope": {
+      "enum": [
+       "user",
+       "system"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "bindingId",
+     "confirm"
+    ],
+    "type": "object"
+   },
+   "name": "remove_public_mcp_tunnel",
+   "outputSchema": {
+    "required": [
+     "contractVersion",
+     "ready",
+     "status",
+     "bindingId",
+     "scope",
+     "serviceName",
+     "attempts"
+    ],
+    "type": "object"
+   },
+   "title": "Remove public MCP tunnel"
   },
   {
    "description": "Remove an isolated caller-scoped SQLite database and sidecars after explicit confirmation.",
@@ -16409,6 +16543,64 @@
     "type": "object"
    },
    "title": "Remove public MCP quick tunnel"
+  },
+  {
+   "_meta": {
+    "effect": "destructive",
+    "needsApproval": true,
+    "resourceCost": {
+     "class": "heavy",
+     "cpuCores": 2,
+     "memoryBytes": 2147483648,
+     "tasks": 8
+    }
+   },
+   "description": "Stop and remove the Opute-owned cloudflared connector ensure_public_mcp_tunnel installed for one binding, with its unit, token file and verified artifact, after explicit confirmation; unrelated paths are refused.",
+   "inputSchema": {
+    "properties": {
+     "artifactSha256": {
+      "pattern": "^(sha256:)?[0-9a-fA-F]{64}$",
+      "type": "string"
+     },
+     "artifactUri": {
+      "format": "uri",
+      "type": "string"
+     },
+     "bindingId": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,254}$",
+      "type": "string"
+     },
+     "confirm": {
+      "type": "boolean"
+     },
+     "scope": {
+      "enum": [
+       "user",
+       "system"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "bindingId",
+     "confirm"
+    ],
+    "type": "object"
+   },
+   "name": "remove_public_mcp_tunnel",
+   "outputSchema": {
+    "required": [
+     "contractVersion",
+     "ready",
+     "status",
+     "bindingId",
+     "scope",
+     "serviceName",
+     "attempts"
+    ],
+    "type": "object"
+   },
+   "title": "Remove public MCP tunnel"
   },
   {
    "_meta": {
