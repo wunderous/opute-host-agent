@@ -1163,11 +1163,19 @@ impl AuthzStore {
         // them so a restart never resets a provisioned secret.
         crate::oauth::prepare(store.conn(), &dir, clients)
             .map_err(|e| go_err!("prepare oauth issuance: {e}"))?;
+        store.log_operator_lines();
         Ok(store)
     }
 
     pub(crate) fn conn(&self) -> &Connection {
         self.conn.as_ref().expect("open store")
+    }
+
+    /// D58: log the operator decisions recorded since the last call.
+    pub fn log_operator_lines(&self) {
+        if let Some(conn) = self.conn.as_ref() {
+            crate::oauth::log_operator_lines(conn);
+        }
     }
 
     /// `Store.tokenByHash`.
@@ -1823,5 +1831,35 @@ mod tests {
         // The bootstrap client and host-agent-provider (oauth-issuance, D8);
         // no machine client unless OPUTE_OAUTH_CLIENTS lists one.
         assert_eq!(count, 2);
+    }
+
+    #[test]
+    fn a_store_without_the_outbox_is_served() {
+        // A store 0.5.7 prepared has no operator_audit table (D58).
+        let dir = tempfile::tempdir().unwrap();
+        AuthzStore::open(dir.path(), &[]).unwrap().close();
+        let outbox = |conn: &Connection| -> Option<i64> {
+            conn.query_row("SELECT COUNT(*) FROM operator_audit", [], |r| r.get(0))
+                .ok()
+        };
+        {
+            let conn = Connection::open(dir.path().join("authz.sqlite")).unwrap();
+            conn.execute_batch("DROP TABLE operator_audit").unwrap();
+        }
+        let store = AuthzStore::open(dir.path(), &[]).unwrap();
+        assert_eq!(outbox(store.conn()), Some(0), "the agent adds the table");
+        store.log_operator_lines();
+        drop(store);
+        {
+            let conn = Connection::open(dir.path().join("authz.sqlite")).unwrap();
+            conn.execute_batch("DROP TABLE operator_audit").unwrap();
+        }
+        // The operator's command, against a store the running agent has not
+        // upgraded, records its line; the agent's next start logs it.
+        let operator = open_authz_for_operator(dir.path()).unwrap();
+        crate::oauth::revoke_client(&operator, "ops").unwrap();
+        assert_eq!(outbox(&operator), Some(1));
+        let store = AuthzStore::open(dir.path(), &[]).unwrap();
+        assert_eq!(outbox(store.conn()), Some(0), "logged at start");
     }
 }

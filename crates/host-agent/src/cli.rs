@@ -708,12 +708,7 @@ fn run_oauth(args: &[String], mut env: Env, io: &mut Io<'_>) -> Result<()> {
         }
         "revoke-client" => {
             need(1)?;
-            let n =
-                crate::oauth::revoke_client_tokens(&conn, &pos[0]).map_err(|e| go_err!("{e}"))?;
-            crate::oauth::audit(
-                "revoke-client",
-                &[("client_id", &pos[0]), ("revoked_tokens", &n.to_string())],
-            );
+            let n = crate::oauth::revoke_client(&conn, &pos[0]).map_err(goerr::Error)?;
             out.push_str(&format!("revoked {n} token(s)\n"));
         }
         "rotate-secret" => {
@@ -727,8 +722,7 @@ fn run_oauth(args: &[String], mut env: Env, io: &mut Io<'_>) -> Result<()> {
                     "rotate-secret applies to host-agent-provider and the clients in OPUTE_OAUTH_CLIENTS"
                 ));
             }
-            crate::oauth::rotate_secret(&conn, &dir, client, "rotate-secret")
-                .map_err(goerr::Error)?;
+            crate::oauth::rotate_secret(&conn, &dir, client).map_err(goerr::Error)?;
             out.push_str(&format!(
                 "rotated {client}; new secret in {}\n",
                 crate::oauth::credential_path(&dir, client).display()

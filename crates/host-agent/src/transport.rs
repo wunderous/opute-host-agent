@@ -85,6 +85,11 @@ const ROUTES: [&str; 9] = [
 /// `serverHandler` + `ServeMux.ServeHTTP` + route handlers.
 pub async fn route(server: Arc<Server>, req: Request, mut body: Body) -> (Response, Body) {
     server.providers.bind(&server);
+    // D58: operator decisions recorded since the last request reach this
+    // agent's log before it answers.
+    if let Ok(authz) = server.authz.lock() {
+        authz.log_operator_lines();
+    }
     if req.request_uri == "*" {
         if req.method == "OPTIONS" {
             let mut r = Response::new(200);
