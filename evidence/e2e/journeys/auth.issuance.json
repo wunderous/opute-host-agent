@@ -1,0 +1,976 @@
+{
+ "id": "auth.issuance",
+ "gate": "e2e-auth",
+ "description": "OAuth issuance (oauth-issuance) on the 0.5.7 candidate, as a client and an operator meet it: provisioned credentials, client_credentials refusals, a tunnel's audience, the operator's approval, denial and remembered consent through the oauth command, HTTP attempts to decide, the redirect and flood limits, rotation, revocation, backoff, a client dropped at restart, and the journal searched for every value.",
+ "inputs": {
+  "agent": "the 0.5.7 candidate's release binary, started by the journey as transient units with explicit settings and their own state",
+  "files": {
+   "e2etool": {
+    "path": "${REPO}/evidence/e2e/guest-tools/e2etool.py",
+    "sha256": "fb3d5480cc4a6b5f352ae67e0036a2b91179fdd8b4f1ccf9aa205474b2ba89fb"
+   },
+   "mcpwire": {
+    "path": "${REPO}/evidence/e2e/mcpwire.py",
+    "sha256": "ab7a4bbac670918d7ab10f31ad5f157998404c8548b5c3ec974cae7aec0ab4fc"
+   },
+   "authprobe": {
+    "path": "${REPO}/evidence/e2e/guest-tools/authprobe.py",
+    "sha256": "e5bc1c687f756a8735698e4c41d0ff40a53ab900ddb191f49b24bec5382fbdef"
+   },
+   "candidate": {
+    "path": "${PARITY}/e2e/release/rust-0.5.7-rc1/host-agent-linux-x64.gz",
+    "sha256": "4fa2e83a6d41f021b411fb8a104c058f27ae943a07da5f335bd5b74506c536bd"
+   }
+  }
+ },
+ "requirements": [
+  {
+   "spec": "openspec/specs/oauth-issuance/spec.md",
+   "requirement": "Every issued token is backed by a credential or an operator approval",
+   "pass": [
+    {
+     "step": "unpack",
+     "path": "stdout",
+     "equals": "0.5.7\n"
+    },
+    {
+     "step": "agent",
+     "path": "json.health.agentId",
+     "equals": "e2e-auth"
+    },
+    {
+     "step": "noSecret",
+     "path": "json.status",
+     "equals": 401
+    },
+    {
+     "step": "noSecret",
+     "path": "json.error",
+     "equals": "invalid_client"
+    },
+    {
+     "step": "noSecret",
+     "path": "json.issued",
+     "equals": false
+    },
+    {
+     "step": "noSecret",
+     "path": "json.rowsAdded",
+     "equals": 0
+    },
+    {
+     "step": "wrongSecret",
+     "path": "json.status",
+     "equals": 401
+    },
+    {
+     "step": "wrongSecret",
+     "path": "json.error",
+     "equals": "invalid_client"
+    },
+    {
+     "step": "wrongSecret",
+     "path": "json.issued",
+     "equals": false
+    },
+    {
+     "step": "wrongSecret",
+     "path": "json.rowsAdded",
+     "equals": 0
+    },
+    {
+     "step": "public",
+     "path": "json.status",
+     "equals": 400
+    },
+    {
+     "step": "public",
+     "path": "json.error",
+     "equals": "unauthorized_client"
+    },
+    {
+     "step": "public",
+     "path": "json.issued",
+     "equals": false
+    },
+    {
+     "step": "public",
+     "path": "json.rowsAdded",
+     "equals": 0
+    },
+    {
+     "step": "authzHttp",
+     "path": "json.pollHasCode",
+     "equals": false
+    },
+    {
+     "step": "authzHttp",
+     "path": "json.stillPending",
+     "equals": true
+    }
+   ],
+   "scenario": "client_credentials without a secret or with a wrong one is 401 invalid_client and writes no token row; the bootstrap client cannot use client_credentials (400 unauthorized_client); an unapproved authorization request hands out no code"
+  },
+  {
+   "spec": "openspec/specs/oauth-issuance/spec.md",
+   "requirement": "Provisioned credentials for machine clients",
+   "pass": [
+    {
+     "step": "files",
+     "path": "json.dir",
+     "equals": {
+      "mode": "0o700",
+      "owner": "opute"
+     }
+    },
+    {
+     "step": "files",
+     "path": "json.files",
+     "equals": {
+      "ci.json": {
+       "mode": "0o600",
+       "owner": "opute"
+      },
+      "host-agent-provider.json": {
+       "mode": "0o600",
+       "owner": "opute"
+      },
+      "ops.json": {
+       "mode": "0o600",
+       "owner": "opute"
+      }
+     }
+    },
+    {
+     "step": "files",
+     "path": "json.clients.ci",
+     "equals": {
+      "confidential": true,
+      "hash": true,
+      "matches": true
+     }
+    },
+    {
+     "step": "files",
+     "path": "json.clients.host-agent-provider",
+     "equals": {
+      "confidential": true,
+      "hash": true,
+      "matches": true
+     }
+    },
+    {
+     "step": "files",
+     "path": "json.clients.ops",
+     "equals": {
+      "confidential": true,
+      "hash": true,
+      "matches": true
+     }
+    },
+    {
+     "step": "files",
+     "path": "json.plaintextInStore",
+     "equals": []
+    }
+   ],
+   "scenario": "First start provisions credentials: 0600 files in a 0700 directory owned by the agent's user, and the store holds only their hashes"
+  },
+  {
+   "spec": "openspec/specs/oauth-issuance/spec.md",
+   "requirement": "Provisioned credentials for machine clients",
+   "pass": [
+    {
+     "step": "restart",
+     "path": "json.health.agentId",
+     "equals": "e2e-auth"
+    },
+    {
+     "step": "gone",
+     "path": "json.credentialFile",
+     "equals": false
+    },
+    {
+     "step": "gone",
+     "path": "json.row",
+     "equals": 0
+    },
+    {
+     "step": "gone",
+     "path": "json.liveTokens",
+     "equals": 0
+    },
+    {
+     "step": "gone",
+     "path": "json.token",
+     "equals": 401
+    }
+   ],
+   "scenario": "A client is no longer listed: after a restart without ci its tokens are revoked, its row is deleted and credentials/ci.json is gone"
+  },
+  {
+   "spec": "openspec/specs/oauth-issuance/spec.md",
+   "requirement": "Provisioned credentials for machine clients",
+   "pass": [
+    {
+     "step": "rotate",
+     "path": "json.exit",
+     "equals": 0
+    },
+    {
+     "step": "rotate",
+     "path": "json.fileChanged",
+     "equals": true
+    },
+    {
+     "step": "rotate",
+     "path": "json.file",
+     "equals": {
+      "mode": "0o600",
+      "owner": "opute"
+     }
+    },
+    {
+     "step": "rotate",
+     "path": "json.oldSecret",
+     "equals": 401
+    },
+    {
+     "step": "rotate",
+     "path": "json.oldSecretError",
+     "equals": "invalid_client"
+    },
+    {
+     "step": "rotate",
+     "path": "json.oldToken",
+     "equals": 401
+    },
+    {
+     "step": "rotate",
+     "path": "json.newSecret",
+     "equals": 200
+    },
+    {
+     "step": "rotate",
+     "path": "json.newToken",
+     "equals": 200
+    }
+   ],
+   "scenario": "Rotation revokes outstanding tokens: `oauth rotate-secret ops` writes a new secret file, the old secret stops working and the client's token is revoked"
+  },
+  {
+   "spec": "openspec/specs/oauth-issuance/spec.md",
+   "requirement": "Provider access paths",
+   "pass": [
+    {
+     "step": "providerPublic",
+     "path": "json.status",
+     "equals": 401
+    },
+    {
+     "step": "providerPublic",
+     "path": "json.error",
+     "equals": "invalid_client"
+    },
+    {
+     "step": "providerPublic",
+     "path": "json.issued",
+     "equals": false
+    },
+    {
+     "step": "providerPublic",
+     "path": "json.rowsAdded",
+     "equals": 0
+    }
+   ],
+   "scenario": "Provider without the credential: a token request for host-agent-provider through the public host without client authentication is 401 invalid_client and writes no token"
+  },
+  {
+   "spec": "openspec/specs/oauth-issuance/spec.md",
+   "requirement": "Operator approval of interactive authorization requests",
+   "pass": [
+    {
+     "step": "authzApprove",
+     "path": "json.pageStatus",
+     "equals": 200
+    },
+    {
+     "step": "authzApprove",
+     "path": "json.rowStatus",
+     "equals": "pending"
+    },
+    {
+     "step": "authzApprove",
+     "path": "json.approve.exit",
+     "equals": 0
+    },
+    {
+     "step": "authzApprove",
+     "path": "json.approve.text",
+     "matches": "^approved USERCODE for host-agent-bootstrap on "
+    },
+    {
+     "step": "authzApprove",
+     "path": "json.redirectStatus",
+     "equals": 302
+    },
+    {
+     "step": "authzApprove",
+     "path": "json.hasCode",
+     "equals": true
+    },
+    {
+     "step": "authzApprove",
+     "path": "json.iss",
+     "equals": "http://127.0.0.1:3071"
+    },
+    {
+     "step": "authzApprove",
+     "path": "json.state",
+     "equals": "e2e-approve"
+    },
+    {
+     "step": "authzApprove",
+     "path": "json.secondPoll.hasCode",
+     "equals": false
+    },
+    {
+     "step": "authzApprove",
+     "path": "json.redeem.status",
+     "equals": 200
+    },
+    {
+     "step": "authzApprove",
+     "path": "json.redeem.resource",
+     "equals": "http://127.0.0.1:3071/mcp"
+    },
+    {
+     "step": "authzApprove",
+     "path": "json.reuse.error",
+     "equals": "invalid_grant"
+    }
+   ],
+   "scenario": "Operator approves from the CLI (the bootstrap client, a registered public client; a CIMD client's fetch is the named test): the waiting page redirects once with a code, iss and state, and the code redeems once with its PKCE verifier for the requested resource"
+  },
+  {
+   "spec": "openspec/specs/oauth-issuance/spec.md",
+   "requirement": "Operator approval of interactive authorization requests",
+   "pass": [
+    {
+     "step": "authzDeny",
+     "path": "json.deny.exit",
+     "equals": 0
+    },
+    {
+     "step": "authzDeny",
+     "path": "json.redirectStatus",
+     "equals": 302
+    },
+    {
+     "step": "authzDeny",
+     "path": "json.error",
+     "equals": "access_denied"
+    },
+    {
+     "step": "authzDeny",
+     "path": "json.hasCode",
+     "equals": false
+    },
+    {
+     "step": "authzDeny",
+     "path": "json.codesAdded",
+     "equals": 0
+    },
+    {
+     "step": "authzDeny",
+     "path": "json.rowStatus",
+     "equals": "denied"
+    },
+    {
+     "step": "authzDeny",
+     "path": "json.lateApprove.exit",
+     "equals": 1
+    },
+    {
+     "step": "authzDeny",
+     "path": "json.lateApprove.stderr",
+     "equals": "authorization request USERCODE is denied"
+    }
+   ],
+   "scenario": "Operator denies: the client is redirected with error=access_denied and no code exists"
+  },
+  {
+   "spec": "openspec/specs/oauth-issuance/spec.md",
+   "requirement": "Operator approval of interactive authorization requests",
+   "pass": [
+    {
+     "step": "authzHttp",
+     "path": "json.stillPending",
+     "equals": true
+    },
+    {
+     "step": "authzHttp",
+     "path": "json.pollAfter",
+     "equals": 200
+    },
+    {
+     "step": "authzHttp",
+     "path": "json.oauthTools",
+     "equals": []
+    },
+    {
+     "step": "authzHttp",
+     "path": "json.cleanupDeny",
+     "equals": 0
+    },
+    {
+     "step": "authzApprove",
+     "path": "json.control",
+     "equals": false
+    },
+    {
+     "step": "authzApprove",
+     "path": "json.names",
+     "equals": true
+    },
+    {
+     "step": "authzApprove",
+     "path": "json.frameOptions",
+     "equals": "DENY"
+    },
+    {
+     "step": "authzApprove",
+     "path": "json.cacheControl",
+     "equals": "no-store"
+    },
+    {
+     "step": "authzApprove",
+     "path": "json.csp",
+     "matches": "frame-ancestors 'none'"
+    }
+   ],
+   "scenario": "Approval is not reachable over HTTP: twelve attempts (four routes and methods, with and without the bearer) leave the request pending; no tool names oauth; the page has no control and forbids framing and caching"
+  },
+  {
+   "spec": "openspec/specs/oauth-issuance/spec.md",
+   "requirement": "Operator approval of interactive authorization requests",
+   "pass": [
+    {
+     "step": "authzConsent",
+     "path": "json.approveExit",
+     "equals": 0
+    },
+    {
+     "step": "authzConsent",
+     "path": "json.first.status",
+     "equals": 200
+    },
+    {
+     "step": "authzConsent",
+     "path": "json.secondStatus",
+     "equals": 302
+    },
+    {
+     "step": "authzConsent",
+     "path": "json.secondHasCode",
+     "equals": true
+    },
+    {
+     "step": "authzConsent",
+     "path": "json.second.status",
+     "equals": 200
+    },
+    {
+     "step": "authzConsent",
+     "path": "json.pendingAdded",
+     "equals": 0
+    },
+    {
+     "step": "authzConsent",
+     "path": "json.consentListed",
+     "equals": true
+    },
+    {
+     "step": "authzConsent",
+     "path": "json.revoke.exit",
+     "equals": 0
+    },
+    {
+     "step": "authzConsent",
+     "path": "json.tokensAfterRevoke",
+     "equals": {
+      "consent1": 401,
+      "consent2": 401
+     }
+    },
+    {
+     "step": "authzConsent",
+     "path": "json.thirdStatus",
+     "equals": 200
+    },
+    {
+     "step": "authzConsent",
+     "path": "json.thirdPending",
+     "equals": true
+    }
+   ],
+   "scenario": "Remembered consent: the next authorization gets a code without a pending step; revoking the consent revokes both tokens and the next authorization waits again"
+  },
+  {
+   "spec": "openspec/specs/oauth-issuance/spec.md",
+   "requirement": "Issued tokens name only resources this agent serves",
+   "pass": [
+    {
+     "step": "unrelated",
+     "path": "json.status",
+     "equals": 400
+    },
+    {
+     "step": "unrelated",
+     "path": "json.error",
+     "equals": "invalid_target"
+    },
+    {
+     "step": "unrelated",
+     "path": "json.issued",
+     "equals": false
+    },
+    {
+     "step": "unrelated",
+     "path": "json.rowsAdded",
+     "equals": 0
+    },
+    {
+     "step": "ci",
+     "path": "json.status",
+     "equals": 200
+    },
+    {
+     "step": "ci",
+     "path": "json.issued",
+     "equals": true
+    },
+    {
+     "step": "ci",
+     "path": "json.rowsAdded",
+     "equals": 1
+    },
+    {
+     "step": "ci",
+     "path": "json.resource",
+     "equals": "http://127.0.0.1:3071/mcp"
+    },
+    {
+     "step": "ciUse",
+     "path": "json.status",
+     "equals": 200
+    },
+    {
+     "step": "tunnel",
+     "path": "json.status",
+     "equals": 200
+    },
+    {
+     "step": "tunnel",
+     "path": "json.issued",
+     "equals": true
+    },
+    {
+     "step": "tunnel",
+     "path": "json.rowsAdded",
+     "equals": 1
+    },
+    {
+     "step": "tunnel",
+     "path": "json.resource",
+     "equals": "https://e2e-auth.example/mcp"
+    },
+    {
+     "step": "tunnelUse",
+     "path": "json.status",
+     "equals": 200
+    },
+    {
+     "step": "tunnelLoopback",
+     "path": "json.status",
+     "equals": 403
+    }
+   ],
+   "scenario": "Minting for an arbitrary host is 400 invalid_target; a token minted with a tunnel's Host and X-Forwarded-Proto names https://e2e-auth.example/mcp and serves only there"
+  },
+  {
+   "spec": "openspec/specs/oauth-issuance/spec.md",
+   "requirement": "Redirect, client metadata and abuse hardening",
+   "pass": [
+    {
+     "step": "authzPrefix",
+     "path": "json.status",
+     "equals": 400
+    },
+    {
+     "step": "authzPrefix",
+     "path": "json.body",
+     "equals": "invalid redirect_uri"
+    },
+    {
+     "step": "authzPrefix",
+     "path": "json.pendingAdded",
+     "equals": 0
+    }
+   ],
+   "scenario": "Redirect prefix trick: http://127.0.0.1.attacker.example/callback is refused and records nothing"
+  },
+  {
+   "spec": "openspec/specs/oauth-issuance/spec.md",
+   "requirement": "Redirect, client metadata and abuse hardening",
+   "pass": [
+    {
+     "step": "authzFlood",
+     "path": "json.opened",
+     "equals": [
+      200,
+      200,
+      200
+     ]
+    },
+    {
+     "step": "authzFlood",
+     "path": "json.pendingBefore",
+     "equals": 3
+    },
+    {
+     "step": "authzFlood",
+     "path": "json.fourthStatus",
+     "equals": 302
+    },
+    {
+     "step": "authzFlood",
+     "path": "json.fourthError",
+     "equals": "temporarily_unavailable"
+    },
+    {
+     "step": "authzFlood",
+     "path": "json.rowsAdded",
+     "equals": 0
+    },
+    {
+     "step": "authzFlood",
+     "path": "json.cleanupDeny",
+     "equals": [
+      0,
+      0,
+      0
+     ]
+    }
+   ],
+   "scenario": "Pending request flood: with three pending requests the client's fourth is temporarily_unavailable and creates no row"
+  },
+  {
+   "spec": "openspec/specs/oauth-issuance/spec.md",
+   "requirement": "Redirect, client metadata and abuse hardening",
+   "pass": [
+    {
+     "step": "backoff",
+     "path": "json.failing",
+     "equals": [
+      401,
+      401,
+      401,
+      401,
+      401
+     ]
+    },
+    {
+     "step": "backoff",
+     "path": "json.valid",
+     "equals": 200
+    },
+    {
+     "step": "backoff",
+     "path": "json.validIssued",
+     "equals": true
+    },
+    {
+     "step": "backoff",
+     "path": "json.after",
+     "equals": 429
+    },
+    {
+     "step": "backoff",
+     "path": "json.afterError",
+     "equals": "slow_down"
+    }
+   ],
+   "scenario": "Failures from a shared address do not lock out a valid client: after five failures from loopback a valid secret is served, and the next failing request is 429 slow_down"
+  },
+  {
+   "spec": "openspec/specs/oauth-issuance/spec.md",
+   "requirement": "Issuance is audited without secrets",
+   "pass": [
+    {
+     "step": "revoke",
+     "path": "json.status",
+     "equals": 200
+    },
+    {
+     "step": "revoke",
+     "path": "json.after",
+     "equals": 401
+    },
+    {
+     "step": "audit",
+     "path": "json.events.issue",
+     "gte": 6
+    },
+    {
+     "step": "audit",
+     "path": "json.events.deny",
+     "gte": 5
+    },
+    {
+     "step": "audit",
+     "path": "json.events.revoke",
+     "equals": 1
+    },
+    {
+     "step": "audit",
+     "path": "json.events.provision",
+     "equals": 3
+    },
+    {
+     "step": "audit",
+     "path": "json.events.deprovision",
+     "equals": 1
+    },
+    {
+     "step": "audit",
+     "path": "json.events.approve",
+     "equals": 1
+    },
+    {
+     "step": "audit",
+     "path": "json.lines",
+     "contains": {
+      "event": "issue",
+      "client_id": "ci",
+      "grant": "client_credentials",
+      "resource": "http://127.0.0.1:3071/mcp",
+      "outcome": "issued",
+      "remote": "127.0.0.1",
+      "scope": "read"
+     }
+    },
+    {
+     "step": "audit",
+     "path": "json.lines",
+     "contains": {
+      "event": "revoke",
+      "client_id": "ci",
+      "resource": "http://127.0.0.1:3071/mcp",
+      "outcome": "revoked",
+      "remote": "127.0.0.1"
+     }
+    },
+    {
+     "step": "audit",
+     "path": "json.markerKinds",
+     "equals": [
+      "code",
+      "secret",
+      "token",
+      "verifier"
+     ]
+    },
+    {
+     "step": "audit",
+     "path": "json.hits",
+     "equals": {}
+    }
+   ],
+   "scenario": "Audit line content: the journal has a line per issuance, denial, revocation, provisioning and consent approval with client, grant, resource, outcome and address; none of the secrets, tokens, codes or verifiers the journey handled is in it, raw or base64"
+  },
+  {
+   "spec": "openspec/specs/oauth-issuance/spec.md",
+   "requirement": "Issuance is audited without secrets",
+   "pass": [
+    {
+     "step": "authzApprove",
+     "path": "json.approve.stderr",
+     "matches": "^time=.* msg=oauth event=approve client_id=host-agent-bootstrap .*decided_by=cli$"
+    },
+    {
+     "step": "rotate",
+     "path": "json.stderr",
+     "matches": "msg=oauth event=rotate-secret client_id=ops "
+    }
+   ],
+   "scenario": "An operator's decision and rotation are logged by the oauth command, to its own stderr (owner question Q-M37-1: they are not in the agent's journal)"
+  }
+ ],
+ "effects": {
+  "allow": [
+   "files//opt/opute-e2e/releases/rust-candidate*",
+   "files//root/e2e-auth*",
+   "files//tmp/e2e-agents",
+   "files//tmp/e2e-agents/auth*",
+   "processes//system.slice/e2e-agent-auth.service opute-host-agen",
+   "system/units/e2e-agent-auth.service",
+   "system/unitFiles/e2e-agent-auth.service",
+   "sockets/tcp 127.0.0.1:3071 opute-host-agen"
+  ],
+  "persist": []
+ },
+ "steps": [
+  {
+   "id": "tool",
+   "copy": "e2etool",
+   "to": "/opt/opute-e2e/guest/e2etool.py"
+  },
+  {
+   "id": "wire",
+   "copy": "mcpwire",
+   "to": "/opt/opute-e2e/guest/mcpwire.py"
+  },
+  {
+   "id": "probeCopy",
+   "copy": "authprobe",
+   "to": "/opt/opute-e2e/guest/authprobe.py"
+  },
+  {
+   "id": "copyCandidate",
+   "copy": "candidate",
+   "to": "/opt/opute-e2e/releases/rust-candidate/host-agent-linux-x64.gz"
+  },
+  {
+   "id": "unpack",
+   "guest": "gzip -dc /opt/opute-e2e/releases/rust-candidate/host-agent-linux-x64.gz > /opt/opute-e2e/releases/rust-candidate/opute-host-agent && chmod 0755 /opt/opute-e2e/releases/rust-candidate/opute-host-agent && /opt/opute-e2e/releases/rust-candidate/opute-host-agent --version"
+  },
+  {
+   "id": "agent",
+   "guest": "python3 /opt/opute-e2e/guest/e2etool.py agent start auth --port 3071 --id e2e-auth --binary /opt/opute-e2e/releases/rust-candidate/opute-host-agent --env 'MCP_AUTH_TOKEN=${SECRET:auth}' --env 'OPUTE_OAUTH_CLIENTS=ci,ops:mutate'"
+  },
+  {
+   "id": "keepBoot",
+   "guest": "python3 /opt/opute-e2e/guest/authprobe.py keep token:boot <<'EOF'\n${SECRET:auth}\nEOF"
+  },
+  {
+   "id": "files",
+   "guest": "python3 /opt/opute-e2e/guest/authprobe.py files --state /tmp/e2e-agents/auth/state"
+  },
+  {
+   "id": "ci",
+   "guest": "python3 /opt/opute-e2e/guest/authprobe.py mint --port 3071 --state /tmp/e2e-agents/auth/state --client ci --cred /tmp/e2e-agents/auth/state/credentials/ci.json --save ci"
+  },
+  {
+   "id": "ciUse",
+   "guest": "python3 /opt/opute-e2e/guest/authprobe.py use --port 3071 --token ci"
+  },
+  {
+   "id": "tunnel",
+   "guest": "python3 /opt/opute-e2e/guest/authprobe.py mint --port 3071 --state /tmp/e2e-agents/auth/state --client ci --cred /tmp/e2e-agents/auth/state/credentials/ci.json --basic --host e2e-auth.example --https --save tunnel"
+  },
+  {
+   "id": "tunnelUse",
+   "guest": "python3 /opt/opute-e2e/guest/authprobe.py use --port 3071 --token tunnel --host e2e-auth.example --https"
+  },
+  {
+   "id": "tunnelLoopback",
+   "guest": "python3 /opt/opute-e2e/guest/authprobe.py use --port 3071 --token tunnel"
+  },
+  {
+   "id": "unrelated",
+   "guest": "python3 /opt/opute-e2e/guest/authprobe.py mint --port 3071 --state /tmp/e2e-agents/auth/state --client ci --cred /tmp/e2e-agents/auth/state/credentials/ci.json --resource https://unrelated.example/mcp"
+  },
+  {
+   "id": "noSecret",
+   "guest": "python3 /opt/opute-e2e/guest/authprobe.py mint --port 3071 --state /tmp/e2e-agents/auth/state --client ci --no-secret"
+  },
+  {
+   "id": "wrongSecret",
+   "guest": "python3 /opt/opute-e2e/guest/authprobe.py mint --port 3071 --state /tmp/e2e-agents/auth/state --client ci --wrong"
+  },
+  {
+   "id": "public",
+   "guest": "python3 /opt/opute-e2e/guest/authprobe.py mint --port 3071 --state /tmp/e2e-agents/auth/state --client host-agent-bootstrap --wrong"
+  },
+  {
+   "id": "providerPublic",
+   "guest": "python3 /opt/opute-e2e/guest/authprobe.py mint --port 3071 --state /tmp/e2e-agents/auth/state --client host-agent-provider --no-secret --host e2e-auth.example --https"
+  },
+  {
+   "id": "window",
+   "guest": "sleep 62; echo waited"
+  },
+  {
+   "id": "authzApprove",
+   "guest": "python3 /opt/opute-e2e/guest/authprobe.py authz approve --port 3071 --binary /opt/opute-e2e/releases/rust-candidate/opute-host-agent --state /tmp/e2e-agents/auth/state --clients ci,ops:mutate --token boot"
+  },
+  {
+   "id": "authzDeny",
+   "guest": "python3 /opt/opute-e2e/guest/authprobe.py authz deny --port 3071 --binary /opt/opute-e2e/releases/rust-candidate/opute-host-agent --state /tmp/e2e-agents/auth/state --clients ci,ops:mutate --token boot"
+  },
+  {
+   "id": "authzHttp",
+   "guest": "python3 /opt/opute-e2e/guest/authprobe.py authz http --port 3071 --binary /opt/opute-e2e/releases/rust-candidate/opute-host-agent --state /tmp/e2e-agents/auth/state --clients ci,ops:mutate --token boot"
+  },
+  {
+   "id": "authzConsent",
+   "guest": "python3 /opt/opute-e2e/guest/authprobe.py authz consent --port 3071 --binary /opt/opute-e2e/releases/rust-candidate/opute-host-agent --state /tmp/e2e-agents/auth/state --clients ci,ops:mutate --token boot"
+  },
+  {
+   "id": "authzPrefix",
+   "guest": "python3 /opt/opute-e2e/guest/authprobe.py authz prefix --port 3071 --binary /opt/opute-e2e/releases/rust-candidate/opute-host-agent --state /tmp/e2e-agents/auth/state --clients ci,ops:mutate --token boot"
+  },
+  {
+   "id": "authzFlood",
+   "guest": "python3 /opt/opute-e2e/guest/authprobe.py authz flood --port 3071 --binary /opt/opute-e2e/releases/rust-candidate/opute-host-agent --state /tmp/e2e-agents/auth/state --clients ci,ops:mutate --token boot"
+  },
+  {
+   "id": "ops",
+   "guest": "python3 /opt/opute-e2e/guest/authprobe.py mint --port 3071 --state /tmp/e2e-agents/auth/state --client ops --cred /tmp/e2e-agents/auth/state/credentials/ops.json --save ops"
+  },
+  {
+   "id": "rotate",
+   "guest": "python3 /opt/opute-e2e/guest/authprobe.py rotate --port 3071 --binary /opt/opute-e2e/releases/rust-candidate/opute-host-agent --state /tmp/e2e-agents/auth/state --client ops --token ops --clients ci,ops:mutate"
+  },
+  {
+   "id": "revoke",
+   "guest": "python3 /opt/opute-e2e/guest/authprobe.py revoke --port 3071 --token ci"
+  },
+  {
+   "id": "window2",
+   "guest": "sleep 62; echo waited"
+  },
+  {
+   "id": "backoff",
+   "guest": "python3 /opt/opute-e2e/guest/authprobe.py backoff --port 3071 --client ops --cred /tmp/e2e-agents/auth/state/credentials/ops.json"
+  },
+  {
+   "id": "ciAgain",
+   "guest": "python3 /opt/opute-e2e/guest/authprobe.py mint --port 3071 --state /tmp/e2e-agents/auth/state --client ci --cred /tmp/e2e-agents/auth/state/credentials/ci.json --save ciAgain"
+  },
+  {
+   "id": "stop",
+   "guest": "python3 /opt/opute-e2e/guest/e2etool.py agent stop auth"
+  },
+  {
+   "id": "restart",
+   "guest": "python3 /opt/opute-e2e/guest/e2etool.py agent start auth --port 3071 --id e2e-auth --binary /opt/opute-e2e/releases/rust-candidate/opute-host-agent --env 'MCP_AUTH_TOKEN=${SECRET:auth}' --env 'OPUTE_OAUTH_CLIENTS=ops:mutate'"
+  },
+  {
+   "id": "gone",
+   "guest": "python3 /opt/opute-e2e/guest/authprobe.py gone --port 3071 --state /tmp/e2e-agents/auth/state --client ci --token ciAgain"
+  },
+  {
+   "id": "audit",
+   "guest": "python3 /opt/opute-e2e/guest/authprobe.py audit --unit e2e-agent-auth.service"
+  }
+ ],
+ "cleanup": [
+  {
+   "id": "clean",
+   "guest": "python3 /opt/opute-e2e/guest/e2etool.py agent remove auth >/dev/null; rm -rf /opt/opute-e2e/releases/rust-candidate /root/e2e-auth /opt/opute-e2e/guest/authprobe.py; rmdir /tmp/e2e-agents 2>/dev/null; true"
+  }
+ ],
+ "maxMinutes": 12
+}

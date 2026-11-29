@@ -32,7 +32,9 @@ import make_e2e1 as base
 from make_e2e1 import HERE, T, a, inp, ok, req
 
 GATE = "e2e-auth"
-VERSION = os.environ.get("E2E_VERSION", base.RUST_VERSION)
+# The m37 candidate: 0.5.6 with the revocation audit fix (G1).
+CANDIDATE = os.environ.get("E2E_AUTH_CANDIDATE", "${PARITY}/e2e/release/rust-0.5.7-rc1")
+VERSION = os.environ.get("E2E_AUTH_VERSION", "0.5.7")
 OSPEC = "openspec/specs/oauth-issuance/spec.md"
 PSPEC = "openspec/specs/self-probe-in-process-token/spec.md"
 RSPEC = "openspec/specs/write-only-relay-token/spec.md"
@@ -49,14 +51,14 @@ TASKS_META = {"io.modelcontextprotocol/clientCapabilities": {"extensions": {"io.
 AGENT = (f"the {VERSION} candidate's release binary, started by the journey as transient units with explicit "
          "settings and their own state")
 FILES = {**base.TOOL_FILES, "authprobe": inp("${REPO}/evidence/e2e/guest-tools/authprobe.py"),
-         "candidate": inp(base.CANDIDATE + "/host-agent-linux-x64.gz")}
+         "candidate": inp(CANDIDATE + "/host-agent-linux-x64.gz")}
 SETUP = base.TOOL_STEPS + [
     {"id": "probeCopy", "copy": "authprobe", "to": "/opt/opute-e2e/guest/authprobe.py"},
     {"id": "copyCandidate", "copy": "candidate", "to": f"{REL}/host-agent-linux-x64.gz"},
     {"id": "unpack", "guest": f"gzip -dc {REL}/host-agent-linux-x64.gz > {BIN} && chmod 0755 {BIN} && "
                               f"{BIN} --version"},
 ]
-EFFECTS = [f"files/{REL}*", "files//opt/opute-e2e/guest/authprobe.py", f"files/{WORK}*", f"files/{ROOT}"]
+EFFECTS = [f"files/{REL}*", f"files/{WORK}*", f"files/{ROOT}"]
 
 
 def state(name: str) -> str:
@@ -86,12 +88,13 @@ def probe(id_: str, args: str, confirms: list[str] | None = None) -> dict:
 
 def agent_effects(*names: str) -> list[str]:
     return [*(f"files/{ROOT}/{n}*" for n in names),
-            *(f"processes//system.slice/e2e-agent-{n}.service opute-host-agen" for n in names)]
+            *(f"processes//system.slice/e2e-agent-{n}.service opute-host-agen" for n in names),
+            *(f"system/{kind}/e2e-agent-{n}.service" for n in names for kind in ("units", "unitFiles"))]
 
 
 def clean(*names: str, more: str = "") -> list[dict]:
-    removes = "; ".join(f"{T} agent remove {n} >/dev/null" for n in names)
-    return [{"id": "clean", "guest": f"{removes}; {more}rm -rf {REL} {WORK} /opt/opute-e2e/guest/authprobe.py; "
+    removes = "".join(f"{T} agent remove {n} >/dev/null; " for n in names)
+    return [{"id": "clean", "guest": f"{removes}{more}rm -rf {REL} {WORK} /opt/opute-e2e/guest/authprobe.py; "
                                      f"rmdir {ROOT} 2>/dev/null; true"}]
 
 
@@ -414,6 +417,7 @@ def secrets() -> dict:
         base.mcp("list", "tools/list", **o),
         probe("writeOnly", f"writeonly --port {plain[1]} --token plain"),
         base.call("release", "release_postgresql_service_relay", {"sessionId": "e2e-auth", "relayToken": canary}, **o),
+        {"id": "noRelay", "guest": "ss -ltnH 'sport = :3079' | wc -l", "confirms": ["release"]},
         base.call("status", "get_postgresql_service_status", service, **o),
         *pg_task("reconcile", "reconcile_postgresql_service", service),
         *pg_task("remove", "remove_postgresql_service", {**service, "confirm": True}),
@@ -439,6 +443,10 @@ def secrets() -> dict:
             a("writeOnly", "json", equals=paths),
             scenario="The catalog marks the token: each D24 path is writeOnly and keeps its type and minLength"),
         req(RSPEC, "No durable sink keeps the relay token",
+            a("release", "response.body.result.isError", **{"in": [False, "<absent>"]}),
+            a("release", "response.body.result.content[0].text", equals="PostgreSQL service relay was released"),
+            a("release", "response.body.result.structuredContent.removed", equals=False),
+            a("noRelay", "stdout", equals="0\n"),
             a("status", "response.body.result.isError", equals=True),
             a("status", "response.body.result.content[0].text", equals=unbound("get_postgresql_service_status")),
             a("reconcile", "response.body.result.status", equals="completed"),
@@ -450,8 +458,8 @@ def secrets() -> dict:
             a("remove", "response.body.result.result.content[0].text", equals=unbound("remove_postgresql_service")),
             *responses, a("scan", "json.journal", equals=[]), a("scan", "json.store", equals=[]),
             a("scan", "json.looseFiles", equals=[]),
-            scenario="A canary token at each D24 path: the calls (two of them durable tasks) end without a "
-                     "Kubernetes provider, and no response, journal line, store file or other file holds it"),
+            scenario="A canary token at each D24 path: the release finds no relay for the session, the other "
+                     "calls (two of them durable tasks) end without a Kubernetes provider, and no response, journal line, store file or other file holds it"),
         req(PSPEC, "The public-MCP connector probes the agent's own resources as a configured client",
             a("plainTunnel", "response.body.result.status", equals="completed"),
             a("plainTunnel", "response.body.result.result.isError", **{"in": [False, "<absent>"]}),
@@ -500,6 +508,9 @@ def secrets() -> dict:
         allow=["files//etc/opute/tunnels", "files//opt/opute", "files//opt/opute/tunnels", f"files/{SWEEP}*",
                *connector("e2e-auth-plain"), *connector("e2e-auth-probe"),
                f"files/{ROOT}/plain*", f"files/{ROOT}/probe*",
+               *(f"system/{kind}/{u}.service" for kind in ("units", "unitFiles")
+                 for u in ("e2e-sweep-plain", "e2e-sweep-probe", "opute-cloudflared-e2e-auth-plain",
+                           "opute-cloudflared-e2e-auth-probe")),
                "processes//system.slice/e2e-sweep-plain.service opute-host-agen",
                "processes//system.slice/e2e-sweep-probe.service opute-host-agen",
                f"sockets/tcp 127.0.0.1:{plain[1]} opute-host-agen", f"sockets/tcp 127.0.0.1:{client[1]} opute-host-agen"])

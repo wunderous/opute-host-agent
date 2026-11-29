@@ -20,7 +20,9 @@ a requirement older than m36 must be listed as reviewed there, because a delta
 written before a later decision was archived can revert that decision.
 
 coverage.json lists, for each spec, the journeys that prove each requirement
-and the tests its changes' tasks name. check fails when it is out of date.
+and the tests its changes' tasks name, or that archive-order.json's
+namedTests names for it after its changes were archived (m37). Every named
+test must exist. check fails when coverage.json is out of date.
 """
 import json
 import re
@@ -182,14 +184,20 @@ def rust_test_names():
     return names
 
 
-def coverage(specs, touched, refs, wording_only):
+def coverage(specs, touched, refs, wording_only, named, problems):
     gates = json.loads(GATES.read_text())
     gate_of = {j: g for g, spec in gates.items() for j in spec.get("journeys", {})}
     known = rust_test_names()
+    for spec, tests in named.items():
+        if spec not in specs:
+            problems.append(f"namedTests: {spec} is not a spec")
+        for test in tests:
+            if test.rsplit("::", 1)[-1] not in known:
+                problems.append(f"namedTests: {spec} names {test}, which no crate defines")
     out = {}
     for spec, reqs in specs.items():
         changes = sorted(touched.get(spec, ()))
-        tests = set()
+        tests = set(named.get(spec, ()))
         # A wording-only change names the tests its text was checked against,
         # for every spec it touches at once, so they prove no one spec.
         for name in (c for c in changes if c not in wording_only):
@@ -211,7 +219,8 @@ def main():
     specs = spec_requirements()
     problems, touched = check_specs(order, specs)
     refs = journey_references(order, specs, problems)
-    cov = coverage(specs, touched, refs, set(order.get("wordingOnly", [])))
+    named = {k: v for k, v in order.get("namedTests", {}).items() if k != "note"}
+    cov = coverage(specs, touched, refs, set(order.get("wordingOnly", [])), named, problems)
     text = json.dumps(cov, indent=1, sort_keys=True) + "\n"
     if "--write" in sys.argv[1:]:
         COVERAGE.write_text(text)

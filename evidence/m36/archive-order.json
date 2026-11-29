@@ -154,5 +154,25 @@
   "mode-free-spec-wording",
   "self-probe-follows-n4",
   "rust-relative-spec-wording"
- ]
+ ],
+ "namedTests": {
+  "note": "m37: Rust tests that prove a spec but that no task of its changes names, each read against the requirement it proves (evidence/m37/README.md). A test named here must exist.",
+  "cloudflare-connector-token-file": [
+   "providers::cloudflare::tests::a_host_connector_never_carries_its_run_token_on_argv",
+   "providers::cloudflare::tests::an_ha_connector_keeps_its_run_token_in_a_private_file"
+  ],
+  "oauth-issuance": [
+   "oauth_issuance::failures_from_a_shared_address_do_not_lock_out_a_valid_client",
+   "oauth_issuance::a_token_minted_through_a_tunnel_names_the_public_endpoint",
+   "oauth_issuance::issuance_and_revocation_are_audited_without_secrets",
+   "oauth::tests::a_request_past_its_expiry_cannot_be_approved",
+   "oauth::tests::the_metadata_fetch_connects_only_to_the_vetted_address"
+  ],
+  "self-probe-in-process-token": [
+   "mcpprobe::tests::without_a_machine_client_a_probe_reports_unverified_and_sends_nothing"
+  ],
+  "write-only-relay-token": [
+   "catalog::tests::d24_marks_the_relay_token_write_only"
+  ]
+ }
 }

@@ -1,0 +1,440 @@
+{
+ "allowances": {
+  "broad": [],
+  "unusedAllow": [],
+  "unusedPersist": []
+ },
+ "effects": {
+  "changed": [
+   "files//opt/opute-e2e/releases/go-bin",
+   "files//opt/opute-e2e/releases/go-bin/host-agent-linux-x64.gz",
+   "files//opt/opute-e2e/releases/go-bin/opute-host-agent",
+   "files//opt/opute-e2e/releases/rust-candidate",
+   "files//opt/opute-e2e/releases/rust-candidate/host-agent-linux-x64.gz",
+   "files//opt/opute-e2e/releases/rust-candidate/opute-host-agent",
+   "files//root/e2e-auth",
+   "files//root/e2e-auth/markers.json",
+   "files//root/e2e-auth/tokens",
+   "files//root/e2e-auth/tokens/boot",
+   "files//root/e2e-auth/tokens/go",
+   "files//tmp/e2e-agents",
+   "files//tmp/e2e-agents/mig",
+   "files//tmp/e2e-agents/mig/home",
+   "files//tmp/e2e-agents/mig/home/.cache",
+   "files//tmp/e2e-agents/mig/home/.cache/incus",
+   "files//tmp/e2e-agents/mig/home/.config",
+   "files//tmp/e2e-agents/mig/home/.config/incus",
+   "files//tmp/e2e-agents/mig/home/.config/incus/config.yml",
+   "files//tmp/e2e-agents/mig/home/.config/incus/oidctokens",
+   "files//tmp/e2e-agents/mig/home/.config/opute",
+   "files//tmp/e2e-agents/mig/home/.config/opute/host-resource-coordinator",
+   "files//tmp/e2e-agents/mig/instance",
+   "files//tmp/e2e-agents/mig/instance/host-agent.lock",
+   "files//tmp/e2e-agents/mig/state",
+   "files//tmp/e2e-agents/mig/state/authz.sqlite",
+   "files//tmp/e2e-agents/mig/state/authz.sqlite-shm",
+   "files//tmp/e2e-agents/mig/state/authz.sqlite-wal",
+   "files//tmp/e2e-agents/mig/state/credentials",
+   "files//tmp/e2e-agents/mig/state/credentials/ci.json",
+   "files//tmp/e2e-agents/mig/state/credentials/host-agent-provider.json",
+   "files//tmp/e2e-agents/mig/state/host-agent.lock",
+   "files//tmp/e2e-agents/mig/state/state.db",
+   "files//tmp/e2e-agents/mig/state/state.db-shm",
+   "files//tmp/e2e-agents/mig/state/state.db-wal",
+   "processes//system.slice/e2e-agent-mig.service opute-host-agen",
+   "sockets/tcp 127.0.0.1:3072 opute-host-agen",
+   "system/unitFiles/e2e-agent-mig.service",
+   "system/units/e2e-agent-mig.service"
+  ],
+  "residue": [],
+  "residueUndeclared": [],
+  "undeclared": []
+ },
+ "failures": [],
+ "gate": "e2e-auth",
+ "harnessErrors": [],
+ "journey": "auth.migration",
+ "pass": true,
+ "requirements": [
+  {
+   "assertions": [
+    {
+     "actual": "0.2.4\n",
+     "equals": "0.2.4\n",
+     "ok": true,
+     "path": "stdout",
+     "step": "goUnpack"
+    },
+    {
+     "actual": "e2e-mig",
+     "equals": "e2e-mig",
+     "ok": true,
+     "path": "json.health.agentId",
+     "step": "go"
+    },
+    {
+     "actual": true,
+     "equals": true,
+     "ok": true,
+     "path": "json.issued",
+     "step": "goMint"
+    },
+    {
+     "actual": 200,
+     "equals": 200,
+     "ok": true,
+     "path": "json.status",
+     "step": "goUse"
+    },
+    {
+     "actual": 1,
+     "equals": 1,
+     "ok": true,
+     "path": "json.live",
+     "step": "goSchema"
+    },
+    {
+     "actual": "e2e-mig",
+     "equals": "e2e-mig",
+     "ok": true,
+     "path": "json.health.agentId",
+     "step": "rust"
+    },
+    {
+     "actual": 401,
+     "equals": 401,
+     "ok": true,
+     "path": "json.status",
+     "step": "rustGoToken"
+    },
+    {
+     "actual": 200,
+     "equals": 200,
+     "ok": true,
+     "path": "json.status",
+     "step": "rustBoot"
+    },
+    {
+     "actual": 1,
+     "equals": 1,
+     "ok": true,
+     "path": "json.revoked",
+     "step": "rustSchema"
+    },
+    {
+     "actual": 0,
+     "equals": 0,
+     "ok": true,
+     "path": "json.live",
+     "step": "rustSchema"
+    },
+    {
+     "actual": 1,
+     "equals": 1,
+     "ok": true,
+     "path": "json.tables.tokens.rows",
+     "step": "rustSchema"
+    },
+    {
+     "actual": "client_id",
+     "equals": "client_id",
+     "ok": true,
+     "path": "json.tables.clients.columns[0]",
+     "step": "rustSchema"
+    },
+    {
+     "actual": "secret_hash",
+     "equals": "secret_hash",
+     "ok": true,
+     "path": "json.tables.clients.columns[1]",
+     "step": "rustSchema"
+    },
+    {
+     "actual": "client_type",
+     "equals": "client_type",
+     "ok": true,
+     "path": "json.tables.clients.columns[2]",
+     "step": "rustSchema"
+    },
+    {
+     "actual": "redirect_uris",
+     "equals": "redirect_uris",
+     "ok": true,
+     "path": "json.tables.clients.columns[3]",
+     "step": "rustSchema"
+    },
+    {
+     "actual": "metadata_url",
+     "equals": "metadata_url",
+     "ok": true,
+     "path": "json.tables.clients.columns[4]",
+     "step": "rustSchema"
+    },
+    {
+     "actual": "confidential",
+     "equals": "confidential",
+     "ok": true,
+     "path": "json.tables.clients.columns[5]",
+     "step": "rustSchema"
+    },
+    {
+     "actual": "created_at",
+     "equals": "created_at",
+     "ok": true,
+     "path": "json.tables.clients.columns[6]",
+     "step": "rustSchema"
+    },
+    {
+     "actual": "code",
+     "equals": "code",
+     "ok": true,
+     "path": "json.tables.codes.columns[0]",
+     "step": "rustSchema"
+    },
+    {
+     "actual": "client_id",
+     "equals": "client_id",
+     "ok": true,
+     "path": "json.tables.codes.columns[1]",
+     "step": "rustSchema"
+    },
+    {
+     "actual": "resource",
+     "equals": "resource",
+     "ok": true,
+     "path": "json.tables.codes.columns[2]",
+     "step": "rustSchema"
+    },
+    {
+     "actual": "code_challenge",
+     "equals": "code_challenge",
+     "ok": true,
+     "path": "json.tables.codes.columns[3]",
+     "step": "rustSchema"
+    },
+    {
+     "actual": "redirect_uri",
+     "equals": "redirect_uri",
+     "ok": true,
+     "path": "json.tables.codes.columns[4]",
+     "step": "rustSchema"
+    },
+    {
+     "actual": "expires_at",
+     "equals": "expires_at",
+     "ok": true,
+     "path": "json.tables.codes.columns[5]",
+     "step": "rustSchema"
+    },
+    {
+     "actual": "used",
+     "equals": "used",
+     "ok": true,
+     "path": "json.tables.codes.columns[6]",
+     "step": "rustSchema"
+    },
+    {
+     "actual": "token_hash",
+     "equals": "token_hash",
+     "ok": true,
+     "path": "json.tables.tokens.columns[0]",
+     "step": "rustSchema"
+    },
+    {
+     "actual": "client_id",
+     "equals": "client_id",
+     "ok": true,
+     "path": "json.tables.tokens.columns[1]",
+     "step": "rustSchema"
+    },
+    {
+     "actual": "resource",
+     "equals": "resource",
+     "ok": true,
+     "path": "json.tables.tokens.columns[2]",
+     "step": "rustSchema"
+    },
+    {
+     "actual": "scope",
+     "equals": "scope",
+     "ok": true,
+     "path": "json.tables.tokens.columns[3]",
+     "step": "rustSchema"
+    },
+    {
+     "actual": "expires_at",
+     "equals": "expires_at",
+     "ok": true,
+     "path": "json.tables.tokens.columns[4]",
+     "step": "rustSchema"
+    },
+    {
+     "actual": "revoked",
+     "equals": "revoked",
+     "ok": true,
+     "path": "json.tables.tokens.columns[5]",
+     "step": "rustSchema"
+    },
+    {
+     "actual": "created_at",
+     "equals": "created_at",
+     "ok": true,
+     "path": "json.tables.tokens.columns[6]",
+     "step": "rustSchema"
+    },
+    {
+     "actual": [
+      "oauth-issuance.v1",
+      "oauth-scopes.v1"
+     ],
+     "equals": [
+      "oauth-issuance.v1",
+      "oauth-scopes.v1"
+     ],
+     "ok": true,
+     "path": "json.migrations",
+     "step": "rustSchema"
+    }
+   ],
+   "outcome": "pass",
+   "requirement": "Migration revokes pre-existing tokens",
+   "spec": "openspec/specs/oauth-issuance/spec.md"
+  },
+  {
+   "assertions": [
+    {
+     "actual": "e2e-mig",
+     "equals": "e2e-mig",
+     "ok": true,
+     "path": "json.health.agentId",
+     "step": "again"
+    },
+    {
+     "actual": 200,
+     "equals": 200,
+     "ok": true,
+     "path": "json.status",
+     "step": "againBoot"
+    },
+    {
+     "actual": 1,
+     "equals": 1,
+     "ok": true,
+     "path": "json.revoked",
+     "step": "againSchema"
+    },
+    {
+     "actual": [
+      "oauth-issuance.v1",
+      "oauth-scopes.v1"
+     ],
+     "equals": [
+      "oauth-issuance.v1",
+      "oauth-scopes.v1"
+     ],
+     "ok": true,
+     "path": "json.migrations",
+     "step": "againSchema"
+    },
+    {
+     "actual": 1,
+     "equals": 1,
+     "ok": true,
+     "path": "json.events.migrate",
+     "step": "audit"
+    },
+    {
+     "actual": [
+      {
+       "event": "migrate",
+       "migration": "oauth-issuance.v1",
+       "revoked_tokens": "1"
+      },
+      {
+       "client_id": "ci",
+       "event": "provision",
+       "revoked_tokens": "0"
+      },
+      {
+       "client_id": "host-agent-provider",
+       "event": "provision",
+       "revoked_tokens": "0"
+      },
+      {
+       "client_id": "opute-mcp-host",
+       "event": "deprovision",
+       "revoked_tokens": "0"
+      }
+     ],
+     "contains": {
+      "event": "migrate",
+      "migration": "oauth-issuance.v1",
+      "revoked_tokens": "1"
+     },
+     "ok": true,
+     "path": "json.lines",
+     "step": "audit"
+    },
+    {
+     "actual": {},
+     "equals": {},
+     "ok": true,
+     "path": "json.hits",
+     "step": "audit"
+    },
+    {
+     "actual": {
+      "ci.json": "899da266c08cfb7d4a453b54a9057da6ff6f45c3d04ab825ba7a66b00b19af97",
+      "host-agent-provider.json": "84ff98cf577ffb0622fbe6f3da8205b5b260a1be2e7c9d7ceef29b485b4593a8"
+     },
+     "equalsStep": {
+      "path": "json.credentials",
+      "step": "rustSchema"
+     },
+     "ok": true,
+     "other": {
+      "ci.json": "899da266c08cfb7d4a453b54a9057da6ff6f45c3d04ab825ba7a66b00b19af97",
+      "host-agent-provider.json": "84ff98cf577ffb0622fbe6f3da8205b5b260a1be2e7c9d7ceef29b485b4593a8"
+     },
+     "path": "json.credentials",
+     "step": "againSchema"
+    }
+   ],
+   "outcome": "pass",
+   "requirement": "Migration revokes pre-existing tokens",
+   "spec": "openspec/specs/oauth-issuance/spec.md"
+  }
+ ],
+ "schemaErrors": [],
+ "timings": {
+  "steps": {
+   "again": 551,
+   "againBoot": 237,
+   "againSchema": 199,
+   "audit": 201,
+   "copyCandidate": 340,
+   "go": 1162,
+   "goCopy": 366,
+   "goMint": 219,
+   "goSchema": 193,
+   "goStop": 224,
+   "goUnpack": 245,
+   "goUse": 218,
+   "keepBoot": 204,
+   "keepClient": 192,
+   "probeCopy": 290,
+   "rust": 553,
+   "rustBoot": 242,
+   "rustGoToken": 209,
+   "rustSchema": 199,
+   "rustStop": 225,
+   "tool": 286,
+   "unpack": 239,
+   "wire": 291
+  },
+  "stepsSeconds": 51.9
+ },
+ "uncheckedOutcomes": [],
+ "unconfirmedEffects": [],
+ "unverified": []
+}

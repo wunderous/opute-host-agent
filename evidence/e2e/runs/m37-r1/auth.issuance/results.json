@@ -1,0 +1,1781 @@
+{
+ "allowances": {
+  "broad": [],
+  "unusedAllow": [],
+  "unusedPersist": []
+ },
+ "effects": {
+  "changed": [
+   "files//opt/opute-e2e/releases/rust-candidate",
+   "files//opt/opute-e2e/releases/rust-candidate/host-agent-linux-x64.gz",
+   "files//opt/opute-e2e/releases/rust-candidate/opute-host-agent",
+   "files//root/e2e-auth",
+   "files//root/e2e-auth/markers.json",
+   "files//root/e2e-auth/tokens",
+   "files//root/e2e-auth/tokens/approved",
+   "files//root/e2e-auth/tokens/boot",
+   "files//root/e2e-auth/tokens/ci",
+   "files//root/e2e-auth/tokens/ciAgain",
+   "files//root/e2e-auth/tokens/consent1",
+   "files//root/e2e-auth/tokens/consent2",
+   "files//root/e2e-auth/tokens/ops",
+   "files//root/e2e-auth/tokens/rotated",
+   "files//root/e2e-auth/tokens/tunnel",
+   "files//tmp/e2e-agents",
+   "files//tmp/e2e-agents/auth",
+   "files//tmp/e2e-agents/auth/home",
+   "files//tmp/e2e-agents/auth/home/.cache",
+   "files//tmp/e2e-agents/auth/home/.cache/incus",
+   "files//tmp/e2e-agents/auth/home/.config",
+   "files//tmp/e2e-agents/auth/home/.config/incus",
+   "files//tmp/e2e-agents/auth/home/.config/incus/config.yml",
+   "files//tmp/e2e-agents/auth/home/.config/incus/oidctokens",
+   "files//tmp/e2e-agents/auth/home/.config/opute",
+   "files//tmp/e2e-agents/auth/home/.config/opute/host-resource-coordinator",
+   "files//tmp/e2e-agents/auth/instance",
+   "files//tmp/e2e-agents/auth/instance/host-agent.lock",
+   "files//tmp/e2e-agents/auth/state",
+   "files//tmp/e2e-agents/auth/state/authz.sqlite",
+   "files//tmp/e2e-agents/auth/state/authz.sqlite-shm",
+   "files//tmp/e2e-agents/auth/state/authz.sqlite-wal",
+   "files//tmp/e2e-agents/auth/state/credentials",
+   "files//tmp/e2e-agents/auth/state/credentials/host-agent-provider.json",
+   "files//tmp/e2e-agents/auth/state/credentials/ops.json",
+   "files//tmp/e2e-agents/auth/state/host-agent.lock",
+   "files//tmp/e2e-agents/auth/state/state.db",
+   "files//tmp/e2e-agents/auth/state/state.db-shm",
+   "files//tmp/e2e-agents/auth/state/state.db-wal",
+   "processes//system.slice/e2e-agent-auth.service opute-host-agen",
+   "sockets/tcp 127.0.0.1:3071 opute-host-agen",
+   "system/unitFiles/e2e-agent-auth.service",
+   "system/units/e2e-agent-auth.service"
+  ],
+  "residue": [],
+  "residueUndeclared": [],
+  "undeclared": []
+ },
+ "failures": [],
+ "gate": "e2e-auth",
+ "harnessErrors": [],
+ "journey": "auth.issuance",
+ "pass": true,
+ "requirements": [
+  {
+   "assertions": [
+    {
+     "actual": "0.5.7\n",
+     "equals": "0.5.7\n",
+     "ok": true,
+     "path": "stdout",
+     "step": "unpack"
+    },
+    {
+     "actual": "e2e-auth",
+     "equals": "e2e-auth",
+     "ok": true,
+     "path": "json.health.agentId",
+     "step": "agent"
+    },
+    {
+     "actual": 401,
+     "equals": 401,
+     "ok": true,
+     "path": "json.status",
+     "step": "noSecret"
+    },
+    {
+     "actual": "invalid_client",
+     "equals": "invalid_client",
+     "ok": true,
+     "path": "json.error",
+     "step": "noSecret"
+    },
+    {
+     "actual": false,
+     "equals": false,
+     "ok": true,
+     "path": "json.issued",
+     "step": "noSecret"
+    },
+    {
+     "actual": 0,
+     "equals": 0,
+     "ok": true,
+     "path": "json.rowsAdded",
+     "step": "noSecret"
+    },
+    {
+     "actual": 401,
+     "equals": 401,
+     "ok": true,
+     "path": "json.status",
+     "step": "wrongSecret"
+    },
+    {
+     "actual": "invalid_client",
+     "equals": "invalid_client",
+     "ok": true,
+     "path": "json.error",
+     "step": "wrongSecret"
+    },
+    {
+     "actual": false,
+     "equals": false,
+     "ok": true,
+     "path": "json.issued",
+     "step": "wrongSecret"
+    },
+    {
+     "actual": 0,
+     "equals": 0,
+     "ok": true,
+     "path": "json.rowsAdded",
+     "step": "wrongSecret"
+    },
+    {
+     "actual": 400,
+     "equals": 400,
+     "ok": true,
+     "path": "json.status",
+     "step": "public"
+    },
+    {
+     "actual": "unauthorized_client",
+     "equals": "unauthorized_client",
+     "ok": true,
+     "path": "json.error",
+     "step": "public"
+    },
+    {
+     "actual": false,
+     "equals": false,
+     "ok": true,
+     "path": "json.issued",
+     "step": "public"
+    },
+    {
+     "actual": 0,
+     "equals": 0,
+     "ok": true,
+     "path": "json.rowsAdded",
+     "step": "public"
+    },
+    {
+     "actual": false,
+     "equals": false,
+     "ok": true,
+     "path": "json.pollHasCode",
+     "step": "authzHttp"
+    },
+    {
+     "actual": true,
+     "equals": true,
+     "ok": true,
+     "path": "json.stillPending",
+     "step": "authzHttp"
+    }
+   ],
+   "outcome": "pass",
+   "requirement": "Every issued token is backed by a credential or an operator approval",
+   "spec": "openspec/specs/oauth-issuance/spec.md"
+  },
+  {
+   "assertions": [
+    {
+     "actual": {
+      "mode": "0o700",
+      "owner": "opute"
+     },
+     "equals": {
+      "mode": "0o700",
+      "owner": "opute"
+     },
+     "ok": true,
+     "path": "json.dir",
+     "step": "files"
+    },
+    {
+     "actual": {
+      "ci.json": {
+       "mode": "0o600",
+       "owner": "opute"
+      },
+      "host-agent-provider.json": {
+       "mode": "0o600",
+       "owner": "opute"
+      },
+      "ops.json": {
+       "mode": "0o600",
+       "owner": "opute"
+      }
+     },
+     "equals": {
+      "ci.json": {
+       "mode": "0o600",
+       "owner": "opute"
+      },
+      "host-agent-provider.json": {
+       "mode": "0o600",
+       "owner": "opute"
+      },
+      "ops.json": {
+       "mode": "0o600",
+       "owner": "opute"
+      }
+     },
+     "ok": true,
+     "path": "json.files",
+     "step": "files"
+    },
+    {
+     "actual": {
+      "confidential": true,
+      "hash": true,
+      "matches": true
+     },
+     "equals": {
+      "confidential": true,
+      "hash": true,
+      "matches": true
+     },
+     "ok": true,
+     "path": "json.clients.ci",
+     "step": "files"
+    },
+    {
+     "actual": {
+      "confidential": true,
+      "hash": true,
+      "matches": true
+     },
+     "equals": {
+      "confidential": true,
+      "hash": true,
+      "matches": true
+     },
+     "ok": true,
+     "path": "json.clients.host-agent-provider",
+     "step": "files"
+    },
+    {
+     "actual": {
+      "confidential": true,
+      "hash": true,
+      "matches": true
+     },
+     "equals": {
+      "confidential": true,
+      "hash": true,
+      "matches": true
+     },
+     "ok": true,
+     "path": "json.clients.ops",
+     "step": "files"
+    },
+    {
+     "actual": [],
+     "equals": [],
+     "ok": true,
+     "path": "json.plaintextInStore",
+     "step": "files"
+    }
+   ],
+   "outcome": "pass",
+   "requirement": "Provisioned credentials for machine clients",
+   "spec": "openspec/specs/oauth-issuance/spec.md"
+  },
+  {
+   "assertions": [
+    {
+     "actual": "e2e-auth",
+     "equals": "e2e-auth",
+     "ok": true,
+     "path": "json.health.agentId",
+     "step": "restart"
+    },
+    {
+     "actual": false,
+     "equals": false,
+     "ok": true,
+     "path": "json.credentialFile",
+     "step": "gone"
+    },
+    {
+     "actual": 0,
+     "equals": 0,
+     "ok": true,
+     "path": "json.row",
+     "step": "gone"
+    },
+    {
+     "actual": 0,
+     "equals": 0,
+     "ok": true,
+     "path": "json.liveTokens",
+     "step": "gone"
+    },
+    {
+     "actual": 401,
+     "equals": 401,
+     "ok": true,
+     "path": "json.token",
+     "step": "gone"
+    }
+   ],
+   "outcome": "pass",
+   "requirement": "Provisioned credentials for machine clients",
+   "spec": "openspec/specs/oauth-issuance/spec.md"
+  },
+  {
+   "assertions": [
+    {
+     "actual": 0,
+     "equals": 0,
+     "ok": true,
+     "path": "json.exit",
+     "step": "rotate"
+    },
+    {
+     "actual": true,
+     "equals": true,
+     "ok": true,
+     "path": "json.fileChanged",
+     "step": "rotate"
+    },
+    {
+     "actual": {
+      "mode": "0o600",
+      "owner": "opute"
+     },
+     "equals": {
+      "mode": "0o600",
+      "owner": "opute"
+     },
+     "ok": true,
+     "path": "json.file",
+     "step": "rotate"
+    },
+    {
+     "actual": 401,
+     "equals": 401,
+     "ok": true,
+     "path": "json.oldSecret",
+     "step": "rotate"
+    },
+    {
+     "actual": "invalid_client",
+     "equals": "invalid_client",
+     "ok": true,
+     "path": "json.oldSecretError",
+     "step": "rotate"
+    },
+    {
+     "actual": 401,
+     "equals": 401,
+     "ok": true,
+     "path": "json.oldToken",
+     "step": "rotate"
+    },
+    {
+     "actual": 200,
+     "equals": 200,
+     "ok": true,
+     "path": "json.newSecret",
+     "step": "rotate"
+    },
+    {
+     "actual": 200,
+     "equals": 200,
+     "ok": true,
+     "path": "json.newToken",
+     "step": "rotate"
+    }
+   ],
+   "outcome": "pass",
+   "requirement": "Provisioned credentials for machine clients",
+   "spec": "openspec/specs/oauth-issuance/spec.md"
+  },
+  {
+   "assertions": [
+    {
+     "actual": 401,
+     "equals": 401,
+     "ok": true,
+     "path": "json.status",
+     "step": "providerPublic"
+    },
+    {
+     "actual": "invalid_client",
+     "equals": "invalid_client",
+     "ok": true,
+     "path": "json.error",
+     "step": "providerPublic"
+    },
+    {
+     "actual": false,
+     "equals": false,
+     "ok": true,
+     "path": "json.issued",
+     "step": "providerPublic"
+    },
+    {
+     "actual": 0,
+     "equals": 0,
+     "ok": true,
+     "path": "json.rowsAdded",
+     "step": "providerPublic"
+    }
+   ],
+   "outcome": "pass",
+   "requirement": "Provider access paths",
+   "spec": "openspec/specs/oauth-issuance/spec.md"
+  },
+  {
+   "assertions": [
+    {
+     "actual": 200,
+     "equals": 200,
+     "ok": true,
+     "path": "json.pageStatus",
+     "step": "authzApprove"
+    },
+    {
+     "actual": "pending",
+     "equals": "pending",
+     "ok": true,
+     "path": "json.rowStatus",
+     "step": "authzApprove"
+    },
+    {
+     "actual": 0,
+     "equals": 0,
+     "ok": true,
+     "path": "json.approve.exit",
+     "step": "authzApprove"
+    },
+    {
+     "actual": "approved USERCODE for host-agent-bootstrap on http://127.0.0.1:3071/mcp with scope read",
+     "matches": "^approved USERCODE for host-agent-bootstrap on ",
+     "ok": true,
+     "path": "json.approve.text",
+     "step": "authzApprove"
+    },
+    {
+     "actual": 302,
+     "equals": 302,
+     "ok": true,
+     "path": "json.redirectStatus",
+     "step": "authzApprove"
+    },
+    {
+     "actual": true,
+     "equals": true,
+     "ok": true,
+     "path": "json.hasCode",
+     "step": "authzApprove"
+    },
+    {
+     "actual": "http://127.0.0.1:3071",
+     "equals": "http://127.0.0.1:3071",
+     "ok": true,
+     "path": "json.iss",
+     "step": "authzApprove"
+    },
+    {
+     "actual": "e2e-approve",
+     "equals": "e2e-approve",
+     "ok": true,
+     "path": "json.state",
+     "step": "authzApprove"
+    },
+    {
+     "actual": false,
+     "equals": false,
+     "ok": true,
+     "path": "json.secondPoll.hasCode",
+     "step": "authzApprove"
+    },
+    {
+     "actual": 200,
+     "equals": 200,
+     "ok": true,
+     "path": "json.redeem.status",
+     "step": "authzApprove"
+    },
+    {
+     "actual": "http://127.0.0.1:3071/mcp",
+     "equals": "http://127.0.0.1:3071/mcp",
+     "ok": true,
+     "path": "json.redeem.resource",
+     "step": "authzApprove"
+    },
+    {
+     "actual": "invalid_grant",
+     "equals": "invalid_grant",
+     "ok": true,
+     "path": "json.reuse.error",
+     "step": "authzApprove"
+    }
+   ],
+   "outcome": "pass",
+   "requirement": "Operator approval of interactive authorization requests",
+   "spec": "openspec/specs/oauth-issuance/spec.md"
+  },
+  {
+   "assertions": [
+    {
+     "actual": 0,
+     "equals": 0,
+     "ok": true,
+     "path": "json.deny.exit",
+     "step": "authzDeny"
+    },
+    {
+     "actual": 302,
+     "equals": 302,
+     "ok": true,
+     "path": "json.redirectStatus",
+     "step": "authzDeny"
+    },
+    {
+     "actual": "access_denied",
+     "equals": "access_denied",
+     "ok": true,
+     "path": "json.error",
+     "step": "authzDeny"
+    },
+    {
+     "actual": false,
+     "equals": false,
+     "ok": true,
+     "path": "json.hasCode",
+     "step": "authzDeny"
+    },
+    {
+     "actual": 0,
+     "equals": 0,
+     "ok": true,
+     "path": "json.codesAdded",
+     "step": "authzDeny"
+    },
+    {
+     "actual": "denied",
+     "equals": "denied",
+     "ok": true,
+     "path": "json.rowStatus",
+     "step": "authzDeny"
+    },
+    {
+     "actual": 1,
+     "equals": 1,
+     "ok": true,
+     "path": "json.lateApprove.exit",
+     "step": "authzDeny"
+    },
+    {
+     "actual": "authorization request USERCODE is denied",
+     "equals": "authorization request USERCODE is denied",
+     "ok": true,
+     "path": "json.lateApprove.stderr",
+     "step": "authzDeny"
+    }
+   ],
+   "outcome": "pass",
+   "requirement": "Operator approval of interactive authorization requests",
+   "spec": "openspec/specs/oauth-issuance/spec.md"
+  },
+  {
+   "assertions": [
+    {
+     "actual": true,
+     "equals": true,
+     "ok": true,
+     "path": "json.stillPending",
+     "step": "authzHttp"
+    },
+    {
+     "actual": 200,
+     "equals": 200,
+     "ok": true,
+     "path": "json.pollAfter",
+     "step": "authzHttp"
+    },
+    {
+     "actual": [],
+     "equals": [],
+     "ok": true,
+     "path": "json.oauthTools",
+     "step": "authzHttp"
+    },
+    {
+     "actual": 0,
+     "equals": 0,
+     "ok": true,
+     "path": "json.cleanupDeny",
+     "step": "authzHttp"
+    },
+    {
+     "actual": false,
+     "equals": false,
+     "ok": true,
+     "path": "json.control",
+     "step": "authzApprove"
+    },
+    {
+     "actual": true,
+     "equals": true,
+     "ok": true,
+     "path": "json.names",
+     "step": "authzApprove"
+    },
+    {
+     "actual": "DENY",
+     "equals": "DENY",
+     "ok": true,
+     "path": "json.frameOptions",
+     "step": "authzApprove"
+    },
+    {
+     "actual": "no-store",
+     "equals": "no-store",
+     "ok": true,
+     "path": "json.cacheControl",
+     "step": "authzApprove"
+    },
+    {
+     "actual": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
+     "matches": "frame-ancestors 'none'",
+     "ok": true,
+     "path": "json.csp",
+     "step": "authzApprove"
+    }
+   ],
+   "outcome": "pass",
+   "requirement": "Operator approval of interactive authorization requests",
+   "spec": "openspec/specs/oauth-issuance/spec.md"
+  },
+  {
+   "assertions": [
+    {
+     "actual": 0,
+     "equals": 0,
+     "ok": true,
+     "path": "json.approveExit",
+     "step": "authzConsent"
+    },
+    {
+     "actual": 200,
+     "equals": 200,
+     "ok": true,
+     "path": "json.first.status",
+     "step": "authzConsent"
+    },
+    {
+     "actual": 302,
+     "equals": 302,
+     "ok": true,
+     "path": "json.secondStatus",
+     "step": "authzConsent"
+    },
+    {
+     "actual": true,
+     "equals": true,
+     "ok": true,
+     "path": "json.secondHasCode",
+     "step": "authzConsent"
+    },
+    {
+     "actual": 200,
+     "equals": 200,
+     "ok": true,
+     "path": "json.second.status",
+     "step": "authzConsent"
+    },
+    {
+     "actual": 0,
+     "equals": 0,
+     "ok": true,
+     "path": "json.pendingAdded",
+     "step": "authzConsent"
+    },
+    {
+     "actual": true,
+     "equals": true,
+     "ok": true,
+     "path": "json.consentListed",
+     "step": "authzConsent"
+    },
+    {
+     "actual": 0,
+     "equals": 0,
+     "ok": true,
+     "path": "json.revoke.exit",
+     "step": "authzConsent"
+    },
+    {
+     "actual": {
+      "consent1": 401,
+      "consent2": 401
+     },
+     "equals": {
+      "consent1": 401,
+      "consent2": 401
+     },
+     "ok": true,
+     "path": "json.tokensAfterRevoke",
+     "step": "authzConsent"
+    },
+    {
+     "actual": 200,
+     "equals": 200,
+     "ok": true,
+     "path": "json.thirdStatus",
+     "step": "authzConsent"
+    },
+    {
+     "actual": true,
+     "equals": true,
+     "ok": true,
+     "path": "json.thirdPending",
+     "step": "authzConsent"
+    }
+   ],
+   "outcome": "pass",
+   "requirement": "Operator approval of interactive authorization requests",
+   "spec": "openspec/specs/oauth-issuance/spec.md"
+  },
+  {
+   "assertions": [
+    {
+     "actual": 400,
+     "equals": 400,
+     "ok": true,
+     "path": "json.status",
+     "step": "unrelated"
+    },
+    {
+     "actual": "invalid_target",
+     "equals": "invalid_target",
+     "ok": true,
+     "path": "json.error",
+     "step": "unrelated"
+    },
+    {
+     "actual": false,
+     "equals": false,
+     "ok": true,
+     "path": "json.issued",
+     "step": "unrelated"
+    },
+    {
+     "actual": 0,
+     "equals": 0,
+     "ok": true,
+     "path": "json.rowsAdded",
+     "step": "unrelated"
+    },
+    {
+     "actual": 200,
+     "equals": 200,
+     "ok": true,
+     "path": "json.status",
+     "step": "ci"
+    },
+    {
+     "actual": true,
+     "equals": true,
+     "ok": true,
+     "path": "json.issued",
+     "step": "ci"
+    },
+    {
+     "actual": 1,
+     "equals": 1,
+     "ok": true,
+     "path": "json.rowsAdded",
+     "step": "ci"
+    },
+    {
+     "actual": "http://127.0.0.1:3071/mcp",
+     "equals": "http://127.0.0.1:3071/mcp",
+     "ok": true,
+     "path": "json.resource",
+     "step": "ci"
+    },
+    {
+     "actual": 200,
+     "equals": 200,
+     "ok": true,
+     "path": "json.status",
+     "step": "ciUse"
+    },
+    {
+     "actual": 200,
+     "equals": 200,
+     "ok": true,
+     "path": "json.status",
+     "step": "tunnel"
+    },
+    {
+     "actual": true,
+     "equals": true,
+     "ok": true,
+     "path": "json.issued",
+     "step": "tunnel"
+    },
+    {
+     "actual": 1,
+     "equals": 1,
+     "ok": true,
+     "path": "json.rowsAdded",
+     "step": "tunnel"
+    },
+    {
+     "actual": "https://e2e-auth.example/mcp",
+     "equals": "https://e2e-auth.example/mcp",
+     "ok": true,
+     "path": "json.resource",
+     "step": "tunnel"
+    },
+    {
+     "actual": 200,
+     "equals": 200,
+     "ok": true,
+     "path": "json.status",
+     "step": "tunnelUse"
+    },
+    {
+     "actual": 403,
+     "equals": 403,
+     "ok": true,
+     "path": "json.status",
+     "step": "tunnelLoopback"
+    }
+   ],
+   "outcome": "pass",
+   "requirement": "Issued tokens name only resources this agent serves",
+   "spec": "openspec/specs/oauth-issuance/spec.md"
+  },
+  {
+   "assertions": [
+    {
+     "actual": 400,
+     "equals": 400,
+     "ok": true,
+     "path": "json.status",
+     "step": "authzPrefix"
+    },
+    {
+     "actual": "invalid redirect_uri",
+     "equals": "invalid redirect_uri",
+     "ok": true,
+     "path": "json.body",
+     "step": "authzPrefix"
+    },
+    {
+     "actual": 0,
+     "equals": 0,
+     "ok": true,
+     "path": "json.pendingAdded",
+     "step": "authzPrefix"
+    }
+   ],
+   "outcome": "pass",
+   "requirement": "Redirect, client metadata and abuse hardening",
+   "spec": "openspec/specs/oauth-issuance/spec.md"
+  },
+  {
+   "assertions": [
+    {
+     "actual": [
+      200,
+      200,
+      200
+     ],
+     "equals": [
+      200,
+      200,
+      200
+     ],
+     "ok": true,
+     "path": "json.opened",
+     "step": "authzFlood"
+    },
+    {
+     "actual": 3,
+     "equals": 3,
+     "ok": true,
+     "path": "json.pendingBefore",
+     "step": "authzFlood"
+    },
+    {
+     "actual": 302,
+     "equals": 302,
+     "ok": true,
+     "path": "json.fourthStatus",
+     "step": "authzFlood"
+    },
+    {
+     "actual": "temporarily_unavailable",
+     "equals": "temporarily_unavailable",
+     "ok": true,
+     "path": "json.fourthError",
+     "step": "authzFlood"
+    },
+    {
+     "actual": 0,
+     "equals": 0,
+     "ok": true,
+     "path": "json.rowsAdded",
+     "step": "authzFlood"
+    },
+    {
+     "actual": [
+      0,
+      0,
+      0
+     ],
+     "equals": [
+      0,
+      0,
+      0
+     ],
+     "ok": true,
+     "path": "json.cleanupDeny",
+     "step": "authzFlood"
+    }
+   ],
+   "outcome": "pass",
+   "requirement": "Redirect, client metadata and abuse hardening",
+   "spec": "openspec/specs/oauth-issuance/spec.md"
+  },
+  {
+   "assertions": [
+    {
+     "actual": [
+      401,
+      401,
+      401,
+      401,
+      401
+     ],
+     "equals": [
+      401,
+      401,
+      401,
+      401,
+      401
+     ],
+     "ok": true,
+     "path": "json.failing",
+     "step": "backoff"
+    },
+    {
+     "actual": 200,
+     "equals": 200,
+     "ok": true,
+     "path": "json.valid",
+     "step": "backoff"
+    },
+    {
+     "actual": true,
+     "equals": true,
+     "ok": true,
+     "path": "json.validIssued",
+     "step": "backoff"
+    },
+    {
+     "actual": 429,
+     "equals": 429,
+     "ok": true,
+     "path": "json.after",
+     "step": "backoff"
+    },
+    {
+     "actual": "slow_down",
+     "equals": "slow_down",
+     "ok": true,
+     "path": "json.afterError",
+     "step": "backoff"
+    }
+   ],
+   "outcome": "pass",
+   "requirement": "Redirect, client metadata and abuse hardening",
+   "spec": "openspec/specs/oauth-issuance/spec.md"
+  },
+  {
+   "assertions": [
+    {
+     "actual": 200,
+     "equals": 200,
+     "ok": true,
+     "path": "json.status",
+     "step": "revoke"
+    },
+    {
+     "actual": 401,
+     "equals": 401,
+     "ok": true,
+     "path": "json.after",
+     "step": "revoke"
+    },
+    {
+     "actual": 9,
+     "gte": 6,
+     "ok": true,
+     "path": "json.events.issue",
+     "step": "audit"
+    },
+    {
+     "actual": 15,
+     "gte": 5,
+     "ok": true,
+     "path": "json.events.deny",
+     "step": "audit"
+    },
+    {
+     "actual": 1,
+     "equals": 1,
+     "ok": true,
+     "path": "json.events.revoke",
+     "step": "audit"
+    },
+    {
+     "actual": 3,
+     "equals": 3,
+     "ok": true,
+     "path": "json.events.provision",
+     "step": "audit"
+    },
+    {
+     "actual": 1,
+     "equals": 1,
+     "ok": true,
+     "path": "json.events.deprovision",
+     "step": "audit"
+    },
+    {
+     "actual": 1,
+     "equals": 1,
+     "ok": true,
+     "path": "json.events.approve",
+     "step": "audit"
+    },
+    {
+     "actual": [
+      {
+       "event": "migrate",
+       "migration": "oauth-issuance.v1",
+       "revoked_tokens": "0"
+      },
+      {
+       "client_id": "ci",
+       "event": "provision",
+       "revoked_tokens": "0"
+      },
+      {
+       "client_id": "ops",
+       "event": "provision",
+       "revoked_tokens": "0"
+      },
+      {
+       "client_id": "host-agent-provider",
+       "event": "provision",
+       "revoked_tokens": "0"
+      },
+      {
+       "client_id": "ci",
+       "event": "issue",
+       "grant": "client_credentials",
+       "outcome": "issued",
+       "remote": "127.0.0.1",
+       "resource": "http://127.0.0.1:3071/mcp",
+       "scope": "read"
+      },
+      {
+       "client_id": "ci",
+       "event": "issue",
+       "grant": "client_credentials",
+       "outcome": "issued",
+       "remote": "127.0.0.1",
+       "resource": "https://e2e-auth.example/mcp",
+       "scope": "read"
+      },
+      {
+       "client_id": "ci",
+       "event": "deny",
+       "grant": "client_credentials",
+       "outcome": "invalid_target",
+       "remote": "127.0.0.1",
+       "resource": "https://unrelated.example/mcp"
+      },
+      {
+       "client_id": "ci",
+       "event": "deny",
+       "grant": "client_credentials",
+       "outcome": "invalid_client",
+       "remote": "127.0.0.1",
+       "resource": "http://127.0.0.1:3071/mcp"
+      },
+      {
+       "client_id": "ci",
+       "event": "deny",
+       "grant": "client_credentials",
+       "outcome": "invalid_client",
+       "remote": "127.0.0.1",
+       "resource": "http://127.0.0.1:3071/mcp"
+      },
+      {
+       "client_id": "host-agent-bootstrap",
+       "event": "deny",
+       "grant": "client_credentials",
+       "outcome": "unauthorized_client",
+       "remote": "127.0.0.1",
+       "resource": "http://127.0.0.1:3071/mcp"
+      },
+      {
+       "client_id": "host-agent-provider",
+       "event": "deny",
+       "grant": "client_credentials",
+       "outcome": "invalid_client",
+       "remote": "127.0.0.1",
+       "resource": "https://e2e-auth.example/mcp"
+      },
+      {
+       "client_id": "host-agent-bootstrap",
+       "event": "pending",
+       "resource": "http://127.0.0.1:3071/mcp",
+       "scope": "read",
+       "user_code": "G7X7-NZVZ"
+      },
+      {
+       "client_id": "host-agent-bootstrap",
+       "event": "issue",
+       "grant": "authorization_code",
+       "outcome": "issued",
+       "remote": "127.0.0.1",
+       "resource": "http://127.0.0.1:3071/mcp",
+       "scope": "read"
+      },
+      {
+       "client_id": "host-agent-bootstrap",
+       "event": "deny",
+       "grant": "authorization_code",
+       "outcome": "invalid_grant",
+       "remote": "127.0.0.1",
+       "resource": "http://127.0.0.1:3071/mcp"
+      },
+      {
+       "client_id": "host-agent-bootstrap",
+       "event": "pending",
+       "resource": "http://127.0.0.1:3071/mcp",
+       "scope": "read",
+       "user_code": "PPQF-9RS6"
+      },
+      {
+       "client_id": "host-agent-bootstrap",
+       "event": "pending",
+       "resource": "http://127.0.0.1:3071/mcp",
+       "scope": "read",
+       "user_code": "FCBW-VWVW"
+      },
+      {
+       "client_id": "",
+       "event": "deny",
+       "grant": "approve",
+       "outcome": "unsupported_grant_type",
+       "remote": "127.0.0.1",
+       "resource": ""
+      },
+      {
+       "client_id": "",
+       "event": "deny",
+       "grant": "approve",
+       "outcome": "unsupported_grant_type",
+       "remote": "127.0.0.1",
+       "resource": ""
+      },
+      {
+       "client_id": "host-agent-bootstrap",
+       "event": "pending",
+       "resource": "http://127.0.0.1:3071/mcp",
+       "scope": "read",
+       "user_code": "WCRT-KFDD"
+      },
+      {
+       "client_id": "host-agent-bootstrap",
+       "event": "issue",
+       "grant": "authorization_code",
+       "outcome": "issued",
+       "remote": "127.0.0.1",
+       "resource": "http://127.0.0.1:3071/mcp",
+       "scope": "read"
+      },
+      {
+       "client_id": "host-agent-bootstrap",
+       "decided_by": "consent",
+       "event": "approve",
+       "resource": "http://127.0.0.1:3071/mcp",
+       "scope": "read"
+      },
+      {
+       "client_id": "host-agent-bootstrap",
+       "event": "issue",
+       "grant": "authorization_code",
+       "outcome": "issued",
+       "remote": "127.0.0.1",
+       "resource": "http://127.0.0.1:3071/mcp",
+       "scope": "read"
+      },
+      {
+       "client_id": "host-agent-bootstrap",
+       "event": "pending",
+       "resource": "http://127.0.0.1:3071/mcp",
+       "scope": "read",
+       "user_code": "3G9D-ZWS6"
+      },
+      {
+       "client_id": "host-agent-bootstrap",
+       "event": "pending",
+       "resource": "http://127.0.0.1:3071/mcp",
+       "scope": "read",
+       "user_code": "8R8V-SGWF"
+      },
+      {
+       "client_id": "host-agent-bootstrap",
+       "event": "pending",
+       "resource": "http://127.0.0.1:3071/mcp",
+       "scope": "read",
+       "user_code": "6RB9-VMCJ"
+      },
+      {
+       "client_id": "host-agent-bootstrap",
+       "event": "pending",
+       "resource": "http://127.0.0.1:3071/mcp",
+       "scope": "read",
+       "user_code": "F5NX-MRBC"
+      },
+      {
+       "client_id": "ops",
+       "event": "issue",
+       "grant": "client_credentials",
+       "outcome": "issued",
+       "remote": "127.0.0.1",
+       "resource": "http://127.0.0.1:3071/mcp",
+       "scope": "mutate"
+      },
+      {
+       "client_id": "ops",
+       "event": "deny",
+       "grant": "client_credentials",
+       "outcome": "invalid_client",
+       "remote": "127.0.0.1",
+       "resource": "http://127.0.0.1:3071/mcp"
+      },
+      {
+       "client_id": "ops",
+       "event": "issue",
+       "grant": "client_credentials",
+       "outcome": "issued",
+       "remote": "127.0.0.1",
+       "resource": "http://127.0.0.1:3071/mcp",
+       "scope": "mutate"
+      },
+      {
+       "client_id": "ci",
+       "event": "revoke",
+       "outcome": "revoked",
+       "remote": "127.0.0.1",
+       "resource": "http://127.0.0.1:3071/mcp"
+      },
+      {
+       "client_id": "ops",
+       "event": "deny",
+       "grant": "client_credentials",
+       "outcome": "invalid_client",
+       "remote": "127.0.0.1",
+       "resource": "http://127.0.0.1:3071/mcp"
+      },
+      {
+       "client_id": "ops",
+       "event": "deny",
+       "grant": "client_credentials",
+       "outcome": "invalid_client",
+       "remote": "127.0.0.1",
+       "resource": "http://127.0.0.1:3071/mcp"
+      },
+      {
+       "client_id": "ops",
+       "event": "deny",
+       "grant": "client_credentials",
+       "outcome": "invalid_client",
+       "remote": "127.0.0.1",
+       "resource": "http://127.0.0.1:3071/mcp"
+      },
+      {
+       "client_id": "ops",
+       "event": "deny",
+       "grant": "client_credentials",
+       "outcome": "invalid_client",
+       "remote": "127.0.0.1",
+       "resource": "http://127.0.0.1:3071/mcp"
+      },
+      {
+       "client_id": "ops",
+       "event": "deny",
+       "grant": "client_credentials",
+       "outcome": "invalid_client",
+       "remote": "127.0.0.1",
+       "resource": "http://127.0.0.1:3071/mcp"
+      },
+      {
+       "client_id": "ops",
+       "event": "issue",
+       "grant": "client_credentials",
+       "outcome": "issued",
+       "remote": "127.0.0.1",
+       "resource": "http://127.0.0.1:3071/mcp",
+       "scope": "mutate"
+      },
+      {
+       "client_id": "ops",
+       "event": "deny",
+       "grant": "client_credentials",
+       "outcome": "backoff",
+       "remote": "127.0.0.1",
+       "resource": "http://127.0.0.1:3071/mcp"
+      },
+      {
+       "client_id": "ci",
+       "event": "issue",
+       "grant": "client_credentials",
+       "outcome": "issued",
+       "remote": "127.0.0.1",
+       "resource": "http://127.0.0.1:3071/mcp",
+       "scope": "read"
+      },
+      {
+       "client_id": "ci",
+       "event": "deprovision",
+       "revoked_tokens": "2"
+      }
+     ],
+     "contains": {
+      "client_id": "ci",
+      "event": "issue",
+      "grant": "client_credentials",
+      "outcome": "issued",
+      "remote": "127.0.0.1",
+      "resource": "http://127.0.0.1:3071/mcp",
+      "scope": "read"
+     },
+     "ok": true,
+     "path": "json.lines",
+     "step": "audit"
+    },
+    {
+     "actual": [
+      {
+       "event": "migrate",
+       "migration": "oauth-issuance.v1",
+       "revoked_tokens": "0"
+      },
+      {
+       "client_id": "ci",
+       "event": "provision",
+       "revoked_tokens": "0"
+      },
+      {
+       "client_id": "ops",
+       "event": "provision",
+       "revoked_tokens": "0"
+      },
+      {
+       "client_id": "host-agent-provider",
+       "event": "provision",
+       "revoked_tokens": "0"
+      },
+      {
+       "client_id": "ci",
+       "event": "issue",
+       "grant": "client_credentials",
+       "outcome": "issued",
+       "remote": "127.0.0.1",
+       "resource": "http://127.0.0.1:3071/mcp",
+       "scope": "read"
+      },
+      {
+       "client_id": "ci",
+       "event": "issue",
+       "grant": "client_credentials",
+       "outcome": "issued",
+       "remote": "127.0.0.1",
+       "resource": "https://e2e-auth.example/mcp",
+       "scope": "read"
+      },
+      {
+       "client_id": "ci",
+       "event": "deny",
+       "grant": "client_credentials",
+       "outcome": "invalid_target",
+       "remote": "127.0.0.1",
+       "resource": "https://unrelated.example/mcp"
+      },
+      {
+       "client_id": "ci",
+       "event": "deny",
+       "grant": "client_credentials",
+       "outcome": "invalid_client",
+       "remote": "127.0.0.1",
+       "resource": "http://127.0.0.1:3071/mcp"
+      },
+      {
+       "client_id": "ci",
+       "event": "deny",
+       "grant": "client_credentials",
+       "outcome": "invalid_client",
+       "remote": "127.0.0.1",
+       "resource": "http://127.0.0.1:3071/mcp"
+      },
+      {
+       "client_id": "host-agent-bootstrap",
+       "event": "deny",
+       "grant": "client_credentials",
+       "outcome": "unauthorized_client",
+       "remote": "127.0.0.1",
+       "resource": "http://127.0.0.1:3071/mcp"
+      },
+      {
+       "client_id": "host-agent-provider",
+       "event": "deny",
+       "grant": "client_credentials",
+       "outcome": "invalid_client",
+       "remote": "127.0.0.1",
+       "resource": "https://e2e-auth.example/mcp"
+      },
+      {
+       "client_id": "host-agent-bootstrap",
+       "event": "pending",
+       "resource": "http://127.0.0.1:3071/mcp",
+       "scope": "read",
+       "user_code": "G7X7-NZVZ"
+      },
+      {
+       "client_id": "host-agent-bootstrap",
+       "event": "issue",
+       "grant": "authorization_code",
+       "outcome": "issued",
+       "remote": "127.0.0.1",
+       "resource": "http://127.0.0.1:3071/mcp",
+       "scope": "read"
+      },
+      {
+       "client_id": "host-agent-bootstrap",
+       "event": "deny",
+       "grant": "authorization_code",
+       "outcome": "invalid_grant",
+       "remote": "127.0.0.1",
+       "resource": "http://127.0.0.1:3071/mcp"
+      },
+      {
+       "client_id": "host-agent-bootstrap",
+       "event": "pending",
+       "resource": "http://127.0.0.1:3071/mcp",
+       "scope": "read",
+       "user_code": "PPQF-9RS6"
+      },
+      {
+       "client_id": "host-agent-bootstrap",
+       "event": "pending",
+       "resource": "http://127.0.0.1:3071/mcp",
+       "scope": "read",
+       "user_code": "FCBW-VWVW"
+      },
+      {
+       "client_id": "",
+       "event": "deny",
+       "grant": "approve",
+       "outcome": "unsupported_grant_type",
+       "remote": "127.0.0.1",
+       "resource": ""
+      },
+      {
+       "client_id": "",
+       "event": "deny",
+       "grant": "approve",
+       "outcome": "unsupported_grant_type",
+       "remote": "127.0.0.1",
+       "resource": ""
+      },
+      {
+       "client_id": "host-agent-bootstrap",
+       "event": "pending",
+       "resource": "http://127.0.0.1:3071/mcp",
+       "scope": "read",
+       "user_code": "WCRT-KFDD"
+      },
+      {
+       "client_id": "host-agent-bootstrap",
+       "event": "issue",
+       "grant": "authorization_code",
+       "outcome": "issued",
+       "remote": "127.0.0.1",
+       "resource": "http://127.0.0.1:3071/mcp",
+       "scope": "read"
+      },
+      {
+       "client_id": "host-agent-bootstrap",
+       "decided_by": "consent",
+       "event": "approve",
+       "resource": "http://127.0.0.1:3071/mcp",
+       "scope": "read"
+      },
+      {
+       "client_id": "host-agent-bootstrap",
+       "event": "issue",
+       "grant": "authorization_code",
+       "outcome": "issued",
+       "remote": "127.0.0.1",
+       "resource": "http://127.0.0.1:3071/mcp",
+       "scope": "read"
+      },
+      {
+       "client_id": "host-agent-bootstrap",
+       "event": "pending",
+       "resource": "http://127.0.0.1:3071/mcp",
+       "scope": "read",
+       "user_code": "3G9D-ZWS6"
+      },
+      {
+       "client_id": "host-agent-bootstrap",
+       "event": "pending",
+       "resource": "http://127.0.0.1:3071/mcp",
+       "scope": "read",
+       "user_code": "8R8V-SGWF"
+      },
+      {
+       "client_id": "host-agent-bootstrap",
+       "event": "pending",
+       "resource": "http://127.0.0.1:3071/mcp",
+       "scope": "read",
+       "user_code": "6RB9-VMCJ"
+      },
+      {
+       "client_id": "host-agent-bootstrap",
+       "event": "pending",
+       "resource": "http://127.0.0.1:3071/mcp",
+       "scope": "read",
+       "user_code": "F5NX-MRBC"
+      },
+      {
+       "client_id": "ops",
+       "event": "issue",
+       "grant": "client_credentials",
+       "outcome": "issued",
+       "remote": "127.0.0.1",
+       "resource": "http://127.0.0.1:3071/mcp",
+       "scope": "mutate"
+      },
+      {
+       "client_id": "ops",
+       "event": "deny",
+       "grant": "client_credentials",
+       "outcome": "invalid_client",
+       "remote": "127.0.0.1",
+       "resource": "http://127.0.0.1:3071/mcp"
+      },
+      {
+       "client_id": "ops",
+       "event": "issue",
+       "grant": "client_credentials",
+       "outcome": "issued",
+       "remote": "127.0.0.1",
+       "resource": "http://127.0.0.1:3071/mcp",
+       "scope": "mutate"
+      },
+      {
+       "client_id": "ci",
+       "event": "revoke",
+       "outcome": "revoked",
+       "remote": "127.0.0.1",
+       "resource": "http://127.0.0.1:3071/mcp"
+      },
+      {
+       "client_id": "ops",
+       "event": "deny",
+       "grant": "client_credentials",
+       "outcome": "invalid_client",
+       "remote": "127.0.0.1",
+       "resource": "http://127.0.0.1:3071/mcp"
+      },
+      {
+       "client_id": "ops",
+       "event": "deny",
+       "grant": "client_credentials",
+       "outcome": "invalid_client",
+       "remote": "127.0.0.1",
+       "resource": "http://127.0.0.1:3071/mcp"
+      },
+      {
+       "client_id": "ops",
+       "event": "deny",
+       "grant": "client_credentials",
+       "outcome": "invalid_client",
+       "remote": "127.0.0.1",
+       "resource": "http://127.0.0.1:3071/mcp"
+      },
+      {
+       "client_id": "ops",
+       "event": "deny",
+       "grant": "client_credentials",
+       "outcome": "invalid_client",
+       "remote": "127.0.0.1",
+       "resource": "http://127.0.0.1:3071/mcp"
+      },
+      {
+       "client_id": "ops",
+       "event": "deny",
+       "grant": "client_credentials",
+       "outcome": "invalid_client",
+       "remote": "127.0.0.1",
+       "resource": "http://127.0.0.1:3071/mcp"
+      },
+      {
+       "client_id": "ops",
+       "event": "issue",
+       "grant": "client_credentials",
+       "outcome": "issued",
+       "remote": "127.0.0.1",
+       "resource": "http://127.0.0.1:3071/mcp",
+       "scope": "mutate"
+      },
+      {
+       "client_id": "ops",
+       "event": "deny",
+       "grant": "client_credentials",
+       "outcome": "backoff",
+       "remote": "127.0.0.1",
+       "resource": "http://127.0.0.1:3071/mcp"
+      },
+      {
+       "client_id": "ci",
+       "event": "issue",
+       "grant": "client_credentials",
+       "outcome": "issued",
+       "remote": "127.0.0.1",
+       "resource": "http://127.0.0.1:3071/mcp",
+       "scope": "read"
+      },
+      {
+       "client_id": "ci",
+       "event": "deprovision",
+       "revoked_tokens": "2"
+      }
+     ],
+     "contains": {
+      "client_id": "ci",
+      "event": "revoke",
+      "outcome": "revoked",
+      "remote": "127.0.0.1",
+      "resource": "http://127.0.0.1:3071/mcp"
+     },
+     "ok": true,
+     "path": "json.lines",
+     "step": "audit"
+    },
+    {
+     "actual": [
+      "code",
+      "secret",
+      "token",
+      "verifier"
+     ],
+     "equals": [
+      "code",
+      "secret",
+      "token",
+      "verifier"
+     ],
+     "ok": true,
+     "path": "json.markerKinds",
+     "step": "audit"
+    },
+    {
+     "actual": {},
+     "equals": {},
+     "ok": true,
+     "path": "json.hits",
+     "step": "audit"
+    }
+   ],
+   "outcome": "pass",
+   "requirement": "Issuance is audited without secrets",
+   "spec": "openspec/specs/oauth-issuance/spec.md"
+  },
+  {
+   "assertions": [
+    {
+     "actual": "time=2026-11-29T01:51:23.850Z level=INFO msg=oauth event=approve client_id=host-agent-bootstrap resource=http://127.0.0.1:3071/mcp scope=read decided_by=cli",
+     "matches": "^time=.* msg=oauth event=approve client_id=host-agent-bootstrap .*decided_by=cli$",
+     "ok": true,
+     "path": "json.approve.stderr",
+     "step": "authzApprove"
+    },
+    {
+     "actual": "time=2026-11-29T01:51:25.988Z level=INFO msg=oauth event=rotate-secret client_id=ops revoked_tokens=1",
+     "matches": "msg=oauth event=rotate-secret client_id=ops ",
+     "ok": true,
+     "path": "json.stderr",
+     "step": "rotate"
+    }
+   ],
+   "outcome": "pass",
+   "requirement": "Issuance is audited without secrets",
+   "spec": "openspec/specs/oauth-issuance/spec.md"
+  }
+ ],
+ "schemaErrors": [],
+ "timings": {
+  "steps": {
+   "agent": 567,
+   "audit": 203,
+   "authzApprove": 538,
+   "authzConsent": 406,
+   "authzDeny": 253,
+   "authzFlood": 302,
+   "authzHttp": 449,
+   "authzPrefix": 213,
+   "backoff": 532,
+   "ci": 232,
+   "ciAgain": 222,
+   "ciUse": 250,
+   "copyCandidate": 346,
+   "files": 196,
+   "gone": 212,
+   "keepBoot": 194,
+   "noSecret": 213,
+   "ops": 218,
+   "probeCopy": 282,
+   "providerPublic": 222,
+   "public": 213,
+   "restart": 555,
+   "revoke": 229,
+   "rotate": 303,
+   "stop": 222,
+   "tool": 294,
+   "tunnel": 220,
+   "tunnelLoopback": 212,
+   "tunnelUse": 228,
+   "unpack": 240,
+   "unrelated": 216,
+   "window": 62156,
+   "window2": 62148,
+   "wire": 282,
+   "wrongSecret": 210
+  },
+  "stepsSeconds": 178.5
+ },
+ "uncheckedOutcomes": [],
+ "unconfirmedEffects": [],
+ "unverified": []
+}
