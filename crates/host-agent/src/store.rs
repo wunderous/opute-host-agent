@@ -1282,6 +1282,7 @@ mod tests {
             ("op-unknown", "unknown"),
             ("op-recent", "completed"),
             ("op-fresh-task", "completed"),
+            ("op-capability", "completed"),
         ] {
             store.create_operation(id, "ensure_host_file", "").unwrap();
             let (created, updated) = match id {
@@ -1312,6 +1313,18 @@ mod tests {
                 [at(day * 40)],
             )
             .unwrap();
+        // An active capability names a finished operation as its run id.
+        store
+            .conn
+            .as_ref()
+            .unwrap()
+            .execute(
+                "INSERT INTO active_capabilities(capability, serving_contract, provider, recipe_id,
+                 recipe_version, recipe_hash, run_id, input_bindings_json, observation_json, activated_at)
+                 VALUES ('c', 's', 'p', 'r', '1', 'h', 'op-capability', '{}', '{}', ?1)",
+                [at(day * 40)],
+            )
+            .unwrap();
         let retention = AuditRetention {
             max_age: day * 30,
             max_rows: 15,
@@ -1331,6 +1344,7 @@ mod tests {
         assert_eq!(
             operations,
             [
+                "op-capability",
                 "op-fresh-task",
                 "op-live",
                 "op-plan",
@@ -1352,6 +1366,13 @@ mod tests {
         want.sort();
         assert_eq!(kept, want);
         assert_eq!(pruned, 16);
+        // The rule prunes operations and audit rows only.
+        for table in ["plan_runs", "active_capabilities"] {
+            let rows: i64 = conn
+                .query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |r| r.get(0))
+                .unwrap();
+            assert_eq!(rows, 1, "{table}");
+        }
     }
 
     #[test]

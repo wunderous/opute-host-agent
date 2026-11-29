@@ -118,3 +118,29 @@ fn removing_an_unknown_ha_endpoint_names_no_target() {
     assert_eq!(out["endpointRef"], "unknown-ref");
     assert!(out.get("targetUri").is_none(), "{out}");
 }
+
+/// tailscale-ha-endpoint, known reference: the result names the target the
+/// provider recorded for it, once.
+#[test]
+fn removing_a_known_ha_endpoint_names_its_target() {
+    super::overlay::store().ingresses.insert(
+        "ingress-known".into(),
+        super::overlay::PublicIngress {
+            target_uri: "vm:local:served".into(),
+            generation: super::GENERATION.into(),
+            ..Default::default()
+        },
+    );
+    let args = super::super::support::Args::from_map(
+        serde_json::json!({"endpointRef": "ingress-known"})
+            .as_object()
+            .unwrap()
+            .clone(),
+    );
+    let out = super::overlay::remove_ha_endpoint(&args).unwrap();
+    assert_eq!(out["deleted"], true);
+    assert_eq!(out["endpointRef"], "ingress-known");
+    assert_eq!(out["targetUri"], "vm:local:served");
+    let again = super::overlay::remove_ha_endpoint(&args).unwrap();
+    assert!(again.get("targetUri").is_none(), "{again}");
+}
