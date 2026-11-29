@@ -1,0 +1,419 @@
+{
+ "allowances": {
+  "broad": [],
+  "unusedAllow": [],
+  "unusedPersist": []
+ },
+ "effects": {
+  "changed": [
+   "files//home/opute/.config/opute-cloudflare",
+   "files//home/opute/.config/opute-e2e-conn",
+   "files//home/opute/.config/opute-e2e-conn/cloudflare.env",
+   "files//home/opute/.config/systemd",
+   "files//home/opute/.config/systemd/user",
+   "files//home/opute/.local/share/opute/providers",
+   "files//home/opute/.local/share/opute/providers/com.opute.cloudflare",
+   "files//home/opute/.local/share/opute/providers/com.opute.cloudflare/bin",
+   "files//home/opute/.local/share/opute/providers/com.opute.cloudflare/bin/cloudflared",
+   "files//opt/opute-e2e/conn-origin",
+   "files//opt/opute-e2e/conn-origin/index.html",
+   "files//var/lib/systemd/linger/opute",
+   "linger",
+   "mounts//run/user/1001 tmpfs",
+   "opute/running",
+   "opute/units/dbus.socket",
+   "opute/units/dirmngr.socket",
+   "opute/units/gpg-agent-browser.socket",
+   "opute/units/gpg-agent-extra.socket",
+   "opute/units/gpg-agent-ssh.socket",
+   "opute/units/gpg-agent.socket",
+   "opute/units/init.scope",
+   "opute/units/keyboxd.socket",
+   "opute/units/launchpadlib-cache-clean.timer",
+   "opute/units/pk-debconf-helper.socket",
+   "opute/units/snapd.session-agent.socket",
+   "processes//system.slice/e2e-conn-origin.service python3",
+   "processes//user.slice/user-1001.slice/user@1001.service/init.scope (sd-pam)",
+   "processes//user.slice/user-1001.slice/user@1001.service/init.scope systemd",
+   "sockets/tcp 127.0.0.1:8791 python3",
+   "system/unitFiles/e2e-conn-origin.service",
+   "system/units/e2e-conn-origin.service",
+   "system/units/run-user-1001.mount",
+   "system/units/user-1001.slice",
+   "system/units/user-runtime-dir@1001.service",
+   "system/units/user@1001.service"
+  ],
+  "residue": [],
+  "residueUndeclared": [],
+  "undeclared": []
+ },
+ "failures": [],
+ "gate": "e2e-connectors-2",
+ "harnessErrors": [],
+ "journey": "conn2.restart",
+ "pass": true,
+ "requirements": [
+  {
+   "assertions": [
+    {
+     "actual": "600 opute\n",
+     "equals": "600 opute\n",
+     "ok": true,
+     "path": "stdout",
+     "step": "envOwner"
+    },
+    {
+     "actual": "ready",
+     "equals": "ready",
+     "ok": true,
+     "path": "response.body.result.structuredContent.status",
+     "step": "supervisor"
+    },
+    {
+     "actual": "yes\nbus\n",
+     "equals": "yes\nbus\n",
+     "ok": true,
+     "path": "stdout",
+     "step": "linger"
+    },
+    {
+     "actual": "<absent>",
+     "in": [
+      false,
+      "<absent>"
+     ],
+     "ok": true,
+     "path": "response.body.result.isError",
+     "step": "providerUnit"
+    },
+    {
+     "actual": "<absent>",
+     "in": [
+      false,
+      "<absent>"
+     ],
+     "ok": true,
+     "path": "response.body.result.isError",
+     "step": "providerStart"
+    },
+    {
+     "actual": "<absent>",
+     "in": [
+      false,
+      "<absent>"
+     ],
+     "ok": true,
+     "path": "response.body.result.isError",
+     "step": "providerActivation"
+    },
+    {
+     "actual": "<absent>",
+     "in": [
+      false,
+      "<absent>"
+     ],
+     "ok": true,
+     "path": "response.body.result.isError",
+     "step": "providerInstall"
+    },
+    {
+     "actual": "127.0.0.1:4330\n",
+     "equals": "127.0.0.1:4330\n",
+     "ok": true,
+     "path": "stdout",
+     "step": "providerPort"
+    },
+    {
+     "actual": "6fec9957909058f39bc48bd35becae2e46be55a06b9b2ff4a9928a608772f460\n",
+     "equals": "6fec9957909058f39bc48bd35becae2e46be55a06b9b2ff4a9928a608772f460\n",
+     "ok": true,
+     "path": "stdout",
+     "step": "providerActivationFile"
+    },
+    {
+     "actual": true,
+     "equals": true,
+     "ok": true,
+     "path": "json.listed",
+     "step": "providerListed"
+    }
+   ],
+   "outcome": "pass",
+   "requirement": "A Cloudflare connector reads its run token from a private file",
+   "spec": "openspec/specs/cloudflare-connector-token-file/spec.md"
+  },
+  {
+   "assertions": [
+    {
+     "actual": false,
+     "equals": false,
+     "ok": true,
+     "path": "response.body.result.result.isError",
+     "step": "up7"
+    },
+    {
+     "actual": "cfc-149592673412de08a8cd5a96aefbb65a0e6b",
+     "matches": "^cfc-[0-9a-f]{36}$",
+     "ok": true,
+     "path": "response.body.result.result.structuredContent.connectorRef",
+     "step": "up7"
+    },
+    {
+     "actual": 200,
+     "equals": 200,
+     "ok": true,
+     "path": "response.status",
+     "step": "page7"
+    },
+    {
+     "actual": "<p>e2e connector origin</p>\n",
+     "contains": "e2e connector origin",
+     "ok": true,
+     "path": "response.body",
+     "step": "page7"
+    },
+    {
+     "actual": "0o700",
+     "equals": "0o700",
+     "ok": true,
+     "path": "json.dirMode",
+     "step": "rec7"
+    },
+    {
+     "actual": 1,
+     "equals": 1,
+     "ok": true,
+     "path": "json.count",
+     "step": "rec7"
+    },
+    {
+     "actual": "0o600",
+     "equals": "0o600",
+     "ok": true,
+     "path": "json.records[0].mode",
+     "step": "rec7"
+    },
+    {
+     "actual": "hostUnit",
+     "equals": "hostUnit",
+     "ok": true,
+     "path": "json.records[0].kind",
+     "step": "rec7"
+    },
+    {
+     "actual": "cfc-149592673412de08a8cd5a96aefbb65a0e6b",
+     "matches": "^cfc-[0-9a-f]{36}$",
+     "ok": true,
+     "path": "json.records[0].reference",
+     "step": "rec7"
+    },
+    {
+     "actual": [
+      "connector",
+      "hostnames",
+      "reference",
+      "tunnelName"
+     ],
+     "equals": [
+      "connector",
+      "hostnames",
+      "reference",
+      "tunnelName"
+     ],
+     "ok": true,
+     "path": "json.records[0].keys",
+     "step": "rec7"
+    },
+    {
+     "actual": "752\n2582\n",
+     "matches": "^[1-9][0-9]*\n[1-9][0-9]*\n$",
+     "ok": true,
+     "path": "stdout",
+     "step": "pids7"
+    },
+    {
+     "actual": "agent\nprovider\n",
+     "contains": "agent\nprovider\n",
+     "ok": true,
+     "path": "stdout",
+     "step": "restart7"
+    },
+    {
+     "actual": true,
+     "equals": true,
+     "ok": true,
+     "path": "json.listed",
+     "step": "listed7"
+    },
+    {
+     "actual": false,
+     "equals": false,
+     "ok": true,
+     "path": "response.body.result.result.isError",
+     "step": "down7"
+    },
+    {
+     "actual": true,
+     "equals": true,
+     "ok": true,
+     "path": "response.body.result.result.structuredContent.deleted",
+     "step": "down7"
+    },
+    {
+     "actual": "cfc-149592673412de08a8cd5a96aefbb65a0e6b",
+     "matches": "^cfc-[0-9a-f]{36}$",
+     "ok": true,
+     "path": "response.body.result.result.structuredContent.connectorRef",
+     "step": "down7"
+    },
+    {
+     "actual": 0,
+     "in": [
+      0,
+      3
+     ],
+     "ok": true,
+     "path": "response.json.Status",
+     "step": "gone7Dns"
+    },
+    {
+     "absent": true,
+     "actual": "<absent>",
+     "ok": true,
+     "path": "response.json.Answer",
+     "step": "gone7Dns"
+    },
+    {
+     "actual": false,
+     "equals": false,
+     "ok": true,
+     "path": "response.body.result.structuredContent.routed",
+     "step": "status7"
+    },
+    {
+     "actual": "",
+     "equals": "",
+     "ok": true,
+     "path": "response.body.result.structuredContent.tunnelId",
+     "step": "status7"
+    },
+    {
+     "actual": "inactive\n",
+     "equals": "inactive\n",
+     "ok": true,
+     "path": "stdout",
+     "step": "files7"
+    },
+    {
+     "actual": 0,
+     "equals": 0,
+     "ok": true,
+     "path": "json.count",
+     "step": "unrec7"
+    },
+    {
+     "actual": true,
+     "equals": true,
+     "ok": true,
+     "path": "json.apiToken.present",
+     "step": "leaks"
+    },
+    {
+     "actual": true,
+     "equals": true,
+     "ok": true,
+     "path": "json.clean",
+     "step": "leaks"
+    },
+    {
+     "actual": "<absent>",
+     "in": [
+      false,
+      "<absent>"
+     ],
+     "ok": true,
+     "path": "response.body.result.isError",
+     "step": "providerStop"
+    },
+    {
+     "actual": "0\n",
+     "equals": "0\n",
+     "ok": true,
+     "path": "stdout",
+     "step": "providerStopped"
+    },
+    {
+     "actual": false,
+     "equals": false,
+     "ok": true,
+     "path": "response.body.result.result.isError",
+     "step": "providerUnitRemove"
+    },
+    {
+     "actual": false,
+     "equals": false,
+     "ok": true,
+     "path": "response.body.result.result.isError",
+     "step": "providerActivationRemove"
+    },
+    {
+     "actual": "0\n",
+     "equals": "0\n",
+     "ok": true,
+     "path": "stdout",
+     "step": "providerFiles"
+    }
+   ],
+   "outcome": "pass",
+   "requirement": "Every connector has a durable record",
+   "spec": "openspec/specs/cloudflare-connector-record/spec.md"
+  }
+ ],
+ "schemaErrors": [],
+ "timings": {
+  "steps": {
+   "catalog": 23,
+   "down7": 9006,
+   "down7Call": 22,
+   "envCopy": 418,
+   "envOwner": 140,
+   "files7": 477,
+   "gone7Dns": 10093,
+   "leakCopy": 299,
+   "leaks": 415,
+   "linger": 149,
+   "listed7": 239,
+   "origin": 447,
+   "page7": 10141,
+   "pids7": 159,
+   "probeCopy": 287,
+   "providerActivation": 21,
+   "providerActivationFile": 140,
+   "providerActivationRemove": 3002,
+   "providerActivationRemoveCall": 13,
+   "providerFiles": 145,
+   "providerInstall": 89,
+   "providerListed": 241,
+   "providerPort": 154,
+   "providerStart": 170,
+   "providerStop": 133,
+   "providerStopped": 153,
+   "providerUnit": 22,
+   "providerUnitRemove": 3002,
+   "providerUnitRemoveCall": 13,
+   "rec7": 288,
+   "restart7": 749,
+   "status7": 383,
+   "supervisor": 342,
+   "tool": 288,
+   "unrec7": 166,
+   "up7": 9005,
+   "up7Call": 11,
+   "wire": 283
+  },
+  "stepsSeconds": 105.4
+ },
+ "uncheckedOutcomes": [],
+ "unconfirmedEffects": [],
+ "unverified": []
+}
