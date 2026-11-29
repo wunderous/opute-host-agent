@@ -72,7 +72,7 @@ gates and receipts verify under `m25-r3`.
 
 | Field | Value |
 |---|---|
-| Name | `rust-0.3.0-rc9` ([`evidence/cutover/candidate.json`](../../../evidence/cutover/candidate.json)) |
+| Name | `rust-0.3.0-rc9` ([`evidence/cutover/candidate.json`](../../../../evidence/cutover/candidate.json)) |
 | Version | `0.3.0` (the binary's `--version`; D28 makes 0.3.0 the first Rust package) |
 | Commit | `0883e47fa7a63a6b7a874e8f7f0f20c72646f2c5` (branch `claude/m25-observer-coverage`) |
 | Built | locally with `tools/release/build-artifacts.sh`, `VERSION=0.3.0`; no tag, no publish. The set carries a CycloneDX SBOM, `sbom.cdx.json`, with its own checksum |
@@ -137,12 +137,12 @@ attempt.
 
 | Receipt | Where | What it proves |
 |---|---|---|
-| Contract suites | [`contract-suites.json`](../../../evidence/cutover/contract-suites.json), binary `569a27d3…` | D8 OAuth issuance 24/24, D10 standalone read-only gate 8/8, D11 rejected calls leave no audit writes 3/3, D12 refusal before an operation record 3/3, D13 evidence redaction 4/4 |
-| Seam report | [`evidence/seam/m25-rc9`](../../../evidence/seam/m25-rc9) and its validation | D14: 133 compliant capabilities, 17 unported, no gap; the dispatch canary turns the verifier red |
-| arm64 clean install | [`arm64/receipt.json`](../../../evidence/cutover/arm64/receipt.json), `host-agent-linux-arm64.gz` `705a4bbf…` | Debian 12 arm64 under emulation: checksum, install, launch, MCP `tools/list` and `get_host_info` with the exact agent id, SIGTERM stop, relaunch, stop, uninstall |
+| Contract suites | [`contract-suites.json`](../../../../evidence/cutover/contract-suites.json), binary `569a27d3…` | D8 OAuth issuance 24/24, D10 standalone read-only gate 8/8, D11 rejected calls leave no audit writes 3/3, D12 refusal before an operation record 3/3, D13 evidence redaction 4/4 |
+| Seam report | [`evidence/seam/m25-rc9`](../../../../evidence/seam/m25-rc9) and its validation | D14: 133 compliant capabilities, 17 unported, no gap; the dispatch canary turns the verifier red |
+| arm64 clean install | [`arm64/receipt.json`](../../../../evidence/cutover/arm64/receipt.json), `host-agent-linux-arm64.gz` `705a4bbf…` | Debian 12 arm64 under emulation: checksum, install, launch, MCP `tools/list` and `get_host_info` with the exact agent id, SIGTERM stop, relaunch, stop, uninstall |
 | Reproducible build | `make reproducible-build` (CI job `supply-chain`) | Two clean, offline, `--locked` builds of the agent and the four provider executables are byte-identical |
 | Supply chain | `deny.toml`, `make supply-chain` (CI) | cargo-deny: advisories, licences, sources (crates.io only), duplicate versions; exceptions carry their reason (one accepted advisory, Q30) |
-| Distribution | [`distribution.json`](../../../evidence/cutover/distribution.json) | Go's published-package read-only canary passes (1/1) on the locally packed 0.3.0 launcher starting the candidate; the site preview from the candidate's catalog equals Go's after the declared renames except in exactly the four tools D28 changed (below); Go's own `check-site` passes from Go v0.2.4 |
+| Distribution | [`distribution.json`](../../../../evidence/cutover/distribution.json) | Go's published-package read-only canary passes (1/1) on the locally packed 0.3.0 launcher starting the candidate; the site preview from the candidate's catalog equals Go's after the declared renames except in exactly the four tools D28 changed (below); Go's own `check-site` passes from Go v0.2.4 |
 
 The distribution checks map onto tasks 5.1 and 5.2 as follows. All are local.
 
@@ -165,13 +165,13 @@ decided by the owner:
 
 | Tool | Decision |
 |---|---|
-| `configure_service_domain`, `remove_service_domain` | D28 (Q28): publish the `uri` descriptor ([bind-standalone-service-domain](../archive/2026-11-28-bind-standalone-service-domain/proposal.md)) |
-| `restart_host_service` | D28 (Q23): describe user services only ([privileged-host-service-restart](../archive/2026-11-28-privileged-host-service-restart/proposal.md)) |
-| `provision_container` | D28 (Q21): declare the inputs it reads ([declare-read-inputs](../archive/2026-11-28-declare-read-inputs/proposal.md)) |
+| `configure_service_domain`, `remove_service_domain` | D28 (Q28): publish the `uri` descriptor ([bind-standalone-service-domain](../2026-11-28-bind-standalone-service-domain/proposal.md)) |
+| `restart_host_service` | D28 (Q23): describe user services only ([privileged-host-service-restart](../2026-11-28-privileged-host-service-restart/proposal.md)) |
+| `provision_container` | D28 (Q21): declare the inputs it reads ([declare-read-inputs](../2026-11-28-declare-read-inputs/proposal.md)) |
 
 ## 2a. Hardening (m16)
 
-The evidence is under [`evidence/hardening/`](../../../evidence/hardening/README.md).
+The evidence is under [`evidence/hardening/`](../../../../evidence/hardening/README.md).
 The inventory lists 25 entry points where untrusted bytes enter the agent;
 each is covered by fuzz targets (17, cargo-fuzz on the stable toolchain) or
 property tests (proptest), and a unit test fails if an entry loses its
@@ -203,20 +203,20 @@ ran another on rc6's code (`evidence/m19/fuzz.txt`), and m21 one on rc7's
 | S6 | m19, while fixing S2 | The Cloudflare HA connector in a guest had its run token in `ExecStart` of a 0644 unit | fixed in rc6, D48 |
 | U1 | m21 upgrade chain, on rc6 | `ensure_public_mcp_tunnel` and `ensure_public_mcp_quick_tunnel` asked the agent's own token endpoint for a secretless `opute-mcp-host` token, which D8 refuses, so every call ended in HTTP 401 after starting the connector | fixed in rc7, D52 (an in-process token, as D8 requires); `e2e4.upgrade-chain` on `rust-0.4.0`, `e2e6.secret-sweep` |
 | J1 | m22 outcome rule, on rc7 | `e2e6.store-damage` ran its agent as `opute`, which has no user manager on the VM, so its task failed (`Failed to connect to bus`) while the journey asserted only the status `completed` | journey defect, fixed: the agent runs as root and the task's output is asserted |
-| E1-E4 | m22 outcome rule | Failures the journeys meant but did not assert: `tasks/get` of a never-persisted task (`task not found`, Q15); Go v0.2.4's first supervisor call before the user bus is up; the public-MCP connector stopping at its `.invalid` endpoint; `list_configmap_keys` and `list_secret_keys` not implemented (Q18) | expected refusals: each asserts `isError` and its text (Go's call opts out with its reason); [`evidence/m22`](../../../evidence/m22/README.md) |
+| E1-E4 | m22 outcome rule | Failures the journeys meant but did not assert: `tasks/get` of a never-persisted task (`task not found`, Q15); Go v0.2.4's first supervisor call before the user bus is up; the public-MCP connector stopping at its `.invalid` endpoint; `list_configmap_keys` and `list_secret_keys` not implemented (Q18) | expected refusals: each asserts `isError` and its text (Go's call opts out with its reason); [`evidence/m22`](../../../../evidence/m22/README.md) |
 | J2 | m23 effect rule, on rc7 | `e2e2.data` checked SQLite removal under `~/.opute/databases`, a path the agent never uses (it keeps them under the instance's `databases` root), so the check could never fail and cleanup left the databases | journey defect, fixed: the check, the plans' read-backs and every cleanup use the agent's root |
-| J3 | m23 effect rule, its own draft on rc7 | The new read-back of `e2e1.restart`'s resubmission assumed the run stayed `unknown`; the resubmission resumes the same durable run (`running`), and Q15 requires only that it is admitted | journey defect, fixed: same run id, `running` or `completed`; [`evidence/m23`](../../../evidence/m23/README.md) |
+| J3 | m23 effect rule, its own draft on rc7 | The new read-back of `e2e1.restart`'s resubmission assumed the run stayed `unknown`; the resubmission resumes the same durable run (`running`), and Q15 requires only that it is admitted | journey defect, fixed: same run id, `running` or `completed`; [`evidence/m23`](../../../../evidence/m23/README.md) |
 | W1 | m24 allowance rule | `e2e2.host-ops` allowed `~/evil`, the file a path-traversal escape would write, so an escape would have passed the effects check | journey defect, fixed: removed |
-| W2-W5 | m24 allowance rule | Patterns that could not match (`packages/*`, `users/*`, `groups/*`, kinds the state never records), units stopped before the after-state, patterns covering a whole tree (`files//etc*`, `incus/*`, `system/*`, `files//etc/systemd/system/*`), and `persist` patterns no run left residue for | journey defects, fixed: each pattern names its run's change; [`evidence/m24`](../../../evidence/m24/README.md) |
-| P1 | m25 socket observation on rc7 | Provider executables listened on all host interfaces | D53 binds providers to IPv4 loopback. See [m25 evidence](../../../evidence/m25/README.md). |
+| W2-W5 | m24 allowance rule | Patterns that could not match (`packages/*`, `users/*`, `groups/*`, kinds the state never records), units stopped before the after-state, patterns covering a whole tree (`files//etc*`, `incus/*`, `system/*`, `files//etc/systemd/system/*`), and `persist` patterns no run left residue for | journey defects, fixed: each pattern names its run's change; [`evidence/m24`](../../../../evidence/m24/README.md) |
+| P1 | m25 socket observation on rc7 | Provider executables listened on all host interfaces | D53 binds providers to IPv4 loopback. See [m25 evidence](../../../../evidence/m25/README.md). |
 | O1 | e2e-6 budget | Audit rows are never pruned: about 3.5 KB per call, 78 MB in 15 minutes of heavy load | open in 0.3.0: D42 sets retention for 0.4.0 only (D43) |
 
 Each m18 fix has a test that failed on rc4's code
-([`evidence/m18`](../../../evidence/m18/README.md)); each m19 fix has one that
-failed on rc5's ([`evidence/m19`](../../../evidence/m19/README.md)); the m21
-fix has one that failed on rc6's ([`evidence/m21`](../../../evidence/m21/README.md)).
+([`evidence/m18`](../../../../evidence/m18/README.md)); each m19 fix has one that
+failed on rc5's ([`evidence/m19`](../../../../evidence/m19/README.md)); the m21
+fix has one that failed on rc6's ([`evidence/m21`](../../../../evidence/m21/README.md)).
 
-The full auth walk is [`auth-review.md`](../../../evidence/hardening/auth-review.md).
+The full auth walk is [`auth-review.md`](../../../../evidence/hardening/auth-review.md).
 
 Resource budget (`resource-budget.json`), on the candidate in `e2e6.budget`
 (run `m24-r1`): 25,846 calls in 15 minutes with no error; after a two-minute
@@ -356,15 +356,15 @@ no mode. The dispatch canary turns the verifier red.
 
 | Tools | Change | Decision |
 |---|---|---|
-| `list_secret_keys` | Key names of one Secret, never values | D32 (Q18), [implement-list-secret-keys](../archive/2026-11-28-implement-list-secret-keys/proposal.md) |
-| `list_configmap_keys` | Key names of one ConfigMap | D33, [list-configmap-keys](../archive/2026-11-28-list-configmap-keys/proposal.md) |
-| `inspect_workload` | A fixed projection of one Deployment: env names and references, never values | D34, [inspect-workload](../archive/2026-11-28-inspect-workload/proposal.md) |
-| `configure_network` | One bridged NIC on an instance | D35, [vm-bridged-nic](../archive/2026-11-28-vm-bridged-nic/proposal.md) |
-| `remove_vm_network_device` | Remove one NIC from the instance's own configuration | D36, [remove-vm-network-device](../archive/2026-11-28-remove-vm-network-device/proposal.md) |
-| `register_kubernetes_cluster`, `list_agents`, `install_provider_tools`, `uninstall_provider_tools` | Withdrawn from the catalog | D37, [withdraw-platform-and-legacy-provider-tools](../archive/2026-11-28-withdraw-platform-and-legacy-provider-tools/proposal.md) |
-| `stream_vm_console`, `send_console_input`, `resize_console` | The serial console (`incus console`) on a PTY; output pulled from a 64 KiB buffer in `send_console_input`'s new `output` and `closed` | D38, D39, [vm-console-session](../archive/2026-11-28-vm-console-session/proposal.md) |
-| `open_assistant_session`, `remove_local_llm_model`, `configure_local_llm_runtime` | As recorded in v0.2.4 (D27) | [recorded-session-and-llm-tools](../archive/2026-11-28-recorded-session-and-llm-tools/proposal.md) |
-| `--mode`, Platform defaults and names | Removed. `OPUTE_HOST_ALLOW_MUTATIONS` gates mutations | [platform-neutral-host-agent](../archive/2026-11-28-platform-neutral-host-agent/proposal.md) (PR #43) |
+| `list_secret_keys` | Key names of one Secret, never values | D32 (Q18), [implement-list-secret-keys](../2026-11-28-implement-list-secret-keys/proposal.md) |
+| `list_configmap_keys` | Key names of one ConfigMap | D33, [list-configmap-keys](../2026-11-28-list-configmap-keys/proposal.md) |
+| `inspect_workload` | A fixed projection of one Deployment: env names and references, never values | D34, [inspect-workload](../2026-11-28-inspect-workload/proposal.md) |
+| `configure_network` | One bridged NIC on an instance | D35, [vm-bridged-nic](../2026-11-28-vm-bridged-nic/proposal.md) |
+| `remove_vm_network_device` | Remove one NIC from the instance's own configuration | D36, [remove-vm-network-device](../2026-11-28-remove-vm-network-device/proposal.md) |
+| `register_kubernetes_cluster`, `list_agents`, `install_provider_tools`, `uninstall_provider_tools` | Withdrawn from the catalog | D37, [withdraw-platform-and-legacy-provider-tools](../2026-11-28-withdraw-platform-and-legacy-provider-tools/proposal.md) |
+| `stream_vm_console`, `send_console_input`, `resize_console` | The serial console (`incus console`) on a PTY; output pulled from a 64 KiB buffer in `send_console_input`'s new `output` and `closed` | D38, D39, [vm-console-session](../2026-11-28-vm-console-session/proposal.md) |
+| `open_assistant_session`, `remove_local_llm_model`, `configure_local_llm_runtime` | As recorded in v0.2.4 (D27) | [recorded-session-and-llm-tools](../2026-11-28-recorded-session-and-llm-tools/proposal.md) |
+| `--mode`, Platform defaults and names | Removed. `OPUTE_HOST_ALLOW_MUTATIONS` gates mutations | [platform-neutral-host-agent](../2026-11-28-platform-neutral-host-agent/proposal.md) (PR #43) |
 
 The catalog revision for standalone was re-pinned for D37 and D39, and
 again for D51 (m19), to
@@ -377,34 +377,34 @@ delegated by the Host Agent owner on 2026-11-11.
 
 | Id | What | State in 0.4.0 |
 |---|---|---|
-| A4 (found in m15) | Every process the agent started inherited its whole environment, bearer and provider credentials included | Closed by D40, [child-process-environment](../archive/2026-11-28-child-process-environment/proposal.md): an allowlist at all eight spawn sites, never a secret-named variable |
-| A2 (m16) | The serving relay read a request body whole | Closed by D41, [bound-relay-request-body](../archive/2026-11-28-bound-relay-request-body/proposal.md): 32 MiB, 413 beyond |
+| A4 (found in m15) | Every process the agent started inherited its whole environment, bearer and provider credentials included | Closed by D40, [child-process-environment](../2026-11-28-child-process-environment/proposal.md): an allowlist at all eight spawn sites, never a secret-named variable |
+| A2 (m16) | The serving relay read a request body whole | Closed by D41, [bound-relay-request-body](../2026-11-28-bound-relay-request-body/proposal.md): 32 MiB, 413 beyond |
 | A5 (found in m17) | The provider executables' `/mcp` read a body whole before the 4 MiB check | Closed by D41: the SDK's 4 MiB, 413 beyond |
-| O1 (m16) | Audit rows were never pruned | Closed by D42, [audit-retention](../archive/2026-11-28-audit-retention/proposal.md): 30 days and 50,000 rows by default (`OPUTE_AUDIT_RETENTION_DAYS`, `OPUTE_AUDIT_RETENTION_ROWS`); finished operations follow after their task's one-hour TTL |
+| O1 (m16) | Audit rows were never pruned | Closed by D42, [audit-retention](../2026-11-28-audit-retention/proposal.md): 30 days and 50,000 rows by default (`OPUTE_AUDIT_RETENTION_DAYS`, `OPUTE_AUDIT_RETENTION_ROWS`); finished operations follow after their task's one-hour TTL |
 
 Each fix has a test that failed on rc1's code
-([`evidence/m17`](../../../evidence/m17/README.md)).
+([`evidence/m17`](../../../../evidence/m17/README.md)).
 
 Goal m19 swept every secret's placement (D46,
-[secret-placement](../archive/2026-11-28-secret-placement/proposal.md)) and found the same six
+[secret-placement](../2026-11-28-secret-placement/proposal.md)) and found the same six
 exposures in 0.4.0 as in 0.3.0 (section 2a); `e2e6.secret-sweep` measured
 S1, S4 and S5 on rc3 (run `m19-before-040`). All six are closed in rc4 by the
 same fixes as in 0.3.0 rc6:
 
 | Id | Exposure | State in 0.4.0 |
 |---|---|---|
-| S1 | The public site's cloudflared run token on argv | Closed by D47, [public-tunnel-token-environment](../archive/2026-11-28-public-tunnel-token-environment/proposal.md) |
-| S2, S6 | The host and HA cloudflared connectors' run token in `ExecStart` | Closed by D48, [cloudflare-connector-token-file](../archive/2026-11-28-cloudflare-connector-token-file/proposal.md): a 0600 token file and `--token-file` |
-| S3 | The Tailscale auth key on `tailscale up`'s argv | Closed by D49, [tailscale-auth-key-file](../archive/2026-11-28-tailscale-auth-key-file/proposal.md): `--auth-key=file:/dev/stdin` |
-| S4 | The cluster agent's bridge token on argv inside its install script, in sudo's journal entry and in a 0644 config | Closed by D50, [cluster-agent-config-stdin](../archive/2026-11-28-cluster-agent-config-stdin/proposal.md): the config travels on stdin into a 0600 file |
-| S5 | `ensure_local_llm_relay`'s `upstreamToken` stored verbatim | Closed by D51, [write-only-relay-upstream-token](../archive/2026-11-28-write-only-relay-upstream-token/proposal.md) |
+| S1 | The public site's cloudflared run token on argv | Closed by D47, [public-tunnel-token-environment](../2026-11-28-public-tunnel-token-environment/proposal.md) |
+| S2, S6 | The host and HA cloudflared connectors' run token in `ExecStart` | Closed by D48, [cloudflare-connector-token-file](../2026-11-28-cloudflare-connector-token-file/proposal.md): a 0600 token file and `--token-file` |
+| S3 | The Tailscale auth key on `tailscale up`'s argv | Closed by D49, [tailscale-auth-key-file](../2026-11-28-tailscale-auth-key-file/proposal.md): `--auth-key=file:/dev/stdin` |
+| S4 | The cluster agent's bridge token on argv inside its install script, in sudo's journal entry and in a 0644 config | Closed by D50, [cluster-agent-config-stdin](../2026-11-28-cluster-agent-config-stdin/proposal.md): the config travels on stdin into a 0600 file |
+| S5 | `ensure_local_llm_relay`'s `upstreamToken` stored verbatim | Closed by D51, [write-only-relay-upstream-token](../2026-11-28-write-only-relay-upstream-token/proposal.md) |
 
 Each fix has a test that fails on rc3's code
-([`evidence/m19/before-040.log`](../../../evidence/m19/before-040.log)).
+([`evidence/m19/before-040.log`](../../../../evidence/m19/before-040.log)).
 
 Goal m22 put the outcome rule (section 1's m22 note) on this line too. Its
 own journeys had 78 flagged steps before the round; the findings in 0.4.0
-match 0.3.0's ([`evidence/m22`](../../../evidence/m22/README.md)), and none
+match 0.3.0's ([`evidence/m22`](../../../../evidence/m22/README.md)), and none
 is a product defect:
 
 | Id | Journeys | Finding | State in 0.4.0 |
@@ -417,7 +417,7 @@ is a product defect:
 Goal m23 put the effect rule (section 1's m23 note) on this line too. Its
 journeys had 279 unconfirmed mutation steps before the round. All are now
 confirmed by a later observation, or opt out with their reason
-([`evidence/m23`](../../../evidence/m23/README.md)). The findings match
+([`evidence/m23`](../../../../evidence/m23/README.md)). The findings match
 0.3.0's, and none is a product defect:
 
 | Id | Journeys | Finding | State in 0.4.0 |
@@ -429,7 +429,7 @@ confirmed by a later observation, or opt out with their reason
 Goal m24 put the allowance rule (section 1's m24 note) on this line too.
 Before the round, 138 of 386 allow patterns and 17 of 27 persist patterns
 matched nothing in their committed run, and 61 covered a whole tree. Each
-now names what its run changes ([`evidence/m24`](../../../evidence/m24/README.md)).
+now names what its run changes ([`evidence/m24`](../../../../evidence/m24/README.md)).
 The findings match 0.3.0's, and none is a product defect:
 
 | Id | Journeys | Finding | State in 0.4.0 |
@@ -457,7 +457,7 @@ supersedes rc5 with rc6. Every gate verifies on rc6 under `m25-r4`.
 | Rollback target | `rust-0.3.0-rc9` (section 1), used by the rollback and upgrade-chain journeys |
 
 Before the build: `cargo fmt` and clippy were clean, a 60 s pass over all
-18 fuzz targets found nothing ([`evidence/m25/fuzz-040.txt`](../../../evidence/m25/fuzz-040.txt)),
+18 fuzz targets found nothing ([`evidence/m25/fuzz-040.txt`](../../../../evidence/m25/fuzz-040.txt)),
 and the stale grep found no earlier candidate named as current. The 26 hardening entry points include the
 console-output reader (m15) and, from m17, the serving relay, the provider
 `/mcp` and the child environment, each with a property test.
@@ -547,7 +547,7 @@ archived as `.parity/retired/m25-r2-rc5`.
 0.4.0 refuses `--mode`. Go's deploy unit, the npm launcher and the site's
 catalog capture still pass it. The owners decided on 2026-11-11 that the
 0.4.0 gates run on the replacements proposed in
-[`evidence/cutover/proposed-0.4.0/`](../../../evidence/cutover/proposed-0.4.0/README.md):
+[`evidence/cutover/proposed-0.4.0/`](../../../../evidence/cutover/proposed-0.4.0/README.md):
 
 - the unit without `--mode` and with `OPUTE_HOST_ALLOW_MUTATIONS=true`;
 - the launcher patch;
@@ -601,7 +601,7 @@ changed since.
 ## 8. Publication (0.3.0, goal m26)
 
 On 2026-11-23/24 the 0.3.0 release went out through the existing release
-surfaces ([`evidence/m26`](../../../evidence/m26/README.md)). Nothing was
+surfaces ([`evidence/m26`](../../../../evidence/m26/README.md)). Nothing was
 rebuilt: every published file is one of rc9's, by digest.
 
 | Surface | State | Evidence |
@@ -628,7 +628,7 @@ The Platform builds its own agent from source and follows no release
 ### 8.1 Publication (0.4.0, 2026-11-24)
 
 0.4.0 went out the same way, from `rust-0.4.0-rc6`'s files
-([`evidence/m27`](../../../evidence/m27/README.md)), with the 7.4 install
+([`evidence/m27`](../../../../evidence/m27/README.md)), with the 7.4 install
 surfaces shipped in the same host-agents change (#33).
 
 | Surface | State | Evidence |
@@ -652,7 +652,7 @@ checks it.
 
 The owner ruled on 2026-11-24 that 0.5.0 keeps no compatibility for the
 mutation switch, because nobody depends on it (D55,
-[per-client-mutation-authority](../archive/2026-11-28-per-client-mutation-authority/proposal.md)).
+[per-client-mutation-authority](../2026-11-28-per-client-mutation-authority/proposal.md)).
 Mutation authority now belongs to the caller, not to the agent:
 
 | Caller | Mutates when | Refusal names |
@@ -676,8 +676,8 @@ Mutation authority now belongs to the caller, not to the agent:
 - **Catalog revision.** It is unchanged at `sha256:6ceca360…`, because the
   revision covers the tools' contracts and not their annotations.
 - **Tests.** Each scenario had a test that failed on 0.4.0's code
-  ([`evidence/m28/before-d55.log`](../../../evidence/m28/before-d55.log)) and
-  passes on rc1 ([`after-d55.log`](../../../evidence/m28/after-d55.log)).
+  ([`evidence/m28/before-d55.log`](../../../../evidence/m28/before-d55.log)) and
+  passes on rc1 ([`after-d55.log`](../../../../evidence/m28/after-d55.log)).
 - **Callback gap, found and fixed before the round.** A code review found
   that the control-class provider callbacks would have been refused.
   `e2e7.public-site` would have failed on them: its tunnels, public ingress
@@ -698,7 +698,7 @@ Mutation authority now belongs to the caller, not to the agent:
 
 Before the build, `cargo fmt` and clippy were clean, and the stale grep found
 no earlier candidate named as current. A 60 s pass over all 18 fuzz targets
-found nothing ([`evidence/m28/fuzz-050.txt`](../../../evidence/m28/fuzz-050.txt)).
+found nothing ([`evidence/m28/fuzz-050.txt`](../../../../evidence/m28/fuzz-050.txt)).
 
 ### 9.3 Gates and receipts
 
@@ -736,7 +736,7 @@ lacked a `tools/list` first; and a scratch directory was left behind.
 
 0.5.0 refuses neither old setting, but neither grants anything. The release
 ships the surfaces in
-[`evidence/cutover/proposed-0.5.0/`](../../../evidence/cutover/proposed-0.5.0/README.md),
+[`evidence/cutover/proposed-0.5.0/`](../../../../evidence/cutover/proposed-0.5.0/README.md),
 and the gates ran on them:
 
 - **The unit.** `--allow-mutations` in `ExecStart`, with none of the three
@@ -793,7 +793,7 @@ install surfaces with it.
 ### 9.7 Publication (0.5.0, 2026-11-24)
 
 0.5.0 went out through the release path of section 8, from
-`rust-0.5.0-rc1`'s files ([`evidence/m28`](../../../evidence/m28/README.md)),
+`rust-0.5.0-rc1`'s files ([`evidence/m28`](../../../../evidence/m28/README.md)),
 with the 9.4 install surfaces shipped in the same host-agents change (#35).
 
 | Surface | State | Evidence |

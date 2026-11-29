@@ -16,11 +16,16 @@ defines the differential end-to-end harness and evidence each one requires.
   revisions, mode, active provider set, tested artifact versions, and evidence
   run IDs. Gate: an absent, stale, or mismatched key makes the verifier fail.
   Done (2026-10-12): `parity-manifest.json` and `tools/parity verify`; the r8 gates rerun byte for byte in `evidence/local-e2e/native-2026-10-12-r8/validation.json`.
-- [ ] 0.2 Inventory the Go CLI, flags, environment precedence, defaults,
+- [x] 0.2 Inventory the Go CLI, flags, environment precedence, defaults,
   startup/shutdown behavior, endpoints, auth modes, protocol methods, errors,
   installation, systemd, npm launcher, Linux archives, and operator commands.
   Own the capture in `baseline/`; compare it against Go source/tests and a
   packaged Go binary. Gate: every public surface has a named owner and test.
+  *m42 (2026-11-29): closed, superseded by D27.* The inventory is the
+  frozen v0.2.4 record in `baseline/` (`baseline/inventory`,
+  `baseline/source-lock.json`), and D27 ended Go comparison. Each public
+  surface is owned by a spec requirement, and m41 gave every requirement
+  evidence (`withoutJourneyOrNamedTest: 0`). [`evidence/m42`](../../../../evidence/m42/README.md).
 - [x] 0.3 Capture authenticated `tools/list` and schema projections from the
   pinned Go binary for each supported serving mode and each configured
   provider fixture. Record conditional availability, effects, approval,
@@ -54,8 +59,8 @@ defines the differential end-to-end harness and evidence each one requires.
   partial startup cleans up in reverse order and never exposes a half-ready
   MCP endpoint.
 
-Evidence for 1.1, 1.3 and 2.1: [evidence/m1/README.md](../../../evidence/m1/README.md)
-(`make parity-verify-m1`). Evidence for 1.2: [evidence/m3/README.md](../../../evidence/m3/README.md)
+Evidence for 1.1, 1.3 and 2.1: [evidence/m1/README.md](../../../../evidence/m1/README.md)
+(`make parity-verify-m1`). Evidence for 1.2: [evidence/m3/README.md](../../../../evidence/m3/README.md)
 (`make catalog-source` regenerates the committed source from the pinned Go
 tree; `make parity-ci` fails on drift; `make parity-verify-m3`).
 
@@ -69,16 +74,16 @@ tree; `make parity-ci` fails on drift; `make parity-verify-m3`).
   auth modes, MCP 2026-07-28 behavior, and the default-off bounded ADR 0011
   legacy handshake exception. Gate: separate-process wire captures compare
   status, headers, discovery, errors, and forbidden legacy method behavior.
-  Evidence: [evidence/m2/README.md](../../../evidence/m2/README.md). OAuth
+  Evidence: [evidence/m2/README.md](../../../../evidence/m2/README.md). OAuth
   token issuance is deferred by owner decision D8.
 - [x] 2.3 Implement catalog publication, `tools/list`, read-only host tools,
   structured results, and typed admission. Gate: valid and invalid credentials,
   `get_host_info {}`, resource kind, tenant scope, and default mutation denial
   match Go in isolated fixtures; no mutation is used to satisfy this gate.
   Evidence: catalog, read-only tools and default mutation denial in
-  [evidence/m3/README.md](../../../evidence/m3/README.md); typed admission,
+  [evidence/m3/README.md](../../../../evidence/m3/README.md); typed admission,
   canonical resource kinds, tenant scope and the admission matrix in
-  [evidence/m4/README.md](../../../evidence/m4/README.md). Refused task-aware
+  [evidence/m4/README.md](../../../../evidence/m4/README.md). Refused task-aware
   calls write no operation record, by owner decision D12.
 
 ## 3. Prove provider and task lifecycle parity
@@ -108,7 +113,7 @@ tree; `make parity-ci` fails on drift; `make parity-verify-m3`).
   and executable dispatch are still required.
   A server-owned provider runtime now serves provider status and validation
   through the shared owners, with 120 exact comparisons over five iterations
-  ([evidence/m7/README.md](../../../evidence/m7/README.md)). Public install,
+  ([evidence/m7/README.md](../../../../evidence/m7/README.md)). Public install,
   activation and teardown commands remain required.
   Public install, reload, teardown (normal, forced, idempotent), generation
   routed calls, in-flight replacement and restart restore now match Go over a
@@ -125,7 +130,7 @@ tree; `make parity-ci` fails on drift; `make parity-verify-m3`).
   `atomic-provider-family-publication` (Go ordering kept),
   `reject-null-provider-input-requests` and `unadmitted-callback-task-record`
   (open divergences). Evidence: `provider-journeys-validation.json` in
-  [evidence/m7/README.md](../../../evidence/m7/README.md).
+  [evidence/m7/README.md](../../../../evidence/m7/README.md).
   Done (2026-10-12): D15 settles hostos and ollama, D16 is implemented; see `evidence/m7/README.md` (M7 exit) and `evidence/local-e2e/native-2026-10-12-r8/validation.json`.
 - [x] 3.2 Implement generation-bound admission, callback primitive routing,
   readiness, task bridge, cancellation, and bounded disposal. Gate: wire and
@@ -134,7 +139,7 @@ tree; `make parity-ci` fails on drift; `make parity-verify-m3`).
   Progress: the admission part (stale catalog revision, the host resource
   coordinator, reservation leases), the task bridge for built-in tools
   (`tasks/get`, `input_required`, cooperative cancellation) and timeouts are
-  done in M4 ([evidence/m4/README.md](../../../evidence/m4/README.md)).
+  done in M4 ([evidence/m4/README.md](../../../../evidence/m4/README.md)).
   Provider generations, callback routing, readiness, replacement during
   in-flight work and bounded disposal remain open for M7.
   Done for M7: signed callback admission with Go's refusals, delegated child
@@ -154,38 +159,40 @@ tree; `make parity-ci` fails on drift; `make parity-verify-m3`).
 
 ## 4. Prove execution and durable-state parity
 
-- [ ] 4.1 Port all supported host primitives and domain operations behind
+- [x] 4.1 Port all supported host primitives and domain operations behind
   typed seams; maintain `vm:` versus `container:` target separation. Gate:
   focused contract tests and isolated external-effect comparisons cover
   success, failure, cleanup, and absence of unauthorized side effects.
   Each operation is a built-in provider of a three-role service and the
   seam verifier passes for its domain (decision D14,
-  [`three-role-capability-seam`](../archive/2026-11-28-three-role-capability-seam/tasks.md)).
+  [`three-role-capability-seam`](../2026-11-28-three-role-capability-seam/tasks.md)).
   8a (host) done 2026-10-13: T1 and T2 parity green, the seam verifier
   reports no gap, and the m8a gate passes
-  ([`evidence/m8a`](../../../evidence/m8a/README.md)). The WSL tools are
+  ([`evidence/m8a`](../../../../evidence/m8a/README.md)). The WSL tools are
   `unverified` at T2 pending a WSL2 runner. 8b (incus) done 2026-10-16:
   T1 and T2 parity green with a nested Incus, the Go `test/live` oracle
   matches Go's own outcome, the seam verifier reports no gap, and the m8b
-  gate passes ([`evidence/m8b`](../../../evidence/m8b/README.md)). 8c
+  gate passes ([`evidence/m8b`](../../../../evidence/m8b/README.md)). 8c
   (kubernetes/cluster) done 2026-10-17: T1 and T2 parity green against the
   pinned k3s provider and a real k3s, registry and helm in the twins; the
   seam verifier reports no gap, and the m8c gate passes
-  ([`evidence/m8c`](../../../evidence/m8c/README.md)). 8d (oci) done
+  ([`evidence/m8c`](../../../../evidence/m8c/README.md)). 8d (oci) done
   2026-10-18: T1 and T2 parity green with real rootless podman and buildah
   pushing only to a registry in the twin's k3s; the seam verifier reports no
   gap, and the m8d gate passes
-  ([`evidence/m8d`](../../../evidence/m8d/README.md)). 8e (postgres)
+  ([`evidence/m8d`](../../../../evidence/m8d/README.md)). 8e (postgres)
   done 2026-10-20: T1 and T2 parity green against the pinned k3s provider
   and a real CloudNativePG cluster in the twins, with D24 marking the relay
   token write-only; the seam verifier reports no gap, and the m8e gate
-  passes ([`evidence/m8e`](../../../evidence/m8e/README.md)). 8f
+  passes ([`evidence/m8e`](../../../../evidence/m8e/README.md)). 8f
   (llm/serving) done 2026-10-22: T1 and T2 parity green with a CPU-only
   model stub, real `systemd --user` units, a real relay and a real serving
   unit in the twins; the seam verifier reports no gap, and the m8f gate
-  passes ([`evidence/m8f`](../../../evidence/m8f/README.md)). 4.1 stays
+  passes ([`evidence/m8f`](../../../../evidence/m8f/README.md)). 4.1 stays
   open only for the three WSL tools, `unverified` at T2 pending a WSL2
   runner.
+  *m42 (2026-11-29): closed.* The owner ruled WSL2 out of scope and accepted
+  the three WSL tools' T2 verification as a gap (D60). [`evidence/m42`](../../../../evidence/m42/README.md).
 - [x] 4.2 Implement recipe validation, canonical hashing, typed plan
   extraction, one executor, readiness, bounded retry, compensation, and
   recovery. Gate: Go/Rust fixtures agree on plans, node state transitions,
@@ -223,11 +230,11 @@ tree; `make parity-ci` fails on drift; `make parity-verify-m3`).
   - These are the readiness items `forward-conversion`, `forward-in-flight`,
     `rollback` and `writer-lock`.
 
-Evidence for 4.2 and 4.3: [native validation](../../../evidence/local-e2e/native-2026-10-05/README.md), with provenance-bound M5/M6 gates and explicit owner acceptance of M6. Subsequent domain operations remain open under 4.1.
+Evidence for 4.2 and 4.3: [native validation](../../../../evidence/local-e2e/native-2026-10-05/README.md), with provenance-bound M5/M6 gates and explicit owner acceptance of M6. Subsequent domain operations remain open under 4.1.
 
 ## 5. Prove the distributed operator surface
 
-- [ ] 5.1 Reproduce Linux and WSL2 packaging, archive names/checksums,
+- [x] 5.1 Reproduce Linux and WSL2 packaging, archive names/checksums,
   installer/systemd behavior, and the published npm launch path at their
   owning repositories. Gate: clean-machine install, launch, stop, and upgrade
   runs match the pinned Go operator contract and preserve explicit identity
@@ -261,7 +268,11 @@ Evidence for 4.2 and 4.3: [native validation](../../../evidence/local-e2e/native
   launch path from a locally packed tarball all ran on `rust-0.3.0-rc1`
   (run `m13b-r1`, the arm64 receipt); see the
   [review packet](cutover-review-packet.md).
-- [ ] 5.2 Update public tutorial, release catalog, schemas, and website claims
+  *m42 (2026-11-29): closed.* The published npm path ran at its owner for
+  every release from 0.3.0 to 0.5.8 (the read-only canary in host-agents'
+  Publish). WSL2 is an accepted gap and no Windows artifact ships (D60, which
+  also closes D3). [`evidence/m42`](../../../../evidence/m42/README.md).
+- [x] 5.2 Update public tutorial, release catalog, schemas, and website claims
   only when a tested Rust package and catalog revision are ready. Keep public
   image publishing and private site rollout in their current owners. Gate:
   published-package read-only canary, generated-site validation, and live
@@ -283,15 +294,24 @@ Evidence for 4.2 and 4.3: [native validation](../../../evidence/local-e2e/native
   v0.3.0 is published from rc9's pinned files, npm `@opute/host-agent@0.3.0`
   is `latest` and the site's 0.3.0 catalog is promoted from its published
   canary; the website owner deploys the site image (packet 8).
-- [ ] 5.3 Exercise Platform registration, routing, authorization boundary,
+  *m42 (2026-11-29): closed.* Every release from 0.3.0 to 0.5.8 was published
+  with its read-only canary, and its catalog was promoted on the site, which
+  the site VM serves (m34, m35; 0.5.8 on 2026-11-29). The first-success run
+  is `e2e9.readme` on the published package (gate `e2e-readme`, m33-r3), and
+  CI's `readme-quickstart` runs the quickstart on every PR. [`evidence/m42`](../../../../evidence/m42/README.md).
+- [x] 5.3 Exercise Platform registration, routing, authorization boundary,
   exact agent ID, task correlation, and semantic-outcome separation using a
   dedicated Rust validation identity. Gate: an actual client and Platform
   E2E run show typed execution and durable evidence without attributing a
   Platform or model decision to the Host Agent.
+  *m42 (2026-11-29): moved.* There is no Platform staging environment. The
+  owner moved this task out of scope (D60): it is task 1.1 of
+  [`platform-e2e-validation`](../../platform-e2e-validation/tasks.md), with
+  gate `e2e-5`.
 
 ## 6. Decide cutover from complete evidence
 
-- [ ] 6.1 Run differential Go/Rust contract, CLI, MCP wire, provider, plan,
+- [x] 6.1 Run differential Go/Rust contract, CLI, MCP wire, provider, plan,
   durable-state, package, client, and isolated external-effect suites against
   the selected current Go revision. Gate: the provenance-bound verifier fails
   on any missing, stale, malformed, redacted-away, or failing item; blocked
@@ -305,7 +325,12 @@ Evidence for 4.2 and 4.3: [native validation](../../../evidence/local-e2e/native
   Go/Rust soak passed (`evidence/m12b`, the `m12b` gate): equal outcome
   classes, latency and growth within the declared thresholds, no journal
   errors, and equal final state. The client suites still need M11.
-- [ ] 6.2 Rehearse stop, snapshot, convert, start Rust, resume/reconcile,
+  *m42 (2026-11-29): closed, superseded by D27.* Differential Go/Rust suites
+  are no longer run. The cutover evidence D28 named is complete except
+  `e2e-5`, which moved to `platform-e2e-validation`: the e2e gates, the
+  contract suites (`make rust-suites` in CI), conversion and rollback.
+  [`evidence/m42`](../../../../evidence/m42/README.md).
+- [x] 6.2 Rehearse stop, snapshot, convert, start Rust, resume/reconcile,
   restart, and rollback on isolated state with a documented in-flight-work
   policy and bounded rollback window. Gate: both forward and permitted reverse
   paths preserve accepted operations and exact identity.
@@ -317,6 +342,17 @@ Evidence for 4.2 and 4.3: [native validation](../../../evidence/local-e2e/native
     binding).
   - **Still open:** the bounded rollback window is a cutover decision (M13),
     and the rehearsal on staging needs M11.
+  *m42 (2026-11-29): closed.* D54 bounds the rollback window at 5 minutes.
+  `m42.cutover` (gate `e2e-cutover-058`, run `m42-r1`) reran the
+  rehearsal on the published 0.5.8:
+  - A Go v0.2.4 host with real history and work in flight is stopped, and
+    0.5.8 serves its state unchanged: counts and ids per table reconcile, and
+    the running task comes back cancelled.
+  - The exact identity holds throughout, and each agent refuses to start
+    beside the other.
+  - Rolled back, Go reads every record, Rust-era work included. Going from
+    stopping Rust to Go serving took 1.8 s.
+  [`evidence/m42`](../../../../evidence/m42/README.md).
 - [x] 6.3 Review the complete manifest with Host Agent, Platform, release,
   and deployment owners before any production selection. Gate: Go remains the
   production owner until the whole-agent gate passes and the responsible owner
@@ -332,15 +368,24 @@ Evidence for 4.2 and 4.3: [native validation](../../../evidence/local-e2e/native
   *Reopened by D53, re-signed 2026-11-23:* the owner approved
   `rust-0.3.0-rc9` on run `m25-r3` and authorized the 0.3.0 cutover through
   the normal rollout path (goal m26).
-- [ ] 6.4 After the rollback window, make a separate, evidenced retirement
+- [x] 6.4 After the rollback window, make a separate, evidenced retirement
   decision for Go and a separate ownership decision for releases and the
   website. Gate: no Go artifact or registration is removed by this spec alone.
+  *m42 (2026-11-29): done.* The owner retired Go (D60).
+  - [host-agents#55](https://github.com/wunderous/host-agents/pull/55)
+    removed the Go source, its tests and the Go toolchain from CI and
+    Publish.
+  - Every published Go release (v0.2.x on GitHub and npm) stays: v0.2.4 is
+    the migration source.
+  - Releases are built here. host-agents owns the launcher, the site and the
+    release pins, and republishes each release unchanged (since m26).
+  [`evidence/m42`](../../../../evidence/m42/README.md).
 
 ## 7. Revise delivered capabilities onto the three-role seam
 
 - [x] 7.1 Revise every capability delivered in M1–M7 onto the three-role
   seam (decision D14). Tasks and gates live in
-  [`three-role-capability-seam`](../archive/2026-11-28-three-role-capability-seam/tasks.md),
+  [`three-role-capability-seam`](../2026-11-28-three-role-capability-seam/tasks.md),
   section 4. Gate: the seam verifier reports no gap and every affected
   milestone's parity captures rerun green. By owner decision D14 this gates
   4.1: M8 does not start until it is done. Done 2026-10-11: the seam

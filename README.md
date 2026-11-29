@@ -185,7 +185,9 @@ Configuration is environment-based. See the
 
 [`wunderous/host-agents`](https://github.com/wunderous/host-agents) holds the
 npm launcher, the [www.opute.io](https://www.opute.io) documentation site and
-the frozen Go implementation, which is kept as a rollback target.
+the release pins, and republishes each release of this repository unchanged.
+The Go implementation is retired: its v0.2.x releases stay published, and a
+host still on v0.2.4 upgrades by starting this agent on its state.
 
 ## Contributing
 
