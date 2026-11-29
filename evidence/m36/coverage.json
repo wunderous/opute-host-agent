@@ -575,6 +575,7 @@
  },
  "oauth-issuance": {
   "changes": [
+   "operator-audit-in-journal",
    "secure-oauth-issuance"
   ],
   "requirements": {
@@ -582,6 +583,9 @@
     "e2e-auth/auth.issuance"
    ],
    "Issuance is audited without secrets": [
+    "e2e-auth-2/auth2.operator",
+    "e2e-auth-2/auth2.operator",
+    "e2e-auth-2/auth2.operator",
     "e2e-auth/auth.issuance",
     "e2e-auth/auth.issuance"
    ],
@@ -616,6 +620,7 @@
   },
   "tests": [
    "oauth::tests::a_confidential_client_with_an_empty_hash_cannot_authenticate",
+   "oauth::tests::a_refused_decision_records_nothing",
    "oauth::tests::a_request_past_its_expiry_cannot_be_approved",
    "oauth::tests::approval_flow_issues_one_code_bound_to_the_request",
    "oauth::tests::approval_page_has_no_control_and_escapes",
@@ -625,13 +630,16 @@
    "oauth::tests::configured_machine_clients_are_provisioned_and_dropped_when_unlisted",
    "oauth::tests::credential_files_are_private_and_hold_the_only_plaintext",
    "oauth::tests::denial_and_limits",
+   "oauth::tests::each_operator_decision_records_its_line_once",
    "oauth::tests::metadata_and_ssrf_rules",
    "oauth::tests::migration_revokes_once_and_is_idempotent",
+   "oauth::tests::recorded_lines_are_logged_then_removed",
    "oauth::tests::redirect_rules",
    "oauth::tests::the_metadata_fetch_connects_only_to_the_vetted_address",
    "oauth_issuance::a_token_minted_through_a_tunnel_names_the_public_endpoint",
    "oauth_issuance::failures_from_a_shared_address_do_not_lock_out_a_valid_client",
    "oauth_issuance::issuance_and_revocation_are_audited_without_secrets",
+   "store::tests::a_store_without_the_outbox_is_served",
    "transport::token_endpoint"
   ]
  },

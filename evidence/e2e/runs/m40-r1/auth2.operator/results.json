@@ -1,0 +1,590 @@
+{
+ "allowances": {
+  "broad": [],
+  "unusedAllow": [],
+  "unusedPersist": []
+ },
+ "effects": {
+  "changed": [
+   "files//opt/opute-e2e/releases/rust-candidate",
+   "files//opt/opute-e2e/releases/rust-candidate/host-agent-linux-x64.gz",
+   "files//opt/opute-e2e/releases/rust-candidate/opute-host-agent",
+   "files//root/e2e-auth",
+   "files//root/e2e-auth/markers.json",
+   "files//root/e2e-auth/tokens",
+   "files//root/e2e-auth/tokens/approved",
+   "files//root/e2e-auth/tokens/boot",
+   "files//root/e2e-auth/tokens/consent1",
+   "files//root/e2e-auth/tokens/consent2",
+   "files//root/e2e-auth/tokens/ops",
+   "files//root/e2e-auth/tokens/rotated",
+   "files//tmp/e2e-agents",
+   "files//tmp/e2e-agents/operator",
+   "files//tmp/e2e-agents/operator/home",
+   "files//tmp/e2e-agents/operator/home/.cache",
+   "files//tmp/e2e-agents/operator/home/.cache/incus",
+   "files//tmp/e2e-agents/operator/home/.config",
+   "files//tmp/e2e-agents/operator/home/.config/incus",
+   "files//tmp/e2e-agents/operator/home/.config/incus/config.yml",
+   "files//tmp/e2e-agents/operator/home/.config/incus/oidctokens",
+   "files//tmp/e2e-agents/operator/home/.config/opute",
+   "files//tmp/e2e-agents/operator/home/.config/opute/host-resource-coordinator",
+   "files//tmp/e2e-agents/operator/instance",
+   "files//tmp/e2e-agents/operator/instance/host-agent.lock",
+   "files//tmp/e2e-agents/operator/state",
+   "files//tmp/e2e-agents/operator/state/authz.sqlite",
+   "files//tmp/e2e-agents/operator/state/authz.sqlite-shm",
+   "files//tmp/e2e-agents/operator/state/authz.sqlite-wal",
+   "files//tmp/e2e-agents/operator/state/credentials",
+   "files//tmp/e2e-agents/operator/state/credentials/ci.json",
+   "files//tmp/e2e-agents/operator/state/credentials/host-agent-provider.json",
+   "files//tmp/e2e-agents/operator/state/credentials/ops.json",
+   "files//tmp/e2e-agents/operator/state/host-agent.lock",
+   "files//tmp/e2e-agents/operator/state/state.db",
+   "files//tmp/e2e-agents/operator/state/state.db-shm",
+   "files//tmp/e2e-agents/operator/state/state.db-wal",
+   "processes//system.slice/e2e-agent-operator.service opute-host-agen",
+   "sockets/tcp 127.0.0.1:3081 opute-host-agen",
+   "system/unitFiles/e2e-agent-operator.service",
+   "system/units/e2e-agent-operator.service"
+  ],
+  "residue": [],
+  "residueUndeclared": [],
+  "undeclared": []
+ },
+ "failures": [],
+ "gate": "e2e-auth-2",
+ "harnessErrors": [],
+ "journey": "auth2.operator",
+ "pass": true,
+ "requirements": [
+  {
+   "assertions": [
+    {
+     "actual": "0.5.8\n",
+     "equals": "0.5.8\n",
+     "ok": true,
+     "path": "stdout",
+     "step": "unpack"
+    },
+    {
+     "actual": "e2e-operator",
+     "equals": "e2e-operator",
+     "ok": true,
+     "path": "json.health.agentId",
+     "step": "agent"
+    },
+    {
+     "actual": true,
+     "equals": true,
+     "ok": true,
+     "path": "json.table",
+     "step": "outboxStart"
+    },
+    {
+     "actual": 0,
+     "equals": 0,
+     "ok": true,
+     "path": "json.rows",
+     "step": "outboxStart"
+    },
+    {
+     "actual": 0,
+     "equals": 0,
+     "ok": true,
+     "path": "json.approve.exit",
+     "step": "authzApprove"
+    },
+    {
+     "actual": 302,
+     "equals": 302,
+     "ok": true,
+     "path": "json.redirectStatus",
+     "step": "authzApprove"
+    },
+    {
+     "actual": "time=2026-11-29T09:22:49.991Z level=INFO msg=oauth event=approve client_id=host-agent-bootstrap resource=http://127.0.0.1:3081/mcp scope=read decided_by=cli",
+     "matches": "^time=.* msg=oauth event=approve client_id=host-agent-bootstrap .*decided_by=cli$",
+     "ok": true,
+     "path": "json.approve.stderr",
+     "step": "authzApprove"
+    },
+    {
+     "actual": 0,
+     "equals": 0,
+     "ok": true,
+     "path": "json.rows",
+     "step": "outboxApprove"
+    },
+    {
+     "actual": 0,
+     "equals": 0,
+     "ok": true,
+     "path": "json.deny.exit",
+     "step": "authzDeny"
+    },
+    {
+     "actual": 1,
+     "equals": 1,
+     "ok": true,
+     "path": "json.lateApprove.exit",
+     "step": "authzDeny"
+    },
+    {
+     "actual": 0,
+     "equals": 0,
+     "ok": true,
+     "path": "json.approveExit",
+     "step": "authzConsent"
+    },
+    {
+     "actual": 0,
+     "equals": 0,
+     "ok": true,
+     "path": "json.revoke.exit",
+     "step": "authzConsent"
+    },
+    {
+     "actual": 0,
+     "equals": 0,
+     "ok": true,
+     "path": "json.cleanupDeny",
+     "step": "authzConsent"
+    },
+    {
+     "actual": true,
+     "equals": true,
+     "ok": true,
+     "path": "json.issued",
+     "step": "ops"
+    },
+    {
+     "actual": 0,
+     "equals": 0,
+     "ok": true,
+     "path": "json.exit",
+     "step": "rotate"
+    },
+    {
+     "actual": 401,
+     "equals": 401,
+     "ok": true,
+     "path": "json.oldToken",
+     "step": "rotate"
+    },
+    {
+     "actual": "time=2026-11-29T09:22:51.854Z level=INFO msg=oauth event=rotate-secret client_id=ops revoked_tokens=1",
+     "matches": "msg=oauth event=rotate-secret client_id=ops ",
+     "ok": true,
+     "path": "json.stderr",
+     "step": "rotate"
+    },
+    {
+     "actual": 0,
+     "equals": 0,
+     "ok": true,
+     "path": "json.exit",
+     "step": "revokeCi"
+    },
+    {
+     "actual": "time=2026-11-29T09:22:52.324Z level=INFO msg=oauth event=revoke-client client_id=ci revoked_tokens=0",
+     "matches": "msg=oauth event=revoke-client client_id=ci ",
+     "ok": true,
+     "path": "json.stderr",
+     "step": "revokeCi"
+    },
+    {
+     "actual": [
+      "revoke-client"
+     ],
+     "equals": [
+      "revoke-client"
+     ],
+     "ok": true,
+     "path": "json.events",
+     "step": "outboxRecorded"
+    },
+    {
+     "actual": 200,
+     "equals": 200,
+     "ok": true,
+     "path": "json.status",
+     "step": "request"
+    },
+    {
+     "actual": 0,
+     "equals": 0,
+     "ok": true,
+     "path": "json.rows",
+     "step": "outboxLogged"
+    },
+    {
+     "actual": {
+      "approve": 2,
+      "deny": 2,
+      "revoke-client": 2,
+      "revoke-consent": 1,
+      "rotate-secret": 1
+     },
+     "equals": {
+      "approve": 2,
+      "deny": 2,
+      "revoke-client": 2,
+      "revoke-consent": 1,
+      "rotate-secret": 1
+     },
+     "ok": true,
+     "path": "json.operator",
+     "step": "audit"
+    },
+    {
+     "actual": 0,
+     "equals": 0,
+     "ok": true,
+     "path": "json.unmarkedDecisions",
+     "step": "audit"
+    },
+    {
+     "actual": true,
+     "equals": true,
+     "ok": true,
+     "path": "json.recordedAtNumeric",
+     "step": "audit"
+    },
+    {
+     "actual": [
+      {
+       "client_id": "host-agent-bootstrap",
+       "decided_by": "cli",
+       "event": "approve",
+       "resource": "http://127.0.0.1:3081/mcp",
+       "scope": "read",
+       "source": "operator"
+      },
+      {
+       "client_id": "host-agent-bootstrap",
+       "decided_by": "cli",
+       "event": "deny",
+       "resource": "http://127.0.0.1:3081/mcp",
+       "scope": "read",
+       "source": "operator"
+      },
+      {
+       "client_id": "host-agent-bootstrap",
+       "decided_by": "cli",
+       "event": "approve",
+       "resource": "http://127.0.0.1:3081/mcp",
+       "scope": "read",
+       "source": "operator"
+      },
+      {
+       "client_id": "host-agent-bootstrap",
+       "event": "revoke-consent",
+       "resource": "http://127.0.0.1:3081/mcp",
+       "revoked_tokens": "3",
+       "source": "operator"
+      },
+      {
+       "client_id": "host-agent-bootstrap",
+       "decided_by": "cli",
+       "event": "deny",
+       "resource": "http://127.0.0.1:3081/mcp",
+       "scope": "read",
+       "source": "operator"
+      },
+      {
+       "client_id": "ops",
+       "event": "rotate-secret",
+       "revoked_tokens": "1",
+       "source": "operator"
+      },
+      {
+       "client_id": "ci",
+       "event": "revoke-client",
+       "revoked_tokens": "0",
+       "source": "operator"
+      },
+      {
+       "client_id": "ops",
+       "event": "revoke-client",
+       "revoked_tokens": "1",
+       "source": "operator"
+      }
+     ],
+     "contains": {
+      "client_id": "host-agent-bootstrap",
+      "decided_by": "cli",
+      "event": "approve",
+      "resource": "http://127.0.0.1:3081/mcp",
+      "scope": "read",
+      "source": "operator"
+     },
+     "ok": true,
+     "path": "json.operatorLines",
+     "step": "audit"
+    },
+    {
+     "actual": [
+      {
+       "client_id": "host-agent-bootstrap",
+       "decided_by": "cli",
+       "event": "approve",
+       "resource": "http://127.0.0.1:3081/mcp",
+       "scope": "read",
+       "source": "operator"
+      },
+      {
+       "client_id": "host-agent-bootstrap",
+       "decided_by": "cli",
+       "event": "deny",
+       "resource": "http://127.0.0.1:3081/mcp",
+       "scope": "read",
+       "source": "operator"
+      },
+      {
+       "client_id": "host-agent-bootstrap",
+       "decided_by": "cli",
+       "event": "approve",
+       "resource": "http://127.0.0.1:3081/mcp",
+       "scope": "read",
+       "source": "operator"
+      },
+      {
+       "client_id": "host-agent-bootstrap",
+       "event": "revoke-consent",
+       "resource": "http://127.0.0.1:3081/mcp",
+       "revoked_tokens": "3",
+       "source": "operator"
+      },
+      {
+       "client_id": "host-agent-bootstrap",
+       "decided_by": "cli",
+       "event": "deny",
+       "resource": "http://127.0.0.1:3081/mcp",
+       "scope": "read",
+       "source": "operator"
+      },
+      {
+       "client_id": "ops",
+       "event": "rotate-secret",
+       "revoked_tokens": "1",
+       "source": "operator"
+      },
+      {
+       "client_id": "ci",
+       "event": "revoke-client",
+       "revoked_tokens": "0",
+       "source": "operator"
+      },
+      {
+       "client_id": "ops",
+       "event": "revoke-client",
+       "revoked_tokens": "1",
+       "source": "operator"
+      }
+     ],
+     "contains": {
+      "client_id": "ci",
+      "event": "revoke-client",
+      "revoked_tokens": "0",
+      "source": "operator"
+     },
+     "ok": true,
+     "path": "json.operatorLines",
+     "step": "audit"
+    }
+   ],
+   "outcome": "pass",
+   "requirement": "Issuance is audited without secrets",
+   "spec": "openspec/specs/oauth-issuance/spec.md"
+  },
+  {
+   "assertions": [
+    {
+     "actual": 0,
+     "equals": 0,
+     "ok": true,
+     "path": "exit",
+     "step": "stop"
+    },
+    {
+     "actual": 0,
+     "equals": 0,
+     "ok": true,
+     "path": "json.exit",
+     "step": "revokeOps"
+    },
+    {
+     "actual": "revoked 1 token(s)",
+     "equals": "revoked 1 token(s)",
+     "ok": true,
+     "path": "json.text",
+     "step": "revokeOps"
+    },
+    {
+     "actual": [
+      "revoke-client"
+     ],
+     "equals": [
+      "revoke-client"
+     ],
+     "ok": true,
+     "path": "json.events",
+     "step": "outboxStopped"
+    },
+    {
+     "actual": "e2e-operator",
+     "equals": "e2e-operator",
+     "ok": true,
+     "path": "json.health.agentId",
+     "step": "restart"
+    },
+    {
+     "actual": 0,
+     "equals": 0,
+     "ok": true,
+     "path": "json.rows",
+     "step": "outboxRestart"
+    },
+    {
+     "actual": [
+      {
+       "client_id": "host-agent-bootstrap",
+       "decided_by": "cli",
+       "event": "approve",
+       "resource": "http://127.0.0.1:3081/mcp",
+       "scope": "read",
+       "source": "operator"
+      },
+      {
+       "client_id": "host-agent-bootstrap",
+       "decided_by": "cli",
+       "event": "deny",
+       "resource": "http://127.0.0.1:3081/mcp",
+       "scope": "read",
+       "source": "operator"
+      },
+      {
+       "client_id": "host-agent-bootstrap",
+       "decided_by": "cli",
+       "event": "approve",
+       "resource": "http://127.0.0.1:3081/mcp",
+       "scope": "read",
+       "source": "operator"
+      },
+      {
+       "client_id": "host-agent-bootstrap",
+       "event": "revoke-consent",
+       "resource": "http://127.0.0.1:3081/mcp",
+       "revoked_tokens": "3",
+       "source": "operator"
+      },
+      {
+       "client_id": "host-agent-bootstrap",
+       "decided_by": "cli",
+       "event": "deny",
+       "resource": "http://127.0.0.1:3081/mcp",
+       "scope": "read",
+       "source": "operator"
+      },
+      {
+       "client_id": "ops",
+       "event": "rotate-secret",
+       "revoked_tokens": "1",
+       "source": "operator"
+      },
+      {
+       "client_id": "ci",
+       "event": "revoke-client",
+       "revoked_tokens": "0",
+       "source": "operator"
+      },
+      {
+       "client_id": "ops",
+       "event": "revoke-client",
+       "revoked_tokens": "1",
+       "source": "operator"
+      }
+     ],
+     "contains": {
+      "client_id": "ops",
+      "event": "revoke-client",
+      "revoked_tokens": "1",
+      "source": "operator"
+     },
+     "ok": true,
+     "path": "json.operatorLines",
+     "step": "audit"
+    }
+   ],
+   "outcome": "pass",
+   "requirement": "Issuance is audited without secrets",
+   "spec": "openspec/specs/oauth-issuance/spec.md"
+  },
+  {
+   "assertions": [
+    {
+     "actual": [
+      "code",
+      "secret",
+      "token",
+      "verifier"
+     ],
+     "equals": [
+      "code",
+      "secret",
+      "token",
+      "verifier"
+     ],
+     "ok": true,
+     "path": "json.markerKinds",
+     "step": "audit"
+    },
+    {
+     "actual": {},
+     "equals": {},
+     "ok": true,
+     "path": "json.hits",
+     "step": "audit"
+    }
+   ],
+   "outcome": "pass",
+   "requirement": "Issuance is audited without secrets",
+   "spec": "openspec/specs/oauth-issuance/spec.md"
+  }
+ ],
+ "schemaErrors": [],
+ "timings": {
+  "steps": {
+   "agent": 1159,
+   "audit": 196,
+   "authzApprove": 444,
+   "authzConsent": 667,
+   "authzDeny": 310,
+   "copyCandidate": 412,
+   "keepBoot": 199,
+   "ops": 237,
+   "outboxApprove": 187,
+   "outboxLogged": 188,
+   "outboxRecorded": 187,
+   "outboxRestart": 195,
+   "outboxStart": 198,
+   "outboxStopped": 187,
+   "probe2Copy": 280,
+   "probeCopy": 285,
+   "request": 243,
+   "restart": 552,
+   "revokeCi": 297,
+   "revokeOps": 221,
+   "rotate": 480,
+   "stop": 452,
+   "tool": 284,
+   "unpack": 235,
+   "wire": 289
+  },
+  "stepsSeconds": 53.6
+ },
+ "uncheckedOutcomes": [],
+ "unconfirmedEffects": [],
+ "unverified": []
+}

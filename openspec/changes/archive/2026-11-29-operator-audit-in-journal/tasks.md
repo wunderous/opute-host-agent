@@ -9,6 +9,6 @@
 
 ## 3. Evidence
 
-- [ ] 3.1 Release candidate `rust-0.5.8-rc1`.
-- [ ] 3.2 Journey `auth2.operator` (`make_auth2.py`, probe `authprobe2.py`). Gate `e2e-auth-2` passes on m40-r1.
-- [ ] 3.3 `coverage.json`, `make spec-validate`, `make e2e-test`, `make rust-check`, `make rust-suites`. Archive this change.
+- [x] 3.1 Release candidate `rust-0.5.8-rc1` (`f8a4ab999`), after `make fuzz`.
+- [x] 3.2 Journey `auth2.operator` (`make_auth2.py`, probe `authprobe2.py`). Gate `e2e-auth-2` passes on m40-r1.
+- [x] 3.3 `coverage.json`, `make spec-validate`, `make e2e-test`, `make rust-check`, `make rust-suites`. Archive this change.
