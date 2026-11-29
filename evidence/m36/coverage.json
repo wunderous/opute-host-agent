@@ -113,7 +113,19 @@
    "cloudflare-connector-token-file"
   ],
   "requirements": {
-   "A Cloudflare connector reads its run token from a private file": []
+   "A Cloudflare connector reads its run token from a private file": [
+    "e2e-connectors/conn.container",
+    "e2e-connectors/conn.container",
+    "e2e-connectors/conn.container",
+    "e2e-connectors/conn.ha",
+    "e2e-connectors/conn.ha",
+    "e2e-connectors/conn.ha",
+    "e2e-connectors/conn.host",
+    "e2e-connectors/conn.host",
+    "e2e-connectors/conn.host",
+    "e2e-connectors/conn.host",
+    "e2e-connectors/conn.kubernetes"
+   ]
   },
   "tests": [
    "providers::cloudflare::tests::a_host_connector_never_carries_its_run_token_on_argv",
@@ -244,7 +256,8 @@
     "e2e-4/e2e4.restart",
     "e2e-6/e2e6.budget",
     "e2e-6/e2e6.kill",
-    "e2e-7/e2e7.public-site"
+    "e2e-7/e2e7.public-site",
+    "e2e-connectors/conn.kubernetes"
    ],
    "Each task runs in its own workload unit": [
     "e2e-4/e2e4.restart"
@@ -263,10 +276,12 @@
     "e2e-1/e2e1.tutorial-clients",
     "e2e-2/e2e2.plans",
     "e2e-2/e2e2.plans",
-    "e2e-7/e2e7.public-site"
+    "e2e-7/e2e7.public-site",
+    "e2e-connectors/conn.kubernetes"
    ],
    "Revisioned provider-neutral catalog and lifecycle": [
-    "e2e-7/e2e7.public-site"
+    "e2e-7/e2e7.public-site",
+    "e2e-connectors/conn.kubernetes"
    ],
    "The Host Agent knows no orchestrator": [],
    "Typed target and effect admission": [
@@ -678,7 +693,8 @@
   ],
   "requirements": {
    "Provider executables listen on loopback only": [
-    "e2e-7/e2e7.public-site"
+    "e2e-7/e2e7.public-site",
+    "e2e-connectors/conn.kubernetes"
    ]
   },
   "tests": [
@@ -701,7 +717,9 @@
    "public-tunnel-token-environment"
   ],
   "requirements": {
-   "The public-MCP connector reads its token from its environment": []
+   "The public-MCP connector reads its token from its environment": [
+    "e2e-connectors/conn.host"
+   ]
   },
   "tests": [
    "hostpublic::tests::the_tunnel_token_never_reaches_cloudflareds_arguments"
@@ -739,7 +757,8 @@
   ],
   "requirements": {
    "A plan node never starts a plan run of its own": [
-    "e2e-7/e2e7.public-site"
+    "e2e-7/e2e7.public-site",
+    "e2e-connectors/conn.kubernetes"
    ]
   },
   "tests": []
@@ -804,7 +823,9 @@
     "e2e-6/e2e6.secret-sweep"
    ]
   },
-  "tests": []
+  "tests": [
+   "tools::tests::a_provider_results_write_only_output_never_reaches_the_caller"
+  ]
  },
  "self-probe-in-process-token": {
   "changes": [
@@ -935,7 +956,8 @@
   ],
   "requirements": {
    "A validation-only node always evaluates its validation": [
-    "e2e-7/e2e7.public-site"
+    "e2e-7/e2e7.public-site",
+    "e2e-connectors/conn.kubernetes"
    ]
   },
   "tests": []
