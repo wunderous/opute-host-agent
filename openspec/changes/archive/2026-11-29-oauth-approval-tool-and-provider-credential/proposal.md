@@ -1,8 +1,14 @@
 # OAuth approval tools and a provider credential
 
-Status: **not accepted.** Moved out of `secure-oauth-issuance` in m36b (owner answer to Q-M36-1, 2026-11-28) so that
-the archived spec states only what 0.5.6 ships. Building either part is a product change and needs an owner decision
-first.
+Status: **withdrawn** (owner decision D59, 2026-11-29, the answer to Q-M37-2 in `evidence/m37/README.md`). Nothing
+below was built, and the archive applies no spec delta. Neither part had a journey or a user:
+- interactive approval works through `opute-host-agent oauth approve|deny`, and since D58 every operator decision
+  reaches the agent's journal;
+- co-located providers call back over loopback with their environment-file bearer.
+
+A later need for either part starts a new change and owner decision. What follows is the proposal as it stood, kept
+for the record. Its two ADDED requirements were "The operator can approve through a local admin tool" and "Providers
+receive the provider credential's location" in `oauth-issuance`.
 
 ## Why
 

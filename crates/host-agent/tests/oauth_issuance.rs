@@ -193,3 +193,41 @@ fn issuance_and_revocation_are_audited_without_secrets() {
     assert!(!leaked(&all, &secret), "the client secret is in the log");
     assert!(!leaked(&all, &token), "the access token is in the log");
 }
+
+#[test]
+fn operator_decisions_reach_the_agents_log() {
+    let agent = start(&[CLIENTS], &["serve"]);
+    let out = command(
+        &agent.home,
+        &agent.state,
+        agent.port,
+        &[CLIENTS],
+        &["oauth", "revoke-client", "ci"],
+    )
+    .output()
+    .unwrap();
+    assert!(out.status.success(), "{out:?}");
+    let printed = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        printed.contains("msg=oauth event=revoke-client client_id=ci "),
+        "the command still prints its line: {printed}"
+    );
+    assert!(events(&agent, "revoke-client").is_empty(), "no request yet");
+    assert_eq!(list_status(&agent, "not-a-token", &[]), 401);
+    let logged = events(&agent, "revoke-client");
+    assert_eq!(logged.len(), 1, "{logged:?}");
+    for part in [
+        "client_id=ci",
+        "revoked_tokens=0",
+        "source=operator",
+        "recorded_at=",
+    ] {
+        assert!(
+            logged[0].contains(part),
+            "missing {part:?} in {}",
+            logged[0]
+        );
+    }
+    assert_eq!(list_status(&agent, "not-a-token", &[]), 401);
+    assert_eq!(events(&agent, "revoke-client").len(), 1, "logged once");
+}

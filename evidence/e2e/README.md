@@ -24,6 +24,8 @@ the verifier and the committed receipts.
 | `journeys/make_mutations.py` | writes the per-client mutation authority journey (gate e2e-mutations, D55), with its hash pins |
 | `journeys/make_auth.py` | writes the auth journeys (gate e2e-auth, m37): OAuth issuance, its migration from a Go store, and the relay token and self-probe secrets |
 | `guest-tools/authprobe.py` | the OAuth client and operator for the auth journeys; it keeps every value it handles in a root-only directory and prints none |
+| `journeys/make_auth2.py` | writes the operator-audit journey (gate e2e-auth-2, m40): every operator OAuth decision in the agent's journal (D58) |
+| `guest-tools/authprobe2.py` | extends `authprobe.py`, which gate e2e-auth pins, with one operator command, the `operator_audit` rows and the operator lines in the journal |
 | `journeys/inputs/` | hash-pinned journey inputs kept in the repository: the M9 k3s activation recipe; the cross-domain recipe; the opute-site-deploy recipe variants and workload manifest; the OpenAI-compatible test fixture |
 | `../gaps/e2e-4a.json` | the gaps the e2e-4a journeys hit, each with its step, tool, Go handler and remedy |
 

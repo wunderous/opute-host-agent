@@ -1,0 +1,392 @@
+{
+ "cleanup": [
+  {
+   "guest": "python3 /opt/opute-e2e/guest/e2etool.py agent remove operator >/dev/null; rm -f /opt/opute-e2e/guest/authprobe2.py; rm -rf /opt/opute-e2e/releases/rust-candidate /root/e2e-auth /opt/opute-e2e/guest/authprobe.py; rmdir /tmp/e2e-agents 2>/dev/null; true",
+   "id": "clean"
+  }
+ ],
+ "description": "The operator's OAuth decisions in the agent's journal (D58) on the 0.5.8 candidate: every operator command while the agent runs and one while it is stopped, the store's operator_audit rows before and after the agent logs them, and the journal searched for every value.",
+ "effects": {
+  "allow": [
+   "files//opt/opute-e2e/releases/rust-candidate*",
+   "files//root/e2e-auth*",
+   "files//tmp/e2e-agents",
+   "files//tmp/e2e-agents/operator*",
+   "processes//system.slice/e2e-agent-operator.service opute-host-agen",
+   "system/units/e2e-agent-operator.service",
+   "system/unitFiles/e2e-agent-operator.service",
+   "sockets/tcp 127.0.0.1:3081 opute-host-agen"
+  ],
+  "persist": []
+ },
+ "gate": "e2e-auth-2",
+ "id": "auth2.operator",
+ "inputs": {
+  "agent": "the 0.5.8 candidate's release binary, started by the journey as a transient unit with explicit settings and its own state",
+  "files": {
+   "authprobe": {
+    "path": "${REPO}/evidence/e2e/guest-tools/authprobe.py",
+    "sha256": "e5bc1c687f756a8735698e4c41d0ff40a53ab900ddb191f49b24bec5382fbdef"
+   },
+   "authprobe2": {
+    "path": "${REPO}/evidence/e2e/guest-tools/authprobe2.py",
+    "sha256": "cd8b75ce8daa4e3c4695c2e34afc2a8c3320ae23ecd831e8d8b2c0fc9eebf148"
+   },
+   "candidate": {
+    "path": "${PARITY}/e2e/release/rust-0.5.8-rc1/host-agent-linux-x64.gz",
+    "sha256": "67311873a2bec7a46e01571af4d56fa7810ca59aeb56f1db7d3d698f3c299e3a"
+   },
+   "e2etool": {
+    "path": "${REPO}/evidence/e2e/guest-tools/e2etool.py",
+    "sha256": "fb3d5480cc4a6b5f352ae67e0036a2b91179fdd8b4f1ccf9aa205474b2ba89fb"
+   },
+   "mcpwire": {
+    "path": "${REPO}/evidence/e2e/mcpwire.py",
+    "sha256": "ab7a4bbac670918d7ab10f31ad5f157998404c8548b5c3ec974cae7aec0ab4fc"
+   }
+  }
+ },
+ "maxMinutes": 8,
+ "requirements": [
+  {
+   "pass": [
+    {
+     "equals": "0.5.8\n",
+     "path": "stdout",
+     "step": "unpack"
+    },
+    {
+     "equals": "e2e-operator",
+     "path": "json.health.agentId",
+     "step": "agent"
+    },
+    {
+     "equals": true,
+     "path": "json.table",
+     "step": "outboxStart"
+    },
+    {
+     "equals": 0,
+     "path": "json.rows",
+     "step": "outboxStart"
+    },
+    {
+     "equals": 0,
+     "path": "json.approve.exit",
+     "step": "authzApprove"
+    },
+    {
+     "equals": 302,
+     "path": "json.redirectStatus",
+     "step": "authzApprove"
+    },
+    {
+     "matches": "^time=.* msg=oauth event=approve client_id=host-agent-bootstrap .*decided_by=cli$",
+     "path": "json.approve.stderr",
+     "step": "authzApprove"
+    },
+    {
+     "equals": 0,
+     "path": "json.rows",
+     "step": "outboxApprove"
+    },
+    {
+     "equals": 0,
+     "path": "json.deny.exit",
+     "step": "authzDeny"
+    },
+    {
+     "equals": 1,
+     "path": "json.lateApprove.exit",
+     "step": "authzDeny"
+    },
+    {
+     "equals": 0,
+     "path": "json.approveExit",
+     "step": "authzConsent"
+    },
+    {
+     "equals": 0,
+     "path": "json.revoke.exit",
+     "step": "authzConsent"
+    },
+    {
+     "equals": 0,
+     "path": "json.cleanupDeny",
+     "step": "authzConsent"
+    },
+    {
+     "equals": true,
+     "path": "json.issued",
+     "step": "ops"
+    },
+    {
+     "equals": 0,
+     "path": "json.exit",
+     "step": "rotate"
+    },
+    {
+     "equals": 401,
+     "path": "json.oldToken",
+     "step": "rotate"
+    },
+    {
+     "matches": "msg=oauth event=rotate-secret client_id=ops ",
+     "path": "json.stderr",
+     "step": "rotate"
+    },
+    {
+     "equals": 0,
+     "path": "json.exit",
+     "step": "revokeCi"
+    },
+    {
+     "matches": "msg=oauth event=revoke-client client_id=ci ",
+     "path": "json.stderr",
+     "step": "revokeCi"
+    },
+    {
+     "equals": [
+      "revoke-client"
+     ],
+     "path": "json.events",
+     "step": "outboxRecorded"
+    },
+    {
+     "equals": 200,
+     "path": "json.status",
+     "step": "request"
+    },
+    {
+     "equals": 0,
+     "path": "json.rows",
+     "step": "outboxLogged"
+    },
+    {
+     "equals": {
+      "approve": 2,
+      "deny": 2,
+      "revoke-client": 2,
+      "revoke-consent": 1,
+      "rotate-secret": 1
+     },
+     "path": "json.operator",
+     "step": "audit"
+    },
+    {
+     "equals": 0,
+     "path": "json.unmarkedDecisions",
+     "step": "audit"
+    },
+    {
+     "equals": true,
+     "path": "json.recordedAtNumeric",
+     "step": "audit"
+    },
+    {
+     "contains": {
+      "client_id": "host-agent-bootstrap",
+      "decided_by": "cli",
+      "event": "approve",
+      "resource": "http://127.0.0.1:3081/mcp",
+      "scope": "read",
+      "source": "operator"
+     },
+     "path": "json.operatorLines",
+     "step": "audit"
+    },
+    {
+     "contains": {
+      "client_id": "ci",
+      "event": "revoke-client",
+      "revoked_tokens": "0",
+      "source": "operator"
+     },
+     "path": "json.operatorLines",
+     "step": "audit"
+    }
+   ],
+   "requirement": "Issuance is audited without secrets",
+   "scenario": "Operator decision reaches the agent's log: approve, deny, a remembered consent and its revocation, rotate-secret and revoke-client while the agent runs. Each is recorded, gone from the store after the agent's next request, and in its journal once with source=operator; the refused late approval records nothing",
+   "spec": "openspec/specs/oauth-issuance/spec.md"
+  },
+  {
+   "pass": [
+    {
+     "equals": 0,
+     "path": "exit",
+     "step": "stop"
+    },
+    {
+     "equals": 0,
+     "path": "json.exit",
+     "step": "revokeOps"
+    },
+    {
+     "equals": "revoked 1 token(s)",
+     "path": "json.text",
+     "step": "revokeOps"
+    },
+    {
+     "equals": [
+      "revoke-client"
+     ],
+     "path": "json.events",
+     "step": "outboxStopped"
+    },
+    {
+     "equals": "e2e-operator",
+     "path": "json.health.agentId",
+     "step": "restart"
+    },
+    {
+     "equals": 0,
+     "path": "json.rows",
+     "step": "outboxRestart"
+    },
+    {
+     "contains": {
+      "client_id": "ops",
+      "event": "revoke-client",
+      "revoked_tokens": "1",
+      "source": "operator"
+     },
+     "path": "json.operatorLines",
+     "step": "audit"
+    }
+   ],
+   "requirement": "Issuance is audited without secrets",
+   "scenario": "Decision while the agent is stopped: revoke-client ops with the agent stopped (revoking the token minted with the rotated secret) is recorded, and the restarted agent logs it once with source=operator",
+   "spec": "openspec/specs/oauth-issuance/spec.md"
+  },
+  {
+   "pass": [
+    {
+     "equals": [
+      "code",
+      "secret",
+      "token",
+      "verifier"
+     ],
+     "path": "json.markerKinds",
+     "step": "audit"
+    },
+    {
+     "equals": {},
+     "path": "json.hits",
+     "step": "audit"
+    }
+   ],
+   "requirement": "Issuance is audited without secrets",
+   "scenario": "Audit line content: none of the secrets, tokens, codes or verifiers the journey handled is in the journal, raw or base64",
+   "spec": "openspec/specs/oauth-issuance/spec.md"
+  }
+ ],
+ "steps": [
+  {
+   "copy": "e2etool",
+   "id": "tool",
+   "to": "/opt/opute-e2e/guest/e2etool.py"
+  },
+  {
+   "copy": "mcpwire",
+   "id": "wire",
+   "to": "/opt/opute-e2e/guest/mcpwire.py"
+  },
+  {
+   "copy": "authprobe",
+   "id": "probeCopy",
+   "to": "/opt/opute-e2e/guest/authprobe.py"
+  },
+  {
+   "copy": "authprobe2",
+   "id": "probe2Copy",
+   "to": "/opt/opute-e2e/guest/authprobe2.py"
+  },
+  {
+   "copy": "candidate",
+   "id": "copyCandidate",
+   "to": "/opt/opute-e2e/releases/rust-candidate/host-agent-linux-x64.gz"
+  },
+  {
+   "guest": "gzip -dc /opt/opute-e2e/releases/rust-candidate/host-agent-linux-x64.gz > /opt/opute-e2e/releases/rust-candidate/opute-host-agent && chmod 0755 /opt/opute-e2e/releases/rust-candidate/opute-host-agent && /opt/opute-e2e/releases/rust-candidate/opute-host-agent --version",
+   "id": "unpack"
+  },
+  {
+   "guest": "python3 /opt/opute-e2e/guest/e2etool.py agent start operator --port 3081 --id e2e-operator --binary /opt/opute-e2e/releases/rust-candidate/opute-host-agent --env 'MCP_AUTH_TOKEN=${SECRET:auth}' --env 'OPUTE_OAUTH_CLIENTS=ci,ops:mutate'",
+   "id": "agent"
+  },
+  {
+   "guest": "python3 /opt/opute-e2e/guest/authprobe.py keep token:boot <<'EOF'\n${SECRET:auth}\nEOF",
+   "id": "keepBoot"
+  },
+  {
+   "guest": "python3 /opt/opute-e2e/guest/authprobe2.py outbox --state /tmp/e2e-agents/operator/state",
+   "id": "outboxStart"
+  },
+  {
+   "guest": "python3 /opt/opute-e2e/guest/authprobe.py authz approve --port 3081 --binary /opt/opute-e2e/releases/rust-candidate/opute-host-agent --state /tmp/e2e-agents/operator/state --clients ci,ops:mutate --token boot",
+   "id": "authzApprove"
+  },
+  {
+   "guest": "python3 /opt/opute-e2e/guest/authprobe2.py outbox --state /tmp/e2e-agents/operator/state",
+   "id": "outboxApprove"
+  },
+  {
+   "guest": "python3 /opt/opute-e2e/guest/authprobe.py authz deny --port 3081 --binary /opt/opute-e2e/releases/rust-candidate/opute-host-agent --state /tmp/e2e-agents/operator/state --clients ci,ops:mutate --token boot",
+   "id": "authzDeny"
+  },
+  {
+   "guest": "python3 /opt/opute-e2e/guest/authprobe.py authz consent --port 3081 --binary /opt/opute-e2e/releases/rust-candidate/opute-host-agent --state /tmp/e2e-agents/operator/state --clients ci,ops:mutate --token boot",
+   "id": "authzConsent"
+  },
+  {
+   "guest": "python3 /opt/opute-e2e/guest/authprobe.py mint --port 3081 --state /tmp/e2e-agents/operator/state --client ops --cred /tmp/e2e-agents/operator/state/credentials/ops.json --save ops",
+   "id": "ops"
+  },
+  {
+   "guest": "python3 /opt/opute-e2e/guest/authprobe.py rotate --port 3081 --binary /opt/opute-e2e/releases/rust-candidate/opute-host-agent --state /tmp/e2e-agents/operator/state --client ops --token ops --clients ci,ops:mutate",
+   "id": "rotate"
+  },
+  {
+   "guest": "python3 /opt/opute-e2e/guest/authprobe2.py op --binary /opt/opute-e2e/releases/rust-candidate/opute-host-agent --state /tmp/e2e-agents/operator/state --clients ci,ops:mutate revoke-client ci",
+   "id": "revokeCi"
+  },
+  {
+   "guest": "python3 /opt/opute-e2e/guest/authprobe2.py outbox --state /tmp/e2e-agents/operator/state",
+   "id": "outboxRecorded"
+  },
+  {
+   "guest": "python3 /opt/opute-e2e/guest/authprobe.py use --port 3081 --token boot",
+   "id": "request"
+  },
+  {
+   "guest": "python3 /opt/opute-e2e/guest/authprobe2.py outbox --state /tmp/e2e-agents/operator/state",
+   "id": "outboxLogged"
+  },
+  {
+   "guest": "python3 /opt/opute-e2e/guest/e2etool.py agent stop operator",
+   "id": "stop"
+  },
+  {
+   "guest": "python3 /opt/opute-e2e/guest/authprobe2.py op --binary /opt/opute-e2e/releases/rust-candidate/opute-host-agent --state /tmp/e2e-agents/operator/state --clients ci,ops:mutate revoke-client ops",
+   "id": "revokeOps"
+  },
+  {
+   "guest": "python3 /opt/opute-e2e/guest/authprobe2.py outbox --state /tmp/e2e-agents/operator/state",
+   "id": "outboxStopped"
+  },
+  {
+   "guest": "python3 /opt/opute-e2e/guest/e2etool.py agent start operator --port 3081 --id e2e-operator --binary /opt/opute-e2e/releases/rust-candidate/opute-host-agent --env 'MCP_AUTH_TOKEN=${SECRET:auth}' --env 'OPUTE_OAUTH_CLIENTS=ci,ops:mutate'",
+   "id": "restart"
+  },
+  {
+   "guest": "python3 /opt/opute-e2e/guest/authprobe2.py outbox --state /tmp/e2e-agents/operator/state",
+   "id": "outboxRestart"
+  },
+  {
+   "guest": "python3 /opt/opute-e2e/guest/authprobe2.py audit --unit e2e-agent-operator.service",
+   "id": "audit"
+  }
+ ]
+}

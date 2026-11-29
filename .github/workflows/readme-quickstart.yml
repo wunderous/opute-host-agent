@@ -57,7 +57,7 @@ jobs:
           node docs/demo/mcp.mjs call get_host_info | tee info.json
           jq -e '.uri | test(":local-[0-9a-f]{16}$")' info.json
           node docs/demo/mcp.mjs tools | tail -1 | tee count.txt
-          grep -qx '(138 tools)' count.txt
+          grep -qx '(139 tools)' count.txt
           # Safe by default: the bearer's change is refused and names the grant
           if node docs/demo/mcp.mjs call create_vm '{"name":"sandbox"}' > refused.txt; then exit 1; fi
           cat refused.txt

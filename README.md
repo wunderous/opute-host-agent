@@ -35,7 +35,7 @@ is visible. With Claude or Cursor, the assistant makes these calls for you.*
   runs durably, with idempotency, cancellation and a recorded result for each
   step.
 
-The 0.5.4 catalog has 138 tools. The
+The 0.5.7 catalog has 139 tools. The
 [capability reference](https://www.opute.io/docs/capabilities/) lists them,
 and your client sees the live list through `tools/list`.
 

@@ -187,9 +187,75 @@ pub fn s256(verifier: &str) -> String {
 /// identifiers and outcomes; secrets, tokens, codes and verifiers never reach
 /// this function.
 pub fn audit(event: &str, attrs: &[(&str, &str)]) {
+    audit_to(&mut std::io::stderr(), event, attrs);
+}
+
+fn audit_to(w: &mut dyn Write, event: &str, attrs: &[(&str, &str)]) {
     let mut all: Vec<(&str, &str)> = vec![("event", event)];
     all.extend_from_slice(attrs);
-    crate::app::log_info(&mut std::io::stderr(), "oauth", &all);
+    crate::app::log_info(w, "oauth", &all);
+}
+
+/// D58: the operator commands run in their own process, so the line they
+/// print never reaches the agent's log. Each also records it here, in the
+/// decision's transaction, and the agent logs and removes it.
+const OPERATOR_AUDIT_DDL: &str = "CREATE TABLE IF NOT EXISTS operator_audit (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  event TEXT NOT NULL,
+  fields TEXT NOT NULL,
+  recorded_at INTEGER NOT NULL
+);";
+
+/// Record an operator line. The table is created here too, so a store an
+/// earlier agent prepared takes the line.
+fn record_operator_line(
+    conn: &Connection,
+    event: &str,
+    attrs: &[(&str, &str)],
+) -> Result<(), String> {
+    conn.execute_batch(OPERATOR_AUDIT_DDL)
+        .map_err(|e| e.to_string())?;
+    let fields: Vec<[&str; 2]> = attrs.iter().map(|(k, v)| [*k, *v]).collect();
+    conn.execute(
+        "INSERT INTO operator_audit(event, fields, recorded_at) VALUES(?,?,?)",
+        params![event, json!(fields).to_string(), now()],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// Log every recorded operator line with `source=operator`, oldest first,
+/// removing each after it is written: a line is never lost, and repeats
+/// only if the agent stops between the two.
+pub fn log_operator_lines(conn: &Connection) {
+    log_operator_lines_to(conn, &mut std::io::stderr());
+}
+
+fn log_operator_lines_to(conn: &Connection, w: &mut dyn Write) {
+    let rows: Vec<(i64, String, String, i64)> = conn
+        .prepare("SELECT id, event, fields, recorded_at FROM operator_audit ORDER BY id")
+        .and_then(|mut stmt| {
+            stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
+                .collect()
+        })
+        .unwrap_or_default();
+    for (id, event, fields, recorded_at) in rows {
+        let fields: Vec<[String; 2]> = serde_json::from_str(&fields).unwrap_or_default();
+        let at = recorded_at.to_string();
+        let mut attrs: Vec<(&str, &str)> = fields
+            .iter()
+            .map(|[k, v]| (k.as_str(), v.as_str()))
+            .collect();
+        attrs.push(("source", "operator"));
+        attrs.push(("recorded_at", &at));
+        audit_to(w, &event, &attrs);
+        if conn
+            .execute("DELETE FROM operator_audit WHERE id=?", [id])
+            .is_err()
+        {
+            return;
+        }
+    }
 }
 
 // --- credentials ------------------------------------------------------------------
@@ -314,16 +380,19 @@ fn provision(conn: &Connection, state_dir: &Path, client_id: &str) -> Result<(),
     if file_ok {
         return Ok(());
     }
-    rotate_secret(
-        conn,
-        state_dir,
-        client_id,
+    let revoked = replace_secret(conn, state_dir, client_id)?;
+    audit(
         if stored.is_empty() {
             "provision"
         } else {
             "rotate-secret"
         },
-    )
+        &[
+            ("client_id", client_id),
+            ("revoked_tokens", &revoked.to_string()),
+        ],
+    );
+    Ok(())
 }
 
 /// A machine client uses `client_credentials` only: it has no redirects.
@@ -411,13 +480,37 @@ fn deprovision(conn: &Connection, state_dir: &Path, client_id: &str) -> Result<(
     Ok(())
 }
 
-/// Write a fresh secret for a provisioned client and revoke its tokens.
-pub fn rotate_secret(
-    conn: &Connection,
-    state_dir: &Path,
-    client_id: &str,
-    event: &str,
-) -> Result<(), String> {
+/// The operator's `rotate-secret`: a fresh secret for a provisioned client,
+/// its tokens revoked, and the line recorded for the agent's log (D58).
+pub fn rotate_secret(conn: &Connection, state_dir: &Path, client_id: &str) -> Result<(), String> {
+    let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+    let revoked = replace_secret(&tx, state_dir, client_id)?.to_string();
+    let attrs = [
+        ("client_id", client_id),
+        ("revoked_tokens", revoked.as_str()),
+    ];
+    record_operator_line(&tx, "rotate-secret", &attrs)?;
+    tx.commit().map_err(|e| e.to_string())?;
+    audit("rotate-secret", &attrs);
+    Ok(())
+}
+
+/// The operator's `revoke-client`: every live token of the client revoked,
+/// and the line recorded for the agent's log (D58).
+pub fn revoke_client(conn: &Connection, client_id: &str) -> Result<usize, String> {
+    let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+    let revoked = revoke_client_tokens(&tx, client_id).map_err(|e| e.to_string())?;
+    let n = revoked.to_string();
+    let attrs = [("client_id", client_id), ("revoked_tokens", n.as_str())];
+    record_operator_line(&tx, "revoke-client", &attrs)?;
+    tx.commit().map_err(|e| e.to_string())?;
+    audit("revoke-client", &attrs);
+    Ok(revoked)
+}
+
+/// Write a fresh secret for a provisioned client and revoke its tokens;
+/// the number revoked.
+fn replace_secret(conn: &Connection, state_dir: &Path, client_id: &str) -> Result<usize, String> {
     let secret = new_secret();
     write_credential(state_dir, client_id, &secret)
         .map_err(|e| format!("write credential for {client_id}: {e}"))?;
@@ -430,15 +523,7 @@ pub fn rotate_secret(
         builtin_redirects(client_id),
     )
     .map_err(|e| e.to_string())?;
-    let revoked = revoke_client_tokens(conn, client_id).map_err(|e| e.to_string())?;
-    audit(
-        event,
-        &[
-            ("client_id", client_id),
-            ("revoked_tokens", &revoked.to_string()),
-        ],
-    );
-    Ok(())
+    revoke_client_tokens(conn, client_id).map_err(|e| e.to_string())
 }
 
 /// Bring an `authz.sqlite` opened with the Go-compatible schema up to the
@@ -446,6 +531,8 @@ pub fn rotate_secret(
 /// one-time revocation of tokens written before this contract.
 pub fn prepare(conn: &Connection, state_dir: &Path, clients: &[String]) -> Result<(), String> {
     conn.execute_batch(ISSUANCE_DDL)
+        .map_err(|e| e.to_string())?;
+    conn.execute_batch(OPERATOR_AUDIT_DDL)
         .map_err(|e| e.to_string())?;
     let migrated: bool = conn
         .query_row(
@@ -1080,6 +1167,8 @@ pub fn decide(
     decided_by: &str,
 ) -> Result<PendingRecord, String> {
     expire_pending(conn);
+    let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+    let conn = &*tx;
     let code = user_code.trim().to_ascii_uppercase();
     let record = conn
         .query_row(
@@ -1113,20 +1202,23 @@ pub fn decide(
         )
         .map_err(|e| e.to_string())?;
     }
-    audit(
-        if approve { "approve" } else { "deny" },
-        &[
-            ("client_id", &record.client_id),
-            ("resource", &record.resource),
-            ("scope", record.scope.as_str()),
-            ("decided_by", decided_by),
-        ],
-    );
+    let event = if approve { "approve" } else { "deny" };
+    let attrs = [
+        ("client_id", record.client_id.as_str()),
+        ("resource", record.resource.as_str()),
+        ("scope", record.scope.as_str()),
+        ("decided_by", decided_by),
+    ];
+    record_operator_line(conn, event, &attrs)?;
+    tx.commit().map_err(|e| e.to_string())?;
+    audit(event, &attrs);
     Ok(record)
 }
 
 /// Remove a remembered consent and revoke that client's tokens for the resource.
 pub fn revoke_consent(conn: &Connection, client_id: &str, resource: &str) -> Result<usize, String> {
+    let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+    let conn = &*tx;
     conn.execute(
         "DELETE FROM consents WHERE client_id=? AND resource=?",
         params![client_id, resource],
@@ -1138,14 +1230,15 @@ pub fn revoke_consent(conn: &Connection, client_id: &str, resource: &str) -> Res
             params![client_id, resource],
         )
         .map_err(|e| e.to_string())?;
-    audit(
-        "revoke-consent",
-        &[
-            ("client_id", client_id),
-            ("resource", resource),
-            ("revoked_tokens", &revoked.to_string()),
-        ],
-    );
+    let n = revoked.to_string();
+    let attrs = [
+        ("client_id", client_id),
+        ("resource", resource),
+        ("revoked_tokens", n.as_str()),
+    ];
+    record_operator_line(conn, "revoke-consent", &attrs)?;
+    tx.commit().map_err(|e| e.to_string())?;
+    audit("revoke-consent", &attrs);
     Ok(revoked)
 }
 
@@ -1917,5 +2010,128 @@ mod tests {
         let page = approval_page(&p, "/oauth/authorize/status?request=i", "");
         assert!(!page.contains("<form") && !page.contains("<button") && !page.contains("<script>"));
         assert!(page.contains("opute-host-agent oauth approve BCDF-GHJK"));
+    }
+
+    fn recorded(conn: &Connection) -> Vec<String> {
+        let mut stmt = conn
+            .prepare("SELECT event FROM operator_audit ORDER BY id")
+            .unwrap();
+        stmt.query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap()
+    }
+
+    fn pending(conn: &Connection) -> String {
+        let req = AuthorizeRequest {
+            client_id: BOOTSTRAP_CLIENT_ID.into(),
+            redirect_uri: "http://127.0.0.1:5555/callback".into(),
+            resource: RES.into(),
+            code_challenge: s256(&"v".repeat(50)),
+            state: String::new(),
+            scope: Scope::Read,
+        };
+        let AuthorizeOutcome::Pending { user_code, .. } = begin_authorization(conn, &req) else {
+            panic!()
+        };
+        user_code
+    }
+
+    #[test]
+    fn each_operator_decision_records_its_line_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let conn = Connection::open(dir.path().join("authz.sqlite")).unwrap();
+        conn.execute_batch(crate::ddl::AUTHZ_INIT).unwrap();
+        prepare(&conn, dir.path(), &["ops".to_string()]).unwrap();
+        assert!(
+            recorded(&conn).is_empty(),
+            "the agent's own lines are not recorded"
+        );
+        let deny = pending(&conn);
+        decide(&conn, &deny, false, 0, "cli").unwrap();
+        let approve = pending(&conn);
+        decide(&conn, &approve, true, 30, "cli").unwrap();
+        assert_eq!(revoke_consent(&conn, BOOTSTRAP_CLIENT_ID, RES), Ok(0));
+        rotate_secret(&conn, dir.path(), "ops").unwrap();
+        revoke_client(&conn, "ops").unwrap();
+        assert_eq!(
+            recorded(&conn),
+            [
+                "deny",
+                "approve",
+                "revoke-consent",
+                "rotate-secret",
+                "revoke-client"
+            ]
+        );
+        let fields: String = conn
+            .query_row(
+                "SELECT fields FROM operator_audit WHERE event='approve'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(
+            serde_json::from_str::<J>(&fields).unwrap(),
+            json!([
+                ["client_id", BOOTSTRAP_CLIENT_ID],
+                ["resource", RES],
+                ["scope", "read"],
+                ["decided_by", "cli"]
+            ])
+        );
+        let secret = read_credential(&credential_path(dir.path(), "ops"))
+            .unwrap()
+            .client_secret;
+        let all: String = conn
+            .query_row(
+                "SELECT group_concat(fields, ' ') FROM operator_audit",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert!(!all.contains(&secret) && !all.contains(&approve) && !all.contains(&deny));
+    }
+
+    #[test]
+    fn a_refused_decision_records_nothing() {
+        let (_dir, conn) = store();
+        assert!(decide(&conn, "BCDF-GHJK", true, 0, "cli").is_err());
+        let code = pending(&conn);
+        decide(&conn, &code, false, 0, "cli").unwrap();
+        assert!(
+            decide(&conn, &code, true, 0, "cli").is_err(),
+            "a decided request"
+        );
+        assert_eq!(recorded(&conn), ["deny"]);
+        let status: String = conn
+            .query_row(
+                "SELECT status FROM pending_authorizations WHERE user_code=?",
+                [&code],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(status, "denied");
+    }
+
+    #[test]
+    fn recorded_lines_are_logged_then_removed() {
+        let (_dir, conn) = store();
+        let code = pending(&conn);
+        decide(&conn, &code, true, 0, "cli").unwrap();
+        revoke_client(&conn, "ops").unwrap();
+        let mut log = Vec::new();
+        log_operator_lines_to(&conn, &mut log);
+        let log = String::from_utf8(log).unwrap();
+        let lines: Vec<&str> = log.lines().collect();
+        assert_eq!(lines.len(), 2, "{log}");
+        assert!(lines[0].contains(&format!(
+            "msg=oauth event=approve client_id={BOOTSTRAP_CLIENT_ID} resource={RES} scope=read decided_by=cli source=operator recorded_at="
+        )), "{log}");
+        assert!(lines[1].contains("msg=oauth event=revoke-client client_id=ops revoked_tokens=0 source=operator recorded_at="), "{log}");
+        assert!(recorded(&conn).is_empty());
+        let mut again = Vec::new();
+        log_operator_lines_to(&conn, &mut again);
+        assert!(again.is_empty(), "a removed line is not logged again");
     }
 }
