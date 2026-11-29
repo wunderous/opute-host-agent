@@ -545,10 +545,30 @@ async fn revoke(server: &Server, req: &Request, body: &mut Body) -> Response {
     let post = parse_form(req, body).await.unwrap_or_default();
     let token = first_form(req, &post, "token");
     if !token.is_empty() {
-        let hash = hex::encode(<sha2::Sha256 as sha2::Digest>::digest(token.as_str()));
-        if let Ok(store) = server.authz.lock() {
-            let _ = store.revoke_hash(&hash);
-        }
+        let revoked = match server.authz.lock() {
+            Ok(store) => crate::oauth::revoke_token(store.conn(), &token)
+                .ok()
+                .flatten(),
+            Err(_) => None,
+        };
+        // RFC 7009 answers 200 either way; the audit says which it was.
+        let (client_id, resource) = revoked.clone().unwrap_or_default();
+        crate::oauth::audit(
+            "revoke",
+            &[
+                ("client_id", &client_id),
+                ("resource", &resource),
+                (
+                    "outcome",
+                    if revoked.is_some() {
+                        "revoked"
+                    } else {
+                        "unknown"
+                    },
+                ),
+                ("remote", &remote_ip(req)),
+            ],
+        );
     }
     Response::new(200)
 }

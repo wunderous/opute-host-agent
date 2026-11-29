@@ -281,6 +281,23 @@ pub fn revoke_client_tokens(conn: &Connection, client_id: &str) -> rusqlite::Res
     )
 }
 
+/// RFC 7009 revocation by the token itself: the revoked token's client and
+/// resource, or `None` when no live token matches.
+pub fn revoke_token(conn: &Connection, token: &str) -> rusqlite::Result<Option<(String, String)>> {
+    let hash = sha256_hex(token);
+    let row: Option<(String, String)> = conn
+        .query_row(
+            "SELECT client_id, resource FROM tokens WHERE token_hash=? AND revoked=0",
+            [&hash],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?;
+    if row.is_some() {
+        conn.execute("UPDATE tokens SET revoked=1 WHERE token_hash=?", [&hash])?;
+    }
+    Ok(row)
+}
+
 /// Make sure a provisioned confidential client has a secret whose plaintext
 /// is in its credential file. A missing or mismatched file is a lost secret:
 /// a new one is written and the client's tokens are revoked.
@@ -1300,12 +1317,7 @@ pub fn fetch_client_metadata(client_id: &str) -> Result<ClientMetadata, String> 
         _ => (authority.to_string(), 443),
     };
     let pinned = vet_host(&host, port)?;
-    let agent = ureq::AgentBuilder::new()
-        .redirects(0)
-        .timeout(Duration::from_secs(5))
-        .resolver(move |_: &str| Ok(vec![pinned]))
-        .build();
-    let response = agent
+    let response = metadata_agent(pinned)
         .get(client_id)
         .call()
         .map_err(|_| "client metadata fetch failed".to_string())?;
@@ -1319,6 +1331,16 @@ pub fn fetch_client_metadata(client_id: &str) -> Result<ClientMetadata, String> 
         .read_to_end(&mut body)
         .map_err(|_| "client metadata fetch failed".to_string())?;
     validate_client_metadata(client_id, &body)
+}
+
+/// The fetcher for a vetted metadata address: every connection goes to
+/// `pinned`, whatever the name resolves to by then, and no redirect is followed.
+fn metadata_agent(pinned: std::net::SocketAddr) -> ureq::Agent {
+    ureq::AgentBuilder::new()
+        .redirects(0)
+        .timeout(Duration::from_secs(5))
+        .resolver(move |_: &str| Ok(vec![pinned]))
+        .build()
 }
 
 /// Validate a fetched CIMD document.
@@ -1807,6 +1829,63 @@ mod tests {
         .is_err());
         assert!(validate_client_metadata(id, br#"{"client_id":"https://app.example/client.json","redirect_uris":["http://evil.example/cb"]}"#).is_err());
         assert!(validate_client_metadata(id, br#"{"client_id":"https://app.example/client.json","redirect_uris":["http://127.0.0.1/cb"]}"#).is_ok());
+    }
+
+    #[test]
+    fn a_request_past_its_expiry_cannot_be_approved() {
+        let (_dir, conn) = store();
+        let req = AuthorizeRequest {
+            client_id: BOOTSTRAP_CLIENT_ID.into(),
+            redirect_uri: "http://127.0.0.1/callback".into(),
+            resource: RES.into(),
+            code_challenge: "c".into(),
+            state: String::new(),
+            scope: Scope::Read,
+        };
+        let AuthorizeOutcome::Pending { id, user_code } = begin_authorization(&conn, &req) else {
+            panic!()
+        };
+        let expires: i64 = conn
+            .query_row(
+                "SELECT expires_at - created_at FROM pending_authorizations WHERE id=?",
+                [&id],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert!(
+            expires <= 600,
+            "a request waits at most ten minutes, not {expires}s"
+        );
+        conn.execute(
+            "UPDATE pending_authorizations SET expires_at=? WHERE id=?",
+            params![now() - 1, id],
+        )
+        .unwrap();
+        let Err(refused) = decide(&conn, &user_code, true, 30, "cli") else {
+            panic!("an expired request was approved")
+        };
+        assert!(refused.ends_with("is expired"), "{refused}");
+        assert_eq!(poll(&conn, &id), StatusOutcome::Expired);
+        let codes: i64 = conn
+            .query_row("SELECT COUNT(*) FROM codes", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(codes, 0);
+    }
+
+    #[test]
+    fn the_metadata_fetch_connects_only_to_the_vetted_address() {
+        // A name that resolves nowhere: reaching the listener proves the
+        // connection used the pinned address, not a fresh resolution.
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let pinned = listener.local_addr().unwrap();
+        let accepted = std::thread::spawn(move || listener.accept().is_ok());
+        let _ = metadata_agent(pinned)
+            .get("https://rebound.invalid:9/client.json")
+            .call();
+        assert!(
+            accepted.join().unwrap(),
+            "the fetch did not connect to the vetted address"
+        );
     }
 
     #[test]

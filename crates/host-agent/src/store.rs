@@ -1193,14 +1193,6 @@ impl AuthzStore {
         }
     }
 
-    /// `Store.revokeHash`.
-    pub fn revoke_hash(&self, hash: &str) -> std::result::Result<(), String> {
-        let conn = self.conn.as_ref().ok_or("authz store closed")?;
-        conn.execute("UPDATE tokens SET revoked=1 WHERE token_hash=?", [hash])
-            .map_err(sqlite_err)?;
-        Ok(())
-    }
-
     pub fn close(&mut self) {
         if let Some(conn) = self.conn.take() {
             let _ = conn.close();
