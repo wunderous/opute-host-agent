@@ -46,6 +46,88 @@ pub fn redact_for_delivery(value: &J, schema: Option<&Map<String, J>>) -> J {
     }
 }
 
+/// Every string a `writeOnly` schema entry covers in `value`, so a copy of
+/// the value outside its structured form (a result's text content) can be
+/// scrubbed of the same secrets.
+pub fn write_only_strings(value: &J, schema: Option<&Map<String, J>>) -> Vec<String> {
+    let mut found = Vec::new();
+    collect_write_only(value, schema, false, &mut found);
+    found.retain(|s| !s.is_empty() && s != "[redacted]");
+    found.sort();
+    found.dedup();
+    found
+}
+
+fn collect_write_only(
+    value: &J,
+    schema: Option<&Map<String, J>>,
+    secret: bool,
+    found: &mut Vec<String>,
+) {
+    let secret = secret || schema.and_then(|s| s.get("writeOnly")) == Some(&J::Bool(true));
+    match value {
+        J::String(s) if secret => found.push(s.clone()),
+        J::Object(object) => {
+            let properties = schema
+                .and_then(|s| s.get("properties"))
+                .and_then(J::as_object);
+            let additional = schema
+                .and_then(|s| s.get("additionalProperties"))
+                .and_then(J::as_object);
+            for (key, child) in object {
+                let child_schema = properties
+                    .and_then(|p| p.get(key))
+                    .and_then(J::as_object)
+                    .or(additional);
+                collect_write_only(child, child_schema, secret, found);
+            }
+        }
+        J::Array(items) => {
+            let item_schema = schema.and_then(|s| s.get("items")).and_then(J::as_object);
+            for item in items {
+                collect_write_only(item, item_schema, secret, found);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// D46 (`secret-placement`): a result delivered to a caller carries no
+/// secret. Its structured content takes the delivery projection, and each
+/// `writeOnly` string found there is also removed from its text content,
+/// raw and JSON-escaped, since a provider's text is a copy of the same value.
+pub fn redact_result_for_delivery(result: &mut Map<String, J>, schema: Option<&Map<String, J>>) {
+    let Some(structured) = result.get("structuredContent") else {
+        return;
+    };
+    let secrets = write_only_strings(structured, schema);
+    let redacted = redact_for_delivery(structured, schema);
+    result.insert("structuredContent".into(), redacted);
+    if secrets.is_empty() {
+        return;
+    }
+    let Some(content) = result.get_mut("content").and_then(J::as_array_mut) else {
+        return;
+    };
+    for item in content {
+        let Some(text) = item.get_mut("text") else {
+            continue;
+        };
+        let Some(original) = text.as_str() else {
+            continue;
+        };
+        let mut scrubbed = original.to_string();
+        for secret in &secrets {
+            let escaped = J::from(secret.as_str()).to_string();
+            let escaped = &escaped[1..escaped.len() - 1];
+            scrubbed = scrubbed
+                .replace(secret.as_str(), "[redacted]")
+                .replace(escaped, "[redacted]");
+        }
+        *text = J::from(scrubbed);
+    }
+}
+
 /// D13 (`redact-unmarked-projections`): a declared, scoped divergence from
 /// Go's `redactEvidenceBySchema`, used only for what reaches durable
 /// storage (an audit row, or a stored echo of the caller's own arguments)

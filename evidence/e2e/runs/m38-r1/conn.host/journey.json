@@ -1,0 +1,1484 @@
+{
+ "cleanup": [
+  {
+   "arguments": {
+    "content": "[Unit]\nDescription=Opute cloudflare provider (m38)\n\n[Service]\nEnvironment=OPUTE_PROVIDER_PORT=4330\nEnvironment=OPUTE_HOST_AGENT_ENDPOINT=http://127.0.0.1:3014/mcp\nEnvironmentFile=/etc/opute/host-agent.env\nEnvironmentFile=/home/opute/.config/opute-e2e-conn/cloudflare.env\nExecStart=/opt/opute-e2e/releases/rust/v0.5.7/opute-provider-cloudflare-linux-x64\nRestart=on-failure\n\n[Install]\nWantedBy=default.target\n",
+    "mode": 420,
+    "path": "/home/opute/.config/systemd/user/opute-provider-cloudflare.service",
+    "scope": "user"
+   },
+   "id": "cleanUnit",
+   "mcp": "tools/call",
+   "tool": "ensure_host_file"
+  },
+  {
+   "arguments": {
+    "scope": "user",
+    "state": "restart",
+    "uri": "host-service:local:user/opute-provider-cloudflare"
+   },
+   "id": "cleanStart",
+   "mcp": "tools/call",
+   "tool": "set_host_service_state"
+  },
+  {
+   "guest": "for i in $(seq 60); do ss -ltnH 'sport = :4330' | grep -q . && break; sleep 0.5; done; true",
+   "id": "cleanPort"
+  },
+  {
+   "arguments": {
+    "bindingId": "c1",
+    "hostname": "e2e-c1-${RUN}.opute.io",
+    "localTarget": "http://127.0.0.1:8791",
+    "manageHostConnector": true,
+    "placement": "host",
+    "scope": "user",
+    "serviceName": "opute-cloudflare-e2e-c1.service",
+    "tunnelName": "e2e-c1-${RUN}"
+   },
+   "capture": {
+    "TID_cleanDown1": "response.body.result.taskId"
+   },
+   "id": "cleanDown1Call",
+   "mcp": "tools/call",
+   "meta": {
+    "io.modelcontextprotocol/clientCapabilities": {
+     "extensions": {
+      "io.modelcontextprotocol/tasks": {}
+     }
+    }
+   },
+   "tool": "remove_host_exposure"
+  },
+  {
+   "id": "cleanDown1",
+   "interval": 3,
+   "mcp": "tasks/get",
+   "meta": {
+    "io.modelcontextprotocol/clientCapabilities": {
+     "extensions": {
+      "io.modelcontextprotocol/tasks": {}
+     }
+    }
+   },
+   "params": {
+    "taskId": "${TID_cleanDown1}"
+   },
+   "timeout": 600,
+   "until": {
+    "in": [
+     "completed",
+     "failed",
+     "cancelled"
+    ],
+    "path": "response.body.result.status"
+   }
+  },
+  {
+   "arguments": {
+    "bindingId": "c2",
+    "hostname": "e2e-c2-${RUN}.opute.io",
+    "localTarget": "http://127.0.0.1:8791",
+    "manageHostConnector": true,
+    "placement": "host",
+    "scope": "system",
+    "serviceName": "opute-cloudflare-e2e-c2.service",
+    "tunnelName": "e2e-c2-${RUN}"
+   },
+   "capture": {
+    "TID_cleanDown2": "response.body.result.taskId"
+   },
+   "id": "cleanDown2Call",
+   "mcp": "tools/call",
+   "meta": {
+    "io.modelcontextprotocol/clientCapabilities": {
+     "extensions": {
+      "io.modelcontextprotocol/tasks": {}
+     }
+    }
+   },
+   "tool": "remove_host_exposure"
+  },
+  {
+   "id": "cleanDown2",
+   "interval": 3,
+   "mcp": "tasks/get",
+   "meta": {
+    "io.modelcontextprotocol/clientCapabilities": {
+     "extensions": {
+      "io.modelcontextprotocol/tasks": {}
+     }
+    }
+   },
+   "params": {
+    "taskId": "${TID_cleanDown2}"
+   },
+   "timeout": 600,
+   "until": {
+    "in": [
+     "completed",
+     "failed",
+     "cancelled"
+    ],
+    "path": "response.body.result.status"
+   }
+  },
+  {
+   "arguments": {
+    "bindingId": "c3",
+    "endpoint": "https://e2e-c3-${RUN}.opute.io/mcp",
+    "hostname": "e2e-c3-${RUN}.opute.io",
+    "localTarget": "http://127.0.0.1:3014/mcp",
+    "placement": "host",
+    "scope": "user",
+    "serviceName": "opute-cloudflared-c3.service",
+    "tunnelName": "e2e-c3-${RUN}"
+   },
+   "capture": {
+    "TID_cleanDown3": "response.body.result.taskId"
+   },
+   "id": "cleanDown3Call",
+   "mcp": "tools/call",
+   "meta": {
+    "io.modelcontextprotocol/clientCapabilities": {
+     "extensions": {
+      "io.modelcontextprotocol/tasks": {}
+     }
+    }
+   },
+   "tool": "remove_host_exposure"
+  },
+  {
+   "id": "cleanDown3",
+   "interval": 3,
+   "mcp": "tasks/get",
+   "meta": {
+    "io.modelcontextprotocol/clientCapabilities": {
+     "extensions": {
+      "io.modelcontextprotocol/tasks": {}
+     }
+    }
+   },
+   "params": {
+    "taskId": "${TID_cleanDown3}"
+   },
+   "timeout": 600,
+   "until": {
+    "in": [
+     "completed",
+     "failed",
+     "cancelled"
+    ],
+    "path": "response.body.result.status"
+   }
+  },
+  {
+   "guest": "runuser -u opute -- env XDG_RUNTIME_DIR=/run/user/$(id -u opute) systemctl --user disable --now opute-cloudflared-c3.service 2>/dev/null; rm -f /home/opute/.config/systemd/user/opute-cloudflared-c3.service; rm -rf /home/opute/.config/opute/tunnels /home/opute/.local/share/opute/tunnels /home/opute/.local/share/opute/providers; systemctl stop e2e-conn-origin 2>/dev/null; runuser -u opute -- env XDG_RUNTIME_DIR=/run/user/$(id -u opute) systemctl --user stop opute-provider-cloudflare 'opute-cloudflare-*' 'opute-cloudflared-*' 2>/dev/null; systemctl disable --now 'opute-cloudflare-*' 2>/dev/null; rm -f /home/opute/.config/systemd/user/opute-provider-*.service /home/opute/.config/systemd/user/opute-cloudflare*.service /etc/systemd/system/opute-cloudflare-*.service; systemctl daemon-reload; rmdir /home/opute/.config/systemd/user /home/opute/.config/systemd 2>/dev/null; rm -rf /home/opute/.config/opute-e2e-conn /opt/opute-e2e/conn-origin /etc/opute-cloudflare /home/opute/.config/opute-cloudflare /opt/opute-e2e/guest/connprobe.py /opt/opute-e2e/guest/leakcheck.py; loginctl disable-linger opute; true",
+   "id": "cleanSetup"
+  }
+ ],
+ "description": "Host-placed Cloudflare connectors on the live account: the Cloudflare provider creates a dedicated tunnel and CNAME for e2e-c1 (user scope), e2e-c2 (system scope, refused: K6) and e2e-c3 (with an endpoint, handed to ensure_public_mcp_tunnel); the host fetches each through Cloudflare; the probe reads each connector's unit and token file; teardown through the provider removes tunnels and CNAMEs.",
+ "effects": {
+  "allow": [
+   "linger",
+   "files//var/lib/systemd/linger/opute",
+   "system/units/user@1001.service",
+   "system/units/user-runtime-dir@1001.service",
+   "system/units/user-1001.slice",
+   "system/units/run-user-1001.mount",
+   "opute/running",
+   "mounts//run/user/1001 tmpfs",
+   "processes//user.slice/user-1001.slice/user@1001.service/init.scope systemd",
+   "processes//user.slice/user-1001.slice/user@1001.service/init.scope (sd-pam)",
+   "processes//user.slice/user-1001.slice/user@1001.service/session.slice/dbus.service dbus-daemon",
+   "opute/units/dbus.service",
+   "opute/units/dbus.socket",
+   "opute/units/dirmngr.socket",
+   "opute/units/gpg-agent-browser.socket",
+   "opute/units/gpg-agent-extra.socket",
+   "opute/units/gpg-agent-ssh.socket",
+   "opute/units/gpg-agent.socket",
+   "opute/units/init.scope",
+   "opute/units/keyboxd.socket",
+   "opute/units/launchpadlib-cache-clean.timer",
+   "opute/units/pk-debconf-helper.socket",
+   "opute/units/snapd.session-agent.socket",
+   "files//home/opute/.config/opute-e2e-conn",
+   "files//home/opute/.config/opute-e2e-conn/cloudflare.env",
+   "files//home/opute/.config/systemd",
+   "files//home/opute/.config/systemd/user",
+   "files//opt/opute-e2e/conn-origin",
+   "files//opt/opute-e2e/conn-origin/index.html",
+   "processes//system.slice/e2e-conn-origin.service python3",
+   "sockets/tcp 127.0.0.1:8791 python3",
+   "system/unitFiles/e2e-conn-origin.service",
+   "system/units/e2e-conn-origin.service",
+   "files//home/opute/.config/opute-cloudflare",
+   "files//home/opute/.config/opute/tunnels",
+   "files//home/opute/.config/opute/tunnels/c3.env",
+   "files//home/opute/.local/share/opute/tunnels",
+   "files//home/opute/.local/share/opute/tunnels/c3",
+   "files//home/opute/.local/share/opute/tunnels/c3/cloudflared",
+   "files//home/opute/.local/share/opute/providers",
+   "files//home/opute/.local/share/opute/providers/com.opute.cloudflare",
+   "files//home/opute/.local/share/opute/providers/com.opute.cloudflare/bin",
+   "files//home/opute/.local/share/opute/providers/com.opute.cloudflare/bin/cloudflared"
+  ],
+  "optional": {
+   "opute/units/dbus.service": "The user bus may only have its socket active at inspection",
+   "processes//user.slice/user-1001.slice/user@1001.service/session.slice/dbus.service dbus-daemon": "The user bus may only have its socket active at inspection"
+  },
+  "persist": []
+ },
+ "gate": "e2e-connectors",
+ "id": "conn.host",
+ "inputs": {
+  "agent": "the dev VM's production-style system unit opute-bootstrap-mcp.service (Rust 0.5.7 release candidate binary, test identity e2e-devvm-agent, test token)",
+  "files": {
+   "candidate": {
+    "path": "${PARITY}/e2e/release/rust-0.5.7-rc4/host-agent-linux-x64.gz",
+    "sha256": "12a8b7953950ef6edf8bc51bc7f48823beb71b55ee4183f9e6be9384e056e71b"
+   },
+   "cloudflareEnv": {
+    "path": "${PARITY}/minimal-site/cloudflare.env",
+    "secret": true,
+    "secretKeys": [
+     "CLOUDFLARE_API_TOKEN"
+    ]
+   },
+   "connprobe": {
+    "path": "${REPO}/evidence/e2e/guest-tools/connprobe.py",
+    "sha256": "018a3ad132504d1b0bc494e9de4634ad1177b56ce82dba55dde63fe4015a6e48"
+   },
+   "e2etool": {
+    "path": "${REPO}/evidence/e2e/guest-tools/e2etool.py",
+    "sha256": "fb3d5480cc4a6b5f352ae67e0036a2b91179fdd8b4f1ccf9aa205474b2ba89fb"
+   },
+   "leakcheck": {
+    "path": "${REPO}/evidence/e2e/guest-tools/leakcheck.py",
+    "sha256": "3ecdae345c7723a1e09f9612a6d2bf0ea4d8b6329ea9f0f80dbbda157aed59b8"
+   },
+   "mcpwire": {
+    "path": "${REPO}/evidence/e2e/mcpwire.py",
+    "sha256": "ab7a4bbac670918d7ab10f31ad5f157998404c8548b5c3ec974cae7aec0ab4fc"
+   },
+   "providerCandidate": {
+    "path": "${PARITY}/e2e/release/rust-0.5.7-rc4/opute-provider-cloudflare-linux-x64",
+    "sha256": "ff96dcef1e7323ab1c0abaed7b622cfd03bf3ef57b9f7e9f825103e6c9d52a63"
+   }
+  },
+  "hostnames": "e2e-c1/2/3-<run>.opute.io, CNAMEs the provider creates in the owner's opute.io zone and removes",
+  "provider": "the release's Cloudflare provider executable, started as a user unit by typed calls"
+ },
+ "maxMinutes": 25,
+ "requirements": [
+  {
+   "pass": [
+    {
+     "equals": "600 opute\n",
+     "path": "stdout",
+     "step": "envOwner"
+    },
+    {
+     "equals": "ready",
+     "path": "response.body.result.structuredContent.status",
+     "step": "supervisor"
+    },
+    {
+     "equals": "yes\nbus\n",
+     "path": "stdout",
+     "step": "linger"
+    },
+    {
+     "in": [
+      false,
+      "<absent>"
+     ],
+     "path": "response.body.result.isError",
+     "step": "providerUnit"
+    },
+    {
+     "in": [
+      false,
+      "<absent>"
+     ],
+     "path": "response.body.result.isError",
+     "step": "providerStart"
+    },
+    {
+     "in": [
+      false,
+      "<absent>"
+     ],
+     "path": "response.body.result.isError",
+     "step": "providerActivation"
+    },
+    {
+     "in": [
+      false,
+      "<absent>"
+     ],
+     "path": "response.body.result.isError",
+     "step": "providerInstall"
+    },
+    {
+     "equals": "127.0.0.1:4330\n",
+     "path": "stdout",
+     "step": "providerPort"
+    },
+    {
+     "equals": "6fec9957909058f39bc48bd35becae2e46be55a06b9b2ff4a9928a608772f460\n",
+     "path": "stdout",
+     "step": "providerActivationFile"
+    },
+    {
+     "equals": true,
+     "path": "json.listed",
+     "step": "providerListed"
+    }
+   ],
+   "requirement": "A Cloudflare connector reads its run token from a private file",
+   "scenario": "Setup: the Cloudflare provider, started as a user unit with the owner's credentials file and installed by opute.provider.install, publishes its tools",
+   "spec": "openspec/specs/cloudflare-connector-token-file/spec.md"
+  },
+  {
+   "pass": [
+    {
+     "equals": false,
+     "path": "response.body.result.result.isError",
+     "step": "up1"
+    },
+    {
+     "matches": "^e2e-c1-.*\\.opute\\.io$",
+     "path": "response.body.result.result.structuredContent.hostname",
+     "step": "up1"
+    },
+    {
+     "equals": "[redacted]",
+     "path": "response.body.result.result.structuredContent.runToken",
+     "step": "up1"
+    },
+    {
+     "contains": "\"runToken\":\"[redacted]\"",
+     "path": "response.body.result.result.content[0].text",
+     "step": "up1"
+    },
+    {
+     "equals": 200,
+     "path": "response.status",
+     "step": "page1"
+    },
+    {
+     "equals": true,
+     "path": "response.tlsVerified",
+     "step": "page1"
+    },
+    {
+     "contains": "e2e connector origin",
+     "path": "response.body",
+     "step": "page1"
+    },
+    {
+     "equals": true,
+     "path": "json.tokenFileFlag",
+     "step": "conn1"
+    },
+    {
+     "equals": false,
+     "path": "json.environmentFile",
+     "step": "conn1"
+    },
+    {
+     "equals": "0o600",
+     "path": "json.mode",
+     "step": "conn1"
+    },
+    {
+     "equals": "opute",
+     "path": "json.owner",
+     "step": "conn1"
+    },
+    {
+     "gte": 100,
+     "path": "json.tokenLength",
+     "step": "conn1"
+    },
+    {
+     "equals": false,
+     "path": "json.unitHolds",
+     "step": "conn1"
+    },
+    {
+     "gte": 1,
+     "path": "json.connectorProcesses",
+     "step": "conn1"
+    },
+    {
+     "equals": true,
+     "path": "json.readsTokenFile",
+     "step": "conn1"
+    },
+    {
+     "equals": 0,
+     "path": "json.argvHolds",
+     "step": "conn1"
+    },
+    {
+     "equals": 0,
+     "path": "json.environHolds",
+     "step": "conn1"
+    },
+    {
+     "equals": false,
+     "path": "json.journalHolds",
+     "step": "conn1"
+    },
+    {
+     "equals": "active",
+     "path": "json.active",
+     "step": "conn1"
+    },
+    {
+     "equals": [],
+     "path": "json.stateHits",
+     "step": "conn1"
+    }
+   ],
+   "requirement": "A Cloudflare connector reads its run token from a private file",
+   "scenario": "A host-placed connector in user scope carries traffic from e2e-c1-${RUN}.opute.io to its origin; its unit's ExecStart names --token-file and a 0600 file owned by opute, and no unit, argv, environment, journal or state file holds the token",
+   "spec": "openspec/specs/cloudflare-connector-token-file/spec.md"
+  },
+  {
+   "pass": [
+    {
+     "equals": true,
+     "path": "response.body.result.result.isError",
+     "step": "up2"
+    },
+    {
+     "contains": "ensure_host_artifact failed",
+     "path": "response.body.result.result.content[0].text",
+     "step": "up2"
+    },
+    {
+     "contains": "path must be beneath the current user's home directory",
+     "path": "response.body.result.result.content[0].text",
+     "step": "up2"
+    },
+    {
+     "equals": false,
+     "path": "json.unitPresent",
+     "step": "conn2"
+    },
+    {
+     "in": [
+      0,
+      3
+     ],
+     "path": "response.json.Status",
+     "step": "rolled2Dns"
+    },
+    {
+     "absent": true,
+     "path": "response.json.Answer",
+     "step": "rolled2Dns"
+    },
+    {
+     "equals": false,
+     "path": "response.body.result.structuredContent.routed",
+     "step": "rolledStatus2"
+    },
+    {
+     "equals": "",
+     "path": "response.body.result.structuredContent.tunnelId",
+     "step": "rolledStatus2"
+    }
+   ],
+   "requirement": "A Cloudflare connector reads its run token from a private file",
+   "scenario": "Host placement in system scope is refused before any connector is installed: ensure_host_artifact takes no scope, so the connector binary cannot be placed outside the agent user's home (finding K6); the provider unpublishes the tunnel and CNAME it minted first",
+   "spec": "openspec/specs/cloudflare-connector-token-file/spec.md"
+  },
+  {
+   "pass": [
+    {
+     "equals": false,
+     "path": "response.body.result.result.isError",
+     "step": "up3"
+    },
+    {
+     "equals": "[redacted]",
+     "path": "response.body.result.result.structuredContent.runToken",
+     "step": "up3"
+    },
+    {
+     "contains": "\"runToken\":\"[redacted]\"",
+     "path": "response.body.result.result.content[0].text",
+     "step": "up3"
+    },
+    {
+     "in": [
+      401,
+      405
+     ],
+     "path": "response.status",
+     "step": "page3"
+    },
+    {
+     "equals": false,
+     "path": "json.tokenFileFlag",
+     "step": "conn3"
+    },
+    {
+     "equals": true,
+     "path": "json.environmentFile",
+     "step": "conn3"
+    },
+    {
+     "contains": "TUNNEL_TOKEN=",
+     "path": "json.execStart",
+     "step": "conn3"
+    },
+    {
+     "equals": [
+      "OPUTE_CLOUDFLARED_TUNNEL_TOKEN"
+     ],
+     "path": "json.envFileKeys",
+     "step": "conn3"
+    },
+    {
+     "equals": "0o600",
+     "path": "json.mode",
+     "step": "conn3"
+    },
+    {
+     "equals": "opute",
+     "path": "json.owner",
+     "step": "conn3"
+    },
+    {
+     "gte": 100,
+     "path": "json.tokenLength",
+     "step": "conn3"
+    },
+    {
+     "equals": false,
+     "path": "json.unitHolds",
+     "step": "conn3"
+    },
+    {
+     "gte": 1,
+     "path": "json.connectorProcesses",
+     "step": "conn3"
+    },
+    {
+     "equals": 0,
+     "path": "json.argvHolds",
+     "step": "conn3"
+    },
+    {
+     "equals": false,
+     "path": "json.journalHolds",
+     "step": "conn3"
+    },
+    {
+     "equals": [],
+     "path": "json.stateHits",
+     "step": "conn3"
+    },
+    {
+     "equals": "active",
+     "path": "json.active",
+     "step": "conn3"
+    }
+   ],
+   "requirement": "The public-MCP connector reads its token from its environment",
+   "scenario": "Host placement with an endpoint: the provider hands the connector to ensure_public_mcp_tunnel, whose unit reads the run token from a 0600 EnvironmentFile into TUNNEL_TOKEN, so the connector's environment holds it but no argv, unit, journal or state file does; the public endpoint reaches the agent's /mcp, which refuses a bare GET (finding K1: the spec says every provider connector uses --token-file)",
+   "spec": "openspec/specs/public-tunnel-token-environment/spec.md"
+  },
+  {
+   "pass": [
+    {
+     "equals": false,
+     "path": "response.body.result.result.isError",
+     "step": "down1"
+    },
+    {
+     "in": [
+      0,
+      3
+     ],
+     "path": "response.json.Status",
+     "step": "gone1Dns"
+    },
+    {
+     "absent": true,
+     "path": "response.json.Answer",
+     "step": "gone1Dns"
+    },
+    {
+     "equals": false,
+     "path": "response.body.result.structuredContent.routed",
+     "step": "status1"
+    },
+    {
+     "equals": "",
+     "path": "response.body.result.structuredContent.tunnelId",
+     "step": "status1"
+    },
+    {
+     "equals": "gone\n",
+     "path": "stdout",
+     "step": "files1"
+    },
+    {
+     "equals": false,
+     "path": "response.body.result.result.isError",
+     "step": "down2"
+    },
+    {
+     "in": [
+      0,
+      3
+     ],
+     "path": "response.json.Status",
+     "step": "gone2Dns"
+    },
+    {
+     "absent": true,
+     "path": "response.json.Answer",
+     "step": "gone2Dns"
+    },
+    {
+     "equals": false,
+     "path": "response.body.result.structuredContent.routed",
+     "step": "status2"
+    },
+    {
+     "equals": "",
+     "path": "response.body.result.structuredContent.tunnelId",
+     "step": "status2"
+    },
+    {
+     "equals": false,
+     "path": "response.body.result.result.isError",
+     "step": "down3"
+    },
+    {
+     "in": [
+      0,
+      3
+     ],
+     "path": "response.json.Status",
+     "step": "gone3Dns"
+    },
+    {
+     "absent": true,
+     "path": "response.json.Answer",
+     "step": "gone3Dns"
+    },
+    {
+     "equals": false,
+     "path": "response.body.result.structuredContent.routed",
+     "step": "status3"
+    },
+    {
+     "equals": "",
+     "path": "response.body.result.structuredContent.tunnelId",
+     "step": "status3"
+    },
+    {
+     "matches": "env-file\n$",
+     "path": "stdout",
+     "step": "files3"
+    },
+    {
+     "equals": true,
+     "path": "json.apiToken.present",
+     "step": "leaks"
+    },
+    {
+     "equals": true,
+     "path": "json.clean",
+     "step": "leaks"
+    },
+    {
+     "in": [
+      false,
+      "<absent>"
+     ],
+     "path": "response.body.result.isError",
+     "step": "providerStop"
+    },
+    {
+     "equals": "0\n",
+     "path": "stdout",
+     "step": "providerStopped"
+    },
+    {
+     "equals": false,
+     "path": "response.body.result.result.isError",
+     "step": "providerUnitRemove"
+    },
+    {
+     "equals": false,
+     "path": "response.body.result.result.isError",
+     "step": "providerActivationRemove"
+    },
+    {
+     "equals": "0\n",
+     "path": "stdout",
+     "step": "providerFiles"
+    }
+   ],
+   "requirement": "A Cloudflare connector reads its run token from a private file",
+   "scenario": "Teardown through the provider removes each tunnel and its CNAME, and the user-scope connector's unit and token file; the endpoint path's env file stays (finding K5: no published tool removes it; the tunnel it names is gone); no file under the agent's home but the owner's file, and no journal line, holds the API token",
+   "spec": "openspec/specs/cloudflare-connector-token-file/spec.md"
+  }
+ ],
+ "steps": [
+  {
+   "copy": "e2etool",
+   "id": "tool",
+   "to": "/opt/opute-e2e/guest/e2etool.py"
+  },
+  {
+   "copy": "mcpwire",
+   "id": "wire",
+   "to": "/opt/opute-e2e/guest/mcpwire.py"
+  },
+  {
+   "copy": "connprobe",
+   "id": "probeCopy",
+   "to": "/opt/opute-e2e/guest/connprobe.py"
+  },
+  {
+   "copy": "leakcheck",
+   "id": "leakCopy",
+   "to": "/opt/opute-e2e/guest/leakcheck.py"
+  },
+  {
+   "copy": "cloudflareEnv",
+   "id": "envCopy",
+   "mode": "0600",
+   "to": "/home/opute/.config/opute-e2e-conn/cloudflare.env"
+  },
+  {
+   "guest": "chown -R opute:opute /home/opute/.config/opute-e2e-conn && stat -c '%a %U' /home/opute/.config/opute-e2e-conn/cloudflare.env",
+   "id": "envOwner"
+  },
+  {
+   "arguments": {},
+   "id": "supervisor",
+   "mcp": "tools/call",
+   "tool": "ensure_host_service_supervisor"
+  },
+  {
+   "confirms": [
+    "supervisor"
+   ],
+   "guest": "for i in $(seq 100); do [ -S /run/user/$(id -u opute)/bus ] && break; sleep 0.1; done; loginctl show-user opute -p Linger --value; test -S /run/user/$(id -u opute)/bus && echo bus",
+   "id": "linger"
+  },
+  {
+   "arguments": {
+    "content": "[Unit]\nDescription=Opute cloudflare provider (m38)\n\n[Service]\nEnvironment=OPUTE_PROVIDER_PORT=4330\nEnvironment=OPUTE_HOST_AGENT_ENDPOINT=http://127.0.0.1:3014/mcp\nEnvironmentFile=/etc/opute/host-agent.env\nEnvironmentFile=/home/opute/.config/opute-e2e-conn/cloudflare.env\nExecStart=/opt/opute-e2e/releases/rust/v0.5.7/opute-provider-cloudflare-linux-x64\nRestart=on-failure\n\n[Install]\nWantedBy=default.target\n",
+    "mode": 420,
+    "path": "/home/opute/.config/systemd/user/opute-provider-cloudflare.service",
+    "scope": "user"
+   },
+   "id": "providerUnit",
+   "mcp": "tools/call",
+   "tool": "ensure_host_file"
+  },
+  {
+   "arguments": {
+    "scope": "user",
+    "state": "restart",
+    "uri": "host-service:local:user/opute-provider-cloudflare"
+   },
+   "id": "providerStart",
+   "mcp": "tools/call",
+   "tool": "set_host_service_state"
+  },
+  {
+   "arguments": {
+    "content": "contractVersion: runtime-recipe.v1\nrecipeId: com.opute.cloudflare.activate-tunneling\nrecipeVersion: 1.0.0\nruntime:\n  id: provider-tunneling\n  servingContract: tunneling.v1\n  capabilities: [tunneling]\nactivation:\n  capability: tunneling\n  servingContract: tunneling.v1\n  inputBindings:\n    providerId: providerId\ncompatibility:\n  requiredTools: [get_host_info]\ninputs:\n  providerId:\n    default: com.opute.cloudflare\n    schema: {type: string, const: com.opute.cloudflare}\n  activationNonce:\n    default: default\n    schema: {type: string, minLength: 1, maxLength: 128}\nplan:\n  contractVersion: host-plan.v1\n  planId: com.opute.cloudflare.activate-tunneling\n  generation: 1\n  idempotencyKey: com.opute.cloudflare.tunneling-$${vars.inputs.providerId}-$${vars.inputs.activationNonce}\n  nodes:\n    - id: host\n      action:\n        tool: get_host_info\n",
+    "mode": 420,
+    "path": "/home/opute/.config/opute-e2e-conn/cloudflare-activate.yaml",
+    "scope": "user"
+   },
+   "id": "providerActivation",
+   "mcp": "tools/call",
+   "tool": "ensure_host_file"
+  },
+  {
+   "confirms": [
+    "providerUnit",
+    "providerStart"
+   ],
+   "guest": "for i in $(seq 60); do ss -ltnH 'sport = :4330' | grep -q . && break; sleep 0.5; done; ss -ltnH 'sport = :4330' | awk '{print $4}'",
+   "id": "providerPort"
+  },
+  {
+   "confirms": [
+    "providerActivation"
+   ],
+   "guest": "sha256sum /home/opute/.config/opute-e2e-conn/cloudflare-activate.yaml | cut -c1-64",
+   "id": "providerActivationFile"
+  },
+  {
+   "arguments": {
+    "activate": true,
+    "descriptor": {
+     "capabilities": [
+      {
+       "id": "opute.capability.tunneling.v1",
+       "version": 1
+      },
+      {
+       "id": "opute.capability.mesh-runtime.v1",
+       "version": 1
+      },
+      {
+       "id": "opute.capability.mesh-membership.v1",
+       "version": 1
+      },
+      {
+       "id": "opute.capability.public-ingress.v1",
+       "version": 1
+      }
+     ],
+     "pluginId": "com.opute.cloudflare",
+     "schema": "opute-provider-plugin.v1",
+     "server": {
+      "endpoint": "http://127.0.0.1:4330/mcp",
+      "transport": "streamable_http"
+     },
+     "version": "1.0.1"
+    },
+    "recipeSource": "/home/opute/.config/opute-e2e-conn/cloudflare-activate.yaml"
+   },
+   "id": "providerInstall",
+   "mcp": "tools/call",
+   "tool": "opute.provider.install"
+  },
+  {
+   "confirms": [
+    "providerInstall"
+   ],
+   "guest": "python3 -c 'import sys, time, json; sys.path.insert(0, \"/opt/opute-e2e/guest\"); import mcpwire\nfor i in range(120):\n    r = mcpwire.mcp(3014, sys.argv[1], \"tools/list\", request_id=i + 1)\n    names = [t[\"name\"] for t in ((r.get(\"body\") or {}).get(\"result\") or {}).get(\"tools\") or []]\n    if \"ensure_cloudflared_tunnel\" in names: break\n    time.sleep(0.5)\nprint(json.dumps({\"listed\": \"ensure_cloudflared_tunnel\" in names, \"tools\": len(names)}))' '${TOKEN}'",
+   "id": "providerListed"
+  },
+  {
+   "id": "catalog",
+   "mcp": "tools/list"
+  },
+  {
+   "guest": "install -d /opt/opute-e2e/conn-origin && printf '<p>e2e connector origin</p>\\n' > /opt/opute-e2e/conn-origin/index.html && systemd-run --quiet --collect --unit=e2e-conn-origin --property=Restart=no python3 -m http.server 8791 --bind 127.0.0.1 --directory /opt/opute-e2e/conn-origin && for i in $(seq 40); do curl -fsS http://127.0.0.1:8791/ && break; sleep 0.25; done",
+   "id": "origin"
+  },
+  {
+   "arguments": {
+    "bindingId": "c1",
+    "hostname": "e2e-c1-${RUN}.opute.io",
+    "localTarget": "http://127.0.0.1:8791",
+    "manageHostConnector": true,
+    "placement": "host",
+    "scope": "user",
+    "serviceName": "opute-cloudflare-e2e-c1.service",
+    "tunnelName": "e2e-c1-${RUN}"
+   },
+   "capture": {
+    "TID_up1": "response.body.result.taskId"
+   },
+   "id": "up1Call",
+   "mcp": "tools/call",
+   "meta": {
+    "io.modelcontextprotocol/clientCapabilities": {
+     "extensions": {
+      "io.modelcontextprotocol/tasks": {}
+     }
+    }
+   },
+   "tool": "ensure_cloudflared_tunnel"
+  },
+  {
+   "id": "up1",
+   "interval": 3,
+   "mcp": "tasks/get",
+   "meta": {
+    "io.modelcontextprotocol/clientCapabilities": {
+     "extensions": {
+      "io.modelcontextprotocol/tasks": {}
+     }
+    }
+   },
+   "params": {
+    "taskId": "${TID_up1}"
+   },
+   "timeout": 600,
+   "until": {
+    "in": [
+     "completed",
+     "failed",
+     "cancelled"
+    ],
+    "path": "response.body.result.status"
+   }
+  },
+  {
+   "confirms": [
+    "up1"
+   ],
+   "fetch": "https://e2e-c1-${RUN}.opute.io/",
+   "id": "page1",
+   "interval": 10,
+   "retryTimeout": 300,
+   "until": {
+    "in": [
+     200
+    ],
+    "path": "response.status"
+   }
+  },
+  {
+   "confirms": [
+    "up1"
+   ],
+   "guest": "python3 /opt/opute-e2e/guest/connprobe.py host --unit opute-cloudflare-e2e-c1.service --scope user --state /home/opute/.config/opute --state /home/opute/.local/share/opute --state /home/opute/.config/opute-cloudflare",
+   "id": "conn1"
+  },
+  {
+   "arguments": {
+    "bindingId": "c2",
+    "hostname": "e2e-c2-${RUN}.opute.io",
+    "localTarget": "http://127.0.0.1:8791",
+    "manageHostConnector": true,
+    "placement": "host",
+    "scope": "system",
+    "serviceName": "opute-cloudflare-e2e-c2.service",
+    "tunnelName": "e2e-c2-${RUN}"
+   },
+   "capture": {
+    "TID_up2": "response.body.result.taskId"
+   },
+   "id": "up2Call",
+   "mcp": "tools/call",
+   "meta": {
+    "io.modelcontextprotocol/clientCapabilities": {
+     "extensions": {
+      "io.modelcontextprotocol/tasks": {}
+     }
+    }
+   },
+   "tool": "ensure_cloudflared_tunnel"
+  },
+  {
+   "id": "up2",
+   "interval": 3,
+   "mcp": "tasks/get",
+   "meta": {
+    "io.modelcontextprotocol/clientCapabilities": {
+     "extensions": {
+      "io.modelcontextprotocol/tasks": {}
+     }
+    }
+   },
+   "params": {
+    "taskId": "${TID_up2}"
+   },
+   "timeout": 600,
+   "until": {
+    "in": [
+     "completed",
+     "failed",
+     "cancelled"
+    ],
+    "path": "response.body.result.status"
+   }
+  },
+  {
+   "confirms": [
+    "up2"
+   ],
+   "guest": "python3 /opt/opute-e2e/guest/connprobe.py host --unit opute-cloudflare-e2e-c2.service --scope system",
+   "id": "conn2"
+  },
+  {
+   "confirms": [
+    "up2"
+   ],
+   "fetch": "https://cloudflare-dns.com/dns-query?type=A&name=e2e-c2-${RUN}.opute.io",
+   "headers": {
+    "Accept": "application/dns-json"
+   },
+   "id": "rolled2Dns",
+   "interval": 10,
+   "retryTimeout": 360,
+   "until": {
+    "matches": "^(?![\\s\\S]*\"Answer\")",
+    "path": "response.body"
+   }
+  },
+  {
+   "arguments": {
+    "bindingId": "c2",
+    "hostname": "e2e-c2-${RUN}.opute.io",
+    "localTarget": "http://127.0.0.1:8791",
+    "manageHostConnector": true,
+    "placement": "host",
+    "scope": "system",
+    "serviceName": "opute-cloudflare-e2e-c2.service",
+    "tunnelName": "e2e-c2-${RUN}"
+   },
+   "id": "rolledStatus2",
+   "mcp": "tools/call",
+   "tool": "get_cloudflare_tunnel_status"
+  },
+  {
+   "arguments": {
+    "bindingId": "c3",
+    "endpoint": "https://e2e-c3-${RUN}.opute.io/mcp",
+    "hostname": "e2e-c3-${RUN}.opute.io",
+    "localTarget": "http://127.0.0.1:3014/mcp",
+    "placement": "host",
+    "scope": "user",
+    "tunnelName": "e2e-c3-${RUN}"
+   },
+   "capture": {
+    "TID_up3": "response.body.result.taskId"
+   },
+   "id": "up3Call",
+   "mcp": "tools/call",
+   "meta": {
+    "io.modelcontextprotocol/clientCapabilities": {
+     "extensions": {
+      "io.modelcontextprotocol/tasks": {}
+     }
+    }
+   },
+   "tool": "ensure_cloudflared_tunnel"
+  },
+  {
+   "id": "up3",
+   "interval": 3,
+   "mcp": "tasks/get",
+   "meta": {
+    "io.modelcontextprotocol/clientCapabilities": {
+     "extensions": {
+      "io.modelcontextprotocol/tasks": {}
+     }
+    }
+   },
+   "params": {
+    "taskId": "${TID_up3}"
+   },
+   "timeout": 600,
+   "until": {
+    "in": [
+     "completed",
+     "failed",
+     "cancelled"
+    ],
+    "path": "response.body.result.status"
+   }
+  },
+  {
+   "confirms": [
+    "up3"
+   ],
+   "fetch": "https://e2e-c3-${RUN}.opute.io/mcp",
+   "id": "page3",
+   "interval": 10,
+   "retryTimeout": 300,
+   "until": {
+    "in": [
+     401,
+     405
+    ],
+    "path": "response.status"
+   }
+  },
+  {
+   "confirms": [
+    "up3"
+   ],
+   "guest": "python3 /opt/opute-e2e/guest/connprobe.py host --unit opute-cloudflared-c3.service --scope user --state /home/opute/.config/opute --state /home/opute/.local/share/opute --state /home/opute/.config/opute-cloudflare",
+   "id": "conn3"
+  },
+  {
+   "arguments": {
+    "bindingId": "c1",
+    "hostname": "e2e-c1-${RUN}.opute.io",
+    "localTarget": "http://127.0.0.1:8791",
+    "manageHostConnector": true,
+    "placement": "host",
+    "scope": "user",
+    "serviceName": "opute-cloudflare-e2e-c1.service",
+    "tunnelName": "e2e-c1-${RUN}"
+   },
+   "capture": {
+    "TID_down1": "response.body.result.taskId"
+   },
+   "id": "down1Call",
+   "mcp": "tools/call",
+   "meta": {
+    "io.modelcontextprotocol/clientCapabilities": {
+     "extensions": {
+      "io.modelcontextprotocol/tasks": {}
+     }
+    }
+   },
+   "tool": "remove_host_exposure"
+  },
+  {
+   "id": "down1",
+   "interval": 3,
+   "mcp": "tasks/get",
+   "meta": {
+    "io.modelcontextprotocol/clientCapabilities": {
+     "extensions": {
+      "io.modelcontextprotocol/tasks": {}
+     }
+    }
+   },
+   "params": {
+    "taskId": "${TID_down1}"
+   },
+   "timeout": 600,
+   "until": {
+    "in": [
+     "completed",
+     "failed",
+     "cancelled"
+    ],
+    "path": "response.body.result.status"
+   }
+  },
+  {
+   "confirms": [
+    "down1"
+   ],
+   "fetch": "https://cloudflare-dns.com/dns-query?type=A&name=e2e-c1-${RUN}.opute.io",
+   "headers": {
+    "Accept": "application/dns-json"
+   },
+   "id": "gone1Dns",
+   "interval": 10,
+   "retryTimeout": 360,
+   "until": {
+    "matches": "^(?![\\s\\S]*\"Answer\")",
+    "path": "response.body"
+   }
+  },
+  {
+   "arguments": {
+    "bindingId": "c1",
+    "hostname": "e2e-c1-${RUN}.opute.io",
+    "localTarget": "http://127.0.0.1:8791",
+    "manageHostConnector": true,
+    "placement": "host",
+    "scope": "user",
+    "serviceName": "opute-cloudflare-e2e-c1.service",
+    "tunnelName": "e2e-c1-${RUN}"
+   },
+   "id": "status1",
+   "mcp": "tools/call",
+   "tool": "get_cloudflare_tunnel_status"
+  },
+  {
+   "confirms": [
+    "down1"
+   ],
+   "guest": "test ! -e /home/opute/.config/systemd/user/opute-cloudflare-e2e-c1.service && test ! -e /home/opute/.config/opute-cloudflare/opute-cloudflare-e2e-c1.token && echo gone",
+   "id": "files1"
+  },
+  {
+   "arguments": {
+    "bindingId": "c2",
+    "hostname": "e2e-c2-${RUN}.opute.io",
+    "localTarget": "http://127.0.0.1:8791",
+    "manageHostConnector": true,
+    "placement": "host",
+    "scope": "system",
+    "serviceName": "opute-cloudflare-e2e-c2.service",
+    "tunnelName": "e2e-c2-${RUN}"
+   },
+   "capture": {
+    "TID_down2": "response.body.result.taskId"
+   },
+   "id": "down2Call",
+   "mcp": "tools/call",
+   "meta": {
+    "io.modelcontextprotocol/clientCapabilities": {
+     "extensions": {
+      "io.modelcontextprotocol/tasks": {}
+     }
+    }
+   },
+   "tool": "remove_host_exposure"
+  },
+  {
+   "id": "down2",
+   "interval": 3,
+   "mcp": "tasks/get",
+   "meta": {
+    "io.modelcontextprotocol/clientCapabilities": {
+     "extensions": {
+      "io.modelcontextprotocol/tasks": {}
+     }
+    }
+   },
+   "params": {
+    "taskId": "${TID_down2}"
+   },
+   "timeout": 600,
+   "until": {
+    "in": [
+     "completed",
+     "failed",
+     "cancelled"
+    ],
+    "path": "response.body.result.status"
+   }
+  },
+  {
+   "confirms": [
+    "down2"
+   ],
+   "fetch": "https://cloudflare-dns.com/dns-query?type=A&name=e2e-c2-${RUN}.opute.io",
+   "headers": {
+    "Accept": "application/dns-json"
+   },
+   "id": "gone2Dns",
+   "interval": 10,
+   "retryTimeout": 360,
+   "until": {
+    "matches": "^(?![\\s\\S]*\"Answer\")",
+    "path": "response.body"
+   }
+  },
+  {
+   "arguments": {
+    "bindingId": "c2",
+    "hostname": "e2e-c2-${RUN}.opute.io",
+    "localTarget": "http://127.0.0.1:8791",
+    "manageHostConnector": true,
+    "placement": "host",
+    "scope": "system",
+    "serviceName": "opute-cloudflare-e2e-c2.service",
+    "tunnelName": "e2e-c2-${RUN}"
+   },
+   "id": "status2",
+   "mcp": "tools/call",
+   "tool": "get_cloudflare_tunnel_status"
+  },
+  {
+   "arguments": {
+    "bindingId": "c3",
+    "endpoint": "https://e2e-c3-${RUN}.opute.io/mcp",
+    "hostname": "e2e-c3-${RUN}.opute.io",
+    "localTarget": "http://127.0.0.1:3014/mcp",
+    "placement": "host",
+    "scope": "user",
+    "serviceName": "opute-cloudflared-c3.service",
+    "tunnelName": "e2e-c3-${RUN}"
+   },
+   "capture": {
+    "TID_down3": "response.body.result.taskId"
+   },
+   "id": "down3Call",
+   "mcp": "tools/call",
+   "meta": {
+    "io.modelcontextprotocol/clientCapabilities": {
+     "extensions": {
+      "io.modelcontextprotocol/tasks": {}
+     }
+    }
+   },
+   "tool": "remove_host_exposure"
+  },
+  {
+   "id": "down3",
+   "interval": 3,
+   "mcp": "tasks/get",
+   "meta": {
+    "io.modelcontextprotocol/clientCapabilities": {
+     "extensions": {
+      "io.modelcontextprotocol/tasks": {}
+     }
+    }
+   },
+   "params": {
+    "taskId": "${TID_down3}"
+   },
+   "timeout": 600,
+   "until": {
+    "in": [
+     "completed",
+     "failed",
+     "cancelled"
+    ],
+    "path": "response.body.result.status"
+   }
+  },
+  {
+   "confirms": [
+    "down3"
+   ],
+   "fetch": "https://cloudflare-dns.com/dns-query?type=A&name=e2e-c3-${RUN}.opute.io",
+   "headers": {
+    "Accept": "application/dns-json"
+   },
+   "id": "gone3Dns",
+   "interval": 10,
+   "retryTimeout": 360,
+   "until": {
+    "matches": "^(?![\\s\\S]*\"Answer\")",
+    "path": "response.body"
+   }
+  },
+  {
+   "arguments": {
+    "bindingId": "c3",
+    "endpoint": "https://e2e-c3-${RUN}.opute.io/mcp",
+    "hostname": "e2e-c3-${RUN}.opute.io",
+    "localTarget": "http://127.0.0.1:3014/mcp",
+    "placement": "host",
+    "scope": "user",
+    "tunnelName": "e2e-c3-${RUN}"
+   },
+   "id": "status3",
+   "mcp": "tools/call",
+   "tool": "get_cloudflare_tunnel_status"
+  },
+  {
+   "confirms": [
+    "down3"
+   ],
+   "guest": "uid=$(id -u opute); runuser -u opute -- env XDG_RUNTIME_DIR=/run/user/$uid systemctl --user is-active opute-cloudflared-c3.service; test -e /home/opute/.config/systemd/user/opute-cloudflared-c3.service && echo unit; test -e /home/opute/.config/opute/tunnels/c3.env && echo env-file; true",
+   "id": "files3"
+  },
+  {
+   "guest": "python3 /opt/opute-e2e/guest/leakcheck.py --env /home/opute/.config/opute-e2e-conn/cloudflare.env --key CLOUDFLARE_API_TOKEN",
+   "id": "leaks"
+  },
+  {
+   "arguments": {
+    "scope": "user",
+    "state": "stop",
+    "uri": "host-service:local:user/opute-provider-cloudflare"
+   },
+   "id": "providerStop",
+   "mcp": "tools/call",
+   "tool": "set_host_service_state"
+  },
+  {
+   "confirms": [
+    "providerStop"
+   ],
+   "guest": "for i in $(seq 40); do ss -ltnH 'sport = :4330' | grep -q . || break; sleep 0.25; done; ss -ltnH 'sport = :4330' | wc -l",
+   "id": "providerStopped"
+  },
+  {
+   "arguments": {
+    "confirm": true,
+    "path": "/home/opute/.config/systemd/user/opute-provider-cloudflare.service",
+    "scope": "user"
+   },
+   "capture": {
+    "TID_providerUnitRemove": "response.body.result.taskId"
+   },
+   "id": "providerUnitRemoveCall",
+   "mcp": "tools/call",
+   "meta": {
+    "io.modelcontextprotocol/clientCapabilities": {
+     "extensions": {
+      "io.modelcontextprotocol/tasks": {}
+     },
+     "roots": {}
+    }
+   },
+   "tool": "remove_host_file"
+  },
+  {
+   "id": "providerUnitRemove",
+   "interval": 3,
+   "mcp": "tasks/get",
+   "meta": {
+    "io.modelcontextprotocol/clientCapabilities": {
+     "extensions": {
+      "io.modelcontextprotocol/tasks": {}
+     },
+     "roots": {}
+    }
+   },
+   "params": {
+    "taskId": "${TID_providerUnitRemove}"
+   },
+   "timeout": 600,
+   "until": {
+    "in": [
+     "completed",
+     "failed",
+     "cancelled"
+    ],
+    "path": "response.body.result.status"
+   }
+  },
+  {
+   "arguments": {
+    "confirm": true,
+    "path": "/home/opute/.config/opute-e2e-conn/cloudflare-activate.yaml",
+    "scope": "user"
+   },
+   "capture": {
+    "TID_providerActivationRemove": "response.body.result.taskId"
+   },
+   "id": "providerActivationRemoveCall",
+   "mcp": "tools/call",
+   "meta": {
+    "io.modelcontextprotocol/clientCapabilities": {
+     "extensions": {
+      "io.modelcontextprotocol/tasks": {}
+     },
+     "roots": {}
+    }
+   },
+   "tool": "remove_host_file"
+  },
+  {
+   "id": "providerActivationRemove",
+   "interval": 3,
+   "mcp": "tasks/get",
+   "meta": {
+    "io.modelcontextprotocol/clientCapabilities": {
+     "extensions": {
+      "io.modelcontextprotocol/tasks": {}
+     },
+     "roots": {}
+    }
+   },
+   "params": {
+    "taskId": "${TID_providerActivationRemove}"
+   },
+   "timeout": 600,
+   "until": {
+    "in": [
+     "completed",
+     "failed",
+     "cancelled"
+    ],
+    "path": "response.body.result.status"
+   }
+  },
+  {
+   "confirms": [
+    "providerUnitRemove",
+    "providerActivationRemove"
+   ],
+   "guest": "ls /home/opute/.config/systemd/user/opute-provider-cloudflare.service /home/opute/.config/opute-e2e-conn/cloudflare-activate.yaml 2>/dev/null | wc -l",
+   "id": "providerFiles"
+  }
+ ]
+}

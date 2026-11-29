@@ -192,6 +192,18 @@ pub(super) fn creds() -> Result<(String, String, String), String> {
     Ok((account, zone, token))
 }
 
+/// The ingress service of a local target: its scheme and authority.
+/// Cloudflare refuses a service URL with a path (error 1056), and
+/// cloudflared forwards each request's own path, so `.../mcp` behind an
+/// endpoint ending in `/mcp` reaches the origin's `/mcp`.
+pub(super) fn ingress_service(local_target: &str) -> String {
+    let Some((scheme, rest)) = local_target.split_once("://") else {
+        return local_target.to_string();
+    };
+    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    format!("{scheme}://{}", &rest[..end])
+}
+
 pub(super) fn ensure_dedicated_tunnel(args: &Args) -> Result<Dedicated, String> {
     let hostnames = dedicated_hostnames(args);
     if hostnames.is_empty() {
@@ -214,7 +226,7 @@ pub(super) fn ensure_dedicated_tunnel(args: &Args) -> Result<Dedicated, String> 
         .iter()
         .map(|h| IngressRule {
             hostname: h.clone(),
-            service: local_target.clone(),
+            service: ingress_service(&local_target),
             origin_request: None,
         })
         .collect();

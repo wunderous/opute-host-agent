@@ -1,0 +1,474 @@
+{
+ "allowances": {
+  "broad": [],
+  "unusedAllow": [],
+  "unusedPersist": []
+ },
+ "effects": {
+  "changed": [
+   "files//home/opute/.config/opute-e2e-conn",
+   "files//home/opute/.config/opute-e2e-conn/cloudflare.env",
+   "files//home/opute/.config/systemd",
+   "files//home/opute/.config/systemd/user",
+   "files//var/lib/systemd/linger/opute",
+   "incus/storage/default/used_by",
+   "incus/volumes/default/image/657a74a5bcd3b9d8c6ee35175048b14c1423847f9ef97ecd68f52f145215026c",
+   "linger",
+   "modules/veth",
+   "mounts//run/user/1001 tmpfs",
+   "opute/running",
+   "opute/units/dbus.socket",
+   "opute/units/dirmngr.socket",
+   "opute/units/gpg-agent-browser.socket",
+   "opute/units/gpg-agent-extra.socket",
+   "opute/units/gpg-agent-ssh.socket",
+   "opute/units/gpg-agent.socket",
+   "opute/units/init.scope",
+   "opute/units/keyboxd.socket",
+   "opute/units/launchpadlib-cache-clean.timer",
+   "opute/units/pk-debconf-helper.socket",
+   "opute/units/snapd.session-agent.socket",
+   "processes//user.slice/user-1001.slice/user@1001.service/init.scope (sd-pam)",
+   "processes//user.slice/user-1001.slice/user@1001.service/init.scope systemd",
+   "system/units/run-user-1001.mount",
+   "system/units/user-1001.slice",
+   "system/units/user-runtime-dir@1001.service",
+   "system/units/user@1001.service"
+  ],
+  "residue": [
+   "incus/storage/default/used_by",
+   "incus/volumes/default/image/657a74a5bcd3b9d8c6ee35175048b14c1423847f9ef97ecd68f52f145215026c",
+   "modules/veth"
+  ],
+  "residueUndeclared": [],
+  "undeclared": []
+ },
+ "failures": [],
+ "gate": "e2e-connectors",
+ "harnessErrors": [],
+ "journey": "conn.container",
+ "pass": true,
+ "requirements": [
+  {
+   "assertions": [
+    {
+     "actual": "600 opute\n",
+     "equals": "600 opute\n",
+     "ok": true,
+     "path": "stdout",
+     "step": "envOwner"
+    },
+    {
+     "actual": "ready",
+     "equals": "ready",
+     "ok": true,
+     "path": "response.body.result.structuredContent.status",
+     "step": "supervisor"
+    },
+    {
+     "actual": "yes\nbus\n",
+     "equals": "yes\nbus\n",
+     "ok": true,
+     "path": "stdout",
+     "step": "linger"
+    },
+    {
+     "actual": "<absent>",
+     "in": [
+      false,
+      "<absent>"
+     ],
+     "ok": true,
+     "path": "response.body.result.isError",
+     "step": "providerUnit"
+    },
+    {
+     "actual": "<absent>",
+     "in": [
+      false,
+      "<absent>"
+     ],
+     "ok": true,
+     "path": "response.body.result.isError",
+     "step": "providerStart"
+    },
+    {
+     "actual": "<absent>",
+     "in": [
+      false,
+      "<absent>"
+     ],
+     "ok": true,
+     "path": "response.body.result.isError",
+     "step": "providerActivation"
+    },
+    {
+     "actual": "<absent>",
+     "in": [
+      false,
+      "<absent>"
+     ],
+     "ok": true,
+     "path": "response.body.result.isError",
+     "step": "providerInstall"
+    },
+    {
+     "actual": "127.0.0.1:4330\n",
+     "equals": "127.0.0.1:4330\n",
+     "ok": true,
+     "path": "stdout",
+     "step": "providerPort"
+    },
+    {
+     "actual": "6fec9957909058f39bc48bd35becae2e46be55a06b9b2ff4a9928a608772f460\n",
+     "equals": "6fec9957909058f39bc48bd35becae2e46be55a06b9b2ff4a9928a608772f460\n",
+     "ok": true,
+     "path": "stdout",
+     "step": "providerActivationFile"
+    },
+    {
+     "actual": true,
+     "equals": true,
+     "ok": true,
+     "path": "json.listed",
+     "step": "providerListed"
+    }
+   ],
+   "outcome": "pass",
+   "requirement": "A Cloudflare connector reads its run token from a private file",
+   "spec": "openspec/specs/cloudflare-connector-token-file/spec.md"
+  },
+  {
+   "assertions": [
+    {
+     "actual": false,
+     "equals": false,
+     "ok": true,
+     "path": "response.body.result.result.isError",
+     "step": "up4"
+    },
+    {
+     "actual": "[redacted]",
+     "equals": "[redacted]",
+     "ok": true,
+     "path": "response.body.result.result.structuredContent.runToken",
+     "step": "up4"
+    },
+    {
+     "actual": "{\"bindingId\":\"c4\",\"contractVersion\":\"opute.capability.tunneling.v1\",\"dnsRecordId\":\"2058218962896de47932e3e94f0111f9\",\"hostname\":\"e2e-c4-m38-r1.opute.io\",\"hostnames\":[\"e2e-c4-m38-r1.opute.io\"],\"placement\":\"container\",\"ready\":true,\"runToken\":\"[redacted]\",\"tunnelId\":\"252bb6e6-d251-4eb2-818a-210fb41c4592\"}",
+     "contains": "\"runToken\":\"[redacted]\"",
+     "ok": true,
+     "path": "response.body.result.result.content[0].text",
+     "step": "up4"
+    },
+    {
+     "actual": 0,
+     "equals": 0,
+     "ok": true,
+     "path": "response.body.result.structuredContent.exitCode",
+     "step": "origin4"
+    },
+    {
+     "actual": 200,
+     "equals": 200,
+     "ok": true,
+     "path": "response.status",
+     "step": "page4"
+    },
+    {
+     "actual": true,
+     "equals": true,
+     "ok": true,
+     "path": "response.tlsVerified",
+     "step": "page4"
+    },
+    {
+     "actual": "<p>e2e connector origin c4</p>\n",
+     "contains": "e2e connector origin c4",
+     "ok": true,
+     "path": "response.body",
+     "step": "page4"
+    },
+    {
+     "actual": true,
+     "equals": true,
+     "ok": true,
+     "path": "json.unitPresent",
+     "step": "conn4"
+    },
+    {
+     "actual": "/etc/opute-cloudflare/tunnel-token",
+     "equals": "/etc/opute-cloudflare/tunnel-token",
+     "ok": true,
+     "path": "json.tokenFile",
+     "step": "conn4"
+    },
+    {
+     "actual": "0o700",
+     "equals": "0o700",
+     "ok": true,
+     "path": "json.dirMode",
+     "step": "conn4"
+    },
+    {
+     "actual": true,
+     "equals": true,
+     "ok": true,
+     "path": "json.tokenFileFlag",
+     "step": "conn4"
+    },
+    {
+     "actual": false,
+     "equals": false,
+     "ok": true,
+     "path": "json.environmentFile",
+     "step": "conn4"
+    },
+    {
+     "actual": "0o600",
+     "equals": "0o600",
+     "ok": true,
+     "path": "json.mode",
+     "step": "conn4"
+    },
+    {
+     "actual": "root",
+     "equals": "root",
+     "ok": true,
+     "path": "json.owner",
+     "step": "conn4"
+    },
+    {
+     "actual": 240,
+     "gte": 100,
+     "ok": true,
+     "path": "json.tokenLength",
+     "step": "conn4"
+    },
+    {
+     "actual": false,
+     "equals": false,
+     "ok": true,
+     "path": "json.unitHolds",
+     "step": "conn4"
+    },
+    {
+     "actual": 1,
+     "gte": 1,
+     "ok": true,
+     "path": "json.connectorProcesses",
+     "step": "conn4"
+    },
+    {
+     "actual": true,
+     "equals": true,
+     "ok": true,
+     "path": "json.readsTokenFile",
+     "step": "conn4"
+    },
+    {
+     "actual": 0,
+     "equals": 0,
+     "ok": true,
+     "path": "json.argvHolds",
+     "step": "conn4"
+    },
+    {
+     "actual": 0,
+     "equals": 0,
+     "ok": true,
+     "path": "json.environHolds",
+     "step": "conn4"
+    },
+    {
+     "actual": false,
+     "equals": false,
+     "ok": true,
+     "path": "json.journalHolds",
+     "step": "conn4"
+    },
+    {
+     "actual": "active",
+     "equals": "active",
+     "ok": true,
+     "path": "json.active",
+     "step": "conn4"
+    },
+    {
+     "actual": false,
+     "equals": false,
+     "ok": true,
+     "path": "json.hostJournalHolds",
+     "step": "conn4"
+    }
+   ],
+   "outcome": "pass",
+   "requirement": "A Cloudflare connector reads its run token from a private file",
+   "spec": "openspec/specs/cloudflare-connector-token-file/spec.md"
+  },
+  {
+   "assertions": [
+    {
+     "actual": false,
+     "equals": false,
+     "ok": true,
+     "path": "response.body.result.result.isError",
+     "step": "down4"
+    },
+    {
+     "actual": 0,
+     "in": [
+      0,
+      3
+     ],
+     "ok": true,
+     "path": "response.json.Status",
+     "step": "gone4Dns"
+    },
+    {
+     "absent": true,
+     "actual": "<absent>",
+     "ok": true,
+     "path": "response.json.Answer",
+     "step": "gone4Dns"
+    },
+    {
+     "actual": false,
+     "equals": false,
+     "ok": true,
+     "path": "response.body.result.structuredContent.routed",
+     "step": "status4"
+    },
+    {
+     "actual": "",
+     "equals": "",
+     "ok": true,
+     "path": "response.body.result.structuredContent.tunnelId",
+     "step": "status4"
+    },
+    {
+     "actual": "",
+     "equals": "",
+     "ok": true,
+     "path": "stdout",
+     "step": "left4"
+    },
+    {
+     "actual": false,
+     "equals": false,
+     "ok": true,
+     "path": "response.body.result.result.isError",
+     "step": "delete4"
+    },
+    {
+     "actual": "0\n",
+     "equals": "0\n",
+     "ok": true,
+     "path": "stdout",
+     "step": "guest4"
+    },
+    {
+     "actual": true,
+     "equals": true,
+     "ok": true,
+     "path": "json.apiToken.present",
+     "step": "leaks"
+    },
+    {
+     "actual": true,
+     "equals": true,
+     "ok": true,
+     "path": "json.clean",
+     "step": "leaks"
+    },
+    {
+     "actual": "<absent>",
+     "in": [
+      false,
+      "<absent>"
+     ],
+     "ok": true,
+     "path": "response.body.result.isError",
+     "step": "providerStop"
+    },
+    {
+     "actual": "0\n",
+     "equals": "0\n",
+     "ok": true,
+     "path": "stdout",
+     "step": "providerStopped"
+    },
+    {
+     "actual": false,
+     "equals": false,
+     "ok": true,
+     "path": "response.body.result.result.isError",
+     "step": "providerUnitRemove"
+    },
+    {
+     "actual": false,
+     "equals": false,
+     "ok": true,
+     "path": "response.body.result.result.isError",
+     "step": "providerActivationRemove"
+    },
+    {
+     "actual": "0\n",
+     "equals": "0\n",
+     "ok": true,
+     "path": "stdout",
+     "step": "providerFiles"
+    }
+   ],
+   "outcome": "pass",
+   "requirement": "A Cloudflare connector reads its run token from a private file",
+   "spec": "openspec/specs/cloudflare-connector-token-file/spec.md"
+  }
+ ],
+ "schemaErrors": [],
+ "timings": {
+  "steps": {
+   "catalog": 22,
+   "conn4": 1049,
+   "delete4": 3002,
+   "delete4Call": 11,
+   "down4": 9005,
+   "down4Call": 11,
+   "envCopy": 427,
+   "envOwner": 147,
+   "gone4Dns": 10084,
+   "guest4": 164,
+   "leakCopy": 285,
+   "leaks": 385,
+   "left4": 321,
+   "linger": 147,
+   "origin4": 111,
+   "page4": 183,
+   "probeCopy": 281,
+   "providerActivation": 25,
+   "providerActivationFile": 142,
+   "providerActivationRemove": 3002,
+   "providerActivationRemoveCall": 10,
+   "providerFiles": 142,
+   "providerInstall": 90,
+   "providerListed": 229,
+   "providerPort": 153,
+   "providerStart": 159,
+   "providerStop": 145,
+   "providerStopped": 154,
+   "providerUnit": 25,
+   "providerUnitRemove": 3002,
+   "providerUnitRemoveCall": 11,
+   "status4": 568,
+   "supervisor": 338,
+   "tool": 292,
+   "up4": 21009,
+   "up4Call": 12,
+   "wire": 283
+  },
+  "stepsSeconds": 113.3
+ },
+ "uncheckedOutcomes": [],
+ "unconfirmedEffects": [],
+ "unverified": []
+}

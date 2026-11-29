@@ -967,6 +967,10 @@ pub(crate) fn dispatch_provider(
             return failed;
         }
     }
+    crate::evidence::redact_result_for_delivery(
+        &mut result,
+        descriptor.output_schema.as_ref().and_then(J::as_object),
+    );
     let result = J::Object(result);
     record(
         Some(&result),
@@ -1966,5 +1970,82 @@ mod tests {
             "no task-aware tool with a write-only input field was found in \
              either catalog mode -- update or remove this test"
         );
+    }
+
+    /// m38 (`secret-placement`): the Cloudflare provider returns a minted
+    /// run token in a `writeOnly` output field and, as every provider does,
+    /// the same value as JSON text. Neither copy reaches the caller, and
+    /// so neither reaches a task record built from the result.
+    #[test]
+    fn a_provider_results_write_only_output_never_reaches_the_caller() {
+        let dir = tempfile::tempdir().unwrap();
+        let (home, xdg, state) = (
+            dir.path().join("home").display().to_string(),
+            dir.path().join("xdg").display().to_string(),
+            dir.path().join("state").display().to_string(),
+        );
+        let env = crate::config::Env::from_pairs(vec![
+            ("HOME", home.as_str()),
+            ("XDG_CONFIG_HOME", xdg.as_str()),
+            ("OPUTE_REMOTE_AGENT_ID", "agent-under-test"),
+            ("OPUTE_STANDALONE_STATE_DIR", state.as_str()),
+            ("HOST_MCP_BIND_HOST", "127.0.0.1"),
+            ("HOST_MCP_PORT", "1"),
+        ]);
+        let runtime = crate::app::new_runtime(&env).unwrap();
+        let cfg = runtime.config.clone();
+        let authz =
+            crate::store::AuthzStore::open(&cfg.standalone_state_dir, &cfg.oauth_clients).unwrap();
+        let server = crate::app::http_server(&cfg, authz, runtime.state.clone()).unwrap();
+
+        const TOKEN: &str = "CANARY-run-token-eyJhIjoiYiJ9";
+        let snapshot = server.catalog.snapshot();
+        let mut descriptor = snapshot.tools[0].clone();
+        descriptor.name = "ensure_cloudflared_tunnel".into();
+        descriptor.produces.clear();
+        descriptor.output_schema = Some(json!({"type": "object", "properties": {
+            "tunnelId": {"type": "string"},
+            "runToken": {"type": "string", "writeOnly": true},
+        }}));
+        let capability = catalog::registry::Capability {
+            descriptor: descriptor.clone(),
+            invoke: Arc::new(|_, _| {
+                let value = json!({"tunnelId": "t-1", "runToken": TOKEN});
+                Ok(json!({
+                    "content": [{"type": "text", "text": value.to_string()}],
+                    "structuredContent": value,
+                })
+                .as_object()
+                .unwrap()
+                .clone())
+            }),
+        };
+        let reservation = crate::resource::Reservation {
+            id: "r-1".into(),
+            request: Default::default(),
+            inherited: true,
+            created_at: None,
+            expires_at: None,
+        };
+        let result = dispatch_provider(
+            &server,
+            &snapshot,
+            &descriptor,
+            &capability,
+            &crate::plan::runner::RunCtx::background(),
+            &Map::new(),
+            &Binding::default(),
+            &reservation,
+        );
+        assert_eq!(result["structuredContent"]["tunnelId"], "t-1");
+        assert_eq!(result["structuredContent"]["runToken"], "[redacted]");
+        assert!(
+            !result.to_string().contains(TOKEN),
+            "the run token reached the caller: {result}"
+        );
+        assert!(result["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("\"runToken\":\"[redacted]\""));
     }
 }

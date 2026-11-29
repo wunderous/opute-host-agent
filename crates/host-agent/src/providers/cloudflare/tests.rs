@@ -97,6 +97,25 @@ fn validate_local_target_accepts_host_agent_mcp() {
     );
 }
 
+/// m38: the endpoint path requires a `localTarget` ending in `/mcp`, and
+/// Cloudflare refuses an ingress service with a path (error 1056).
+#[test]
+fn an_ingress_service_carries_no_path() {
+    assert_eq!(
+        api::ingress_service("http://127.0.0.1:3014/mcp"),
+        "http://127.0.0.1:3014"
+    );
+    assert_eq!(
+        api::ingress_service("http://127.0.0.1:8791"),
+        "http://127.0.0.1:8791"
+    );
+    assert_eq!(
+        api::ingress_service("https://[::1]:8443/a/mcp?x=1"),
+        "https://[::1]:8443"
+    );
+    assert_eq!(api::ingress_service("http_status:404"), "http_status:404");
+}
+
 #[test]
 fn tunnel_names_and_identifiers_are_checked() {
     assert!(api::require_tunnel_name(" ").is_err());
@@ -320,4 +339,53 @@ fn an_ha_connector_keeps_its_run_token_in_a_private_file() {
     );
     let argv = std::fs::read_to_string(dir.path().join("argv")).unwrap();
     assert!(!argv.contains(token));
+}
+
+/// m38 (K6): a connector that cannot be placed unpublishes the tunnel and
+/// CNAME the call minted; one the caller supplied stays.
+#[test]
+fn a_failed_connector_unpublishes_the_tunnel_it_minted() {
+    let mut unpublished = 0;
+    let failed = Err("ensure_host_artifact failed".to_string());
+    assert!(with_rollback(true, failed.clone(), || unpublished += 1).is_err());
+    assert_eq!(unpublished, 1);
+    assert!(with_rollback(false, failed, || unpublished += 1).is_err());
+    assert!(with_rollback(true, Ok(()), || unpublished += 1).is_ok());
+    assert_eq!(unpublished, 1);
+}
+
+/// m38 (K3): removing a container's tunnel first stops and removes the
+/// connector unit and token file the provider installed in it; Cloudflare
+/// refuses to delete a tunnel that still has connections (1022).
+#[test]
+fn removing_a_container_tunnel_removes_its_connector() {
+    let mut calls = Vec::new();
+    let args = Args::from_map(
+        json!({"placement": "container", "targetUri": "container:local:e2e-c4"})
+            .as_object()
+            .unwrap()
+            .clone(),
+    );
+    remove_container_connector_with(
+        &mut |name, arguments| {
+            calls.push((name.to_string(), arguments));
+            Ok(())
+        },
+        &args,
+    )
+    .unwrap();
+    assert_eq!(calls.len(), 1);
+    let (name, arguments) = &calls[0];
+    assert_eq!(name, "run_instance_command");
+    assert_eq!(arguments["uri"], "container:local:e2e-c4");
+    let script = arguments["args"][1].as_str().unwrap();
+    for installed in [
+        "opute-cloudflare-tunnel.service",
+        "/etc/systemd/system/opute-cloudflare-tunnel.service",
+        "/etc/opute-cloudflare/tunnel-token",
+    ] {
+        assert!(CONTAINER_TUNNEL_SCRIPT.contains(installed));
+        assert!(script.contains(installed), "{installed} is not removed");
+    }
+    assert!(arguments.get("stdin").is_none());
 }
