@@ -89,7 +89,9 @@
   "incus-access-refusal-names-the-remedy",
   "tunnel-cname-keeps-other-records",
   "mode-free-spec-wording",
-  "self-probe-follows-n4"
+  "self-probe-follows-n4",
+  "secure-oauth-issuance",
+  "rust-relative-spec-wording"
  ],
  "reviewedModifications": {
   "note": "Each MODIFIED delta of a requirement that existed before m36, diffed by hand against that earlier text. A modification not listed here fails the check: an older delta can revert a decision archived after it was written (m36 finding A2, the rollback window).",
@@ -138,6 +140,19 @@
    "spec": "host-agent-contract",
    "requirement": "An interrupted plan or task reads back truthfully",
    "why": "make_e2e6.py names the delta path specs/truthful-interrupted-plan; the change wrote it to the contract spec."
+  },
+  "Provisioned credentials for built-in machine clients": {
+   "journeys": [
+    "e2e1.auth"
+   ],
+   "spec": "oauth-issuance",
+   "requirement": "Provisioned credentials for machine clients",
+   "why": "m36b restated the requirement to 0.5.6 (Q-M36-1): opute-mcp-host is gone, so 'built-in' no longer fits; the journey still cites the delta's old name."
   }
- }
+ },
+ "wordingOnly": [
+  "mode-free-spec-wording",
+  "self-probe-follows-n4",
+  "rust-relative-spec-wording"
+ ]
 }

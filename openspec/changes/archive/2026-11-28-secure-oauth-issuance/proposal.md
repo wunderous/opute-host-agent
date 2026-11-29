@@ -98,3 +98,11 @@ under Go parity.
   then that one check fails closed with an explicit error, and co-located
   callbacks are unaffected.
 - **Operators:** of interactive OAuth clients approve each new client once.
+
+## Archive note (m36b, 2026-11-28)
+
+The owner accepted Q-M36-1: the spec was restated to the behavior 0.5.6 ships before archiving.
+- `opute-mcp-host` and `OPUTE_HOST_OAUTH_CLIENT_SECRET` are gone (`platform-neutral-host-agent`); machine clients come from `OPUTE_OAUTH_CLIENTS`.
+- Approval is through the `oauth` CLI only. The admin tools and the provider credential variables (tasks 4.1 and 4.2) were never built and moved to `oauth-approval-tool-and-provider-credential`, which is not accepted.
+- Self-probes follow N4 (`self-probe-follows-n4`), and a token's audience is the issuing request's canonical URI.
+- The contract delta restated two requirements in Go-relative terms that the D27 rewrite already replaced; it was dropped, as in A1.

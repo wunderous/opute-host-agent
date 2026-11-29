@@ -26,10 +26,10 @@ lookups that resolving the resource needs.
 - **WHEN** the agent restarts after task-aware calls refused at admission
 - **THEN** the durable state is identical to the state before those calls and the agent still accepts authenticated read-only calls
 
-### Requirement: Refused tasks keep the Go wire contract
-The Rust Host Agent SHALL answer a task-aware call refused at admission exactly
-as the pinned Go agent does on the wire. It returns a task handle, and
-`tasks/get` reports `completed` with the refusal as an `isError` tool result.
+### Requirement: A refused task completes with its refusal
+The Host Agent SHALL answer a task-aware call refused at admission with a
+task handle, and `tasks/get` SHALL report that task `completed` with the
+refusal as an `isError` tool result.
 
 #### Scenario: Refusal observed through tasks/get
 - **WHEN** a client polls a task whose call was refused at admission

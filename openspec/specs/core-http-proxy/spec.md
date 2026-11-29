@@ -5,7 +5,7 @@ Make the agent's own HTTP clients honour the standard proxy environment.
 
 ## Requirements
 
-### Requirement: Core HTTP clients honour the proxy environment as Go's default transport does
+### Requirement: Core HTTP clients honour the proxy environment
 The Host Agent's HTTP probe, MCP probe, bridge health check, host artifact
 download, remote recipe source fetch and local LLM clients SHALL send a
 request for a non-loopback host through the proxy that `HTTP_PROXY`,

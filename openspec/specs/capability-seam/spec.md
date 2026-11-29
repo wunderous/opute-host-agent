@@ -25,7 +25,7 @@ reached outside the service context and is not listed as a seam gap.
 
 #### Scenario: Definition without a provider
 - **WHEN** the descriptor source defines a capability that no mounted service offers
-- **THEN** the capability stays published exactly where the pinned Go catalog publishes it, every call fails closed with the typed `not_implemented` capability error, and the seam verifier reports it as unported, never as compliant
+- **THEN** the capability stays published exactly where the recorded catalog publishes it, every call fails closed with the typed `not_implemented` capability error, and the seam verifier reports it as unported, never as compliant
 
 #### Scenario: Provider without a definition
 - **WHEN** a built-in or external provider offers an operation that has no Service Definition
@@ -39,13 +39,13 @@ reached outside the service context and is not listed as a seam gap.
 Built-in and external capabilities SHALL share the Service Definition model,
 registration in the one service context, dependency and family rules,
 resolution, the invocation interface and the admission pipeline. They SHALL
-differ only in distribution, trust, and the Go-observable per-capability
-contracts that parity preserves. Distribution: the built-in provider is
+differ only in distribution, trust, and the per-capability contracts the
+v0.2.4 contract record holds. Distribution: the built-in provider is
 compiled in, is mounted by the composition root before the listener accepts
 requests, has no install, recipe, durable generation record or provider
 status entry, and is disposed by the composition root after accepted work
 drains. Trust: it runs in process and carries no delegation token. Each
-preserved Go contract SHALL be declared in the design with its owner.
+such contract SHALL be declared in the design with its owner.
 
 #### Scenario: A built-in mount fails
 - **WHEN** the built-in provider fails to mount during startup
@@ -59,32 +59,16 @@ preserved Go contract SHALL be declared in the design with its owner.
 Built-in capability families and the built-in provider identity SHALL use
 identifiers that a provider manifest cannot express. The family, dependency
 and displacement rules SHALL be the same for every service, so no provider
-can depend on, publish into or displace a built-in family, and provider
-behaviour SHALL match the pinned Go agent.
+can depend on, publish into or displace a built-in family. A provider
+manifest that names a built-in family SHALL be refused when it is validated.
 
 #### Scenario: A provider depends on a capability family
 - **WHEN** a provider generation declares a dependency on a capability family that only built-in services implement
-- **THEN** activation fails with the same result and error as the pinned Go agent
+- **THEN** its manifest is refused as declaring an invalid dependency, and the catalog and its revision are unchanged
 
 #### Scenario: A provider publishes into a family
 - **WHEN** a provider generation publishes operations in a capability family
-- **THEN** no built-in tool is displaced, and the catalog changes exactly as it does in the pinned Go agent
-
-### Requirement: The seam changes no observable contract
-Mounting a capability on the seam SHALL NOT change any published name,
-descriptor, effect, approval, idempotency, resource binding, error, catalog
-revision, admission order, task behaviour, durable record or default. After
-each change, the parity captures of the milestone that delivered the
-capability SHALL be rerun against the pinned Go agent and SHALL pass with no
-new normalization.
-
-#### Scenario: Read-only tools move onto built-in services
-- **WHEN** the M3 read-only host tools are revised onto built-in services
-- **THEN** the M3 catalog matrix, including the catalog revision, and the M3 read-only scenarios match the pinned Go agent as before
-
-#### Scenario: A capture fails after a move
-- **WHEN** a rerun parity capture differs from the pinned Go agent after a capability moves onto the seam
-- **THEN** the move is not accepted, and the failing capture is kept and not relabeled
+- **THEN** no built-in tool is displaced, and only that provider's own operations change in the catalog
 
 ### Requirement: The rule applies from decision D14, with delivered capabilities revised before M8
 The rule SHALL apply to every capability implemented or changed after
@@ -105,3 +89,18 @@ on the seam.
 #### Scenario: A new M8 domain operation
 - **WHEN** an M8 sub-milestone ports a domain operation
 - **THEN** the operation is offered by a mounted service, and the seam verifier reports neither a gap nor an unported capability for it
+
+### Requirement: Moving onto the seam changes no observable contract
+Mounting a capability on the seam SHALL NOT change any published name,
+descriptor, effect, approval, idempotency, resource binding, error, catalog
+revision, admission order, task behaviour, durable record or default. The
+Rust tests and the journeys that cover the capability SHALL pass after the
+move with no new mask.
+
+#### Scenario: The catalog after a move
+- **WHEN** a capability moves onto a mounted service
+- **THEN** `seam::seam_verifier` and `seam::recorded_tools_answer_as_recorded` pass, and the catalog revision is unchanged
+
+#### Scenario: A test fails after a move
+- **WHEN** a covering test or journey fails after a capability moves onto the seam
+- **THEN** the move is not accepted, and the failure is not masked

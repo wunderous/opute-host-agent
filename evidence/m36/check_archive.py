@@ -110,8 +110,11 @@ def check_specs(order, specs):
             # openspec archive applies RENAMED, then REMOVED, MODIFIED and ADDED.
             for old, new in ops["RENAMED"].items():
                 previous = last.get((spec, old))
+                body = previous[2] if previous else None
+                if body is not None:
+                    body = body.replace(f"### Requirement: {old}", f"### Requirement: {new}", 1)
                 last[(spec, old)] = (name, "REMOVED", None)
-                last[(spec, new)] = (name, "RENAMED", previous[2] if previous else None)
+                last[(spec, new)] = (name, "RENAMED", body)
             for req in ops["REMOVED"]:
                 last[(spec, req)] = (name, "REMOVED", None)
             for op in ("MODIFIED", "ADDED"):
@@ -179,7 +182,7 @@ def rust_test_names():
     return names
 
 
-def coverage(specs, touched, refs):
+def coverage(specs, touched, refs, wording_only):
     gates = json.loads(GATES.read_text())
     gate_of = {j: g for g, spec in gates.items() for j in spec.get("journeys", {})}
     known = rust_test_names()
@@ -187,7 +190,9 @@ def coverage(specs, touched, refs):
     for spec, reqs in specs.items():
         changes = sorted(touched.get(spec, ()))
         tests = set()
-        for name in changes:
+        # A wording-only change names the tests its text was checked against,
+        # for every spec it touches at once, so they prove no one spec.
+        for name in (c for c in changes if c not in wording_only):
             tasks = change_dir(name) / "tasks.md"
             if tasks.exists():
                 tests.update(t for t in TEST_NAME.findall(tasks.read_text()) if t.rsplit("::", 1)[-1] in known)
@@ -206,7 +211,7 @@ def main():
     specs = spec_requirements()
     problems, touched = check_specs(order, specs)
     refs = journey_references(order, specs, problems)
-    cov = coverage(specs, touched, refs)
+    cov = coverage(specs, touched, refs, set(order.get("wordingOnly", [])))
     text = json.dumps(cov, indent=1, sort_keys=True) + "\n"
     if "--write" in sys.argv[1:]:
         COVERAGE.write_text(text)
