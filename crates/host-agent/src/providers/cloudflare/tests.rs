@@ -97,6 +97,25 @@ fn validate_local_target_accepts_host_agent_mcp() {
     );
 }
 
+/// m38: the endpoint path requires a `localTarget` ending in `/mcp`, and
+/// Cloudflare refuses an ingress service with a path (error 1056).
+#[test]
+fn an_ingress_service_carries_no_path() {
+    assert_eq!(
+        api::ingress_service("http://127.0.0.1:3014/mcp"),
+        "http://127.0.0.1:3014"
+    );
+    assert_eq!(
+        api::ingress_service("http://127.0.0.1:8791"),
+        "http://127.0.0.1:8791"
+    );
+    assert_eq!(
+        api::ingress_service("https://[::1]:8443/a/mcp?x=1"),
+        "https://[::1]:8443"
+    );
+    assert_eq!(api::ingress_service("http_status:404"), "http_status:404");
+}
+
 #[test]
 fn tunnel_names_and_identifiers_are_checked() {
     assert!(api::require_tunnel_name(" ").is_err());
