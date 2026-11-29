@@ -2048,4 +2048,166 @@ mod tests {
             .unwrap()
             .contains("\"runToken\":\"[redacted]\""));
     }
+
+    /// unadmitted-callback-task-record (D18, extending D12): a task whose
+    /// operation was never admitted, such as a delegated child cancelled at
+    /// shutdown before the provider acknowledged it, writes no snapshot, so
+    /// a restarted agent does not know it. An admitted task's snapshot is
+    /// written.
+    #[test]
+    fn an_unadmitted_task_leaves_no_durable_record() {
+        let dir = tempfile::tempdir().unwrap();
+        let (home, xdg, state) = (
+            dir.path().join("home").display().to_string(),
+            dir.path().join("xdg").display().to_string(),
+            dir.path().join("state").display().to_string(),
+        );
+        let env = crate::config::Env::from_pairs(vec![
+            ("HOME", home.as_str()),
+            ("XDG_CONFIG_HOME", xdg.as_str()),
+            ("OPUTE_REMOTE_AGENT_ID", "agent-under-test"),
+            ("OPUTE_STANDALONE_STATE_DIR", state.as_str()),
+            ("HOST_MCP_BIND_HOST", "127.0.0.1"),
+            ("HOST_MCP_PORT", "1"),
+        ]);
+        let runtime = crate::app::new_runtime(&env).unwrap();
+        let cfg = runtime.config.clone();
+        let authz =
+            crate::store::AuthzStore::open(&cfg.standalone_state_dir, &cfg.oauth_clients).unwrap();
+        let server = crate::app::http_server(&cfg, authz, runtime.state.clone()).unwrap();
+        let (child, _) = server.tasks.create(
+            "ensure_host_file",
+            "Executing ensure_host_file...",
+            json!({}),
+        );
+        let cancelled = server.tasks.cancel(&child.task_id).unwrap();
+        persist_task(&server, &cancelled);
+        let (admitted, _) = server.tasks.create(
+            "ensure_host_file",
+            "Executing ensure_host_file...",
+            json!({}),
+        );
+        server
+            .host
+            .state
+            .lock()
+            .unwrap()
+            .create_operation(&admitted.task_id, "ensure_host_file", "")
+            .unwrap();
+        persist_task(&server, &server.tasks.cancel(&admitted.task_id).unwrap());
+        drop(server);
+        let reopened = crate::store::StateStore::open(&cfg.standalone_state_dir).unwrap();
+        let ids: Vec<String> = reopened
+            .list_task_snapshots()
+            .unwrap()
+            .iter()
+            .filter_map(|s| s["taskId"].as_str().map(str::to_string))
+            .collect();
+        assert_eq!(ids, std::slice::from_ref(&admitted.task_id));
+        assert!(reopened.get_operation(&child.task_id).unwrap().is_none());
+        let restored = crate::tasks::Registry::default();
+        for snapshot in reopened.list_task_snapshots().unwrap() {
+            restored.restore_snapshot(&snapshot);
+        }
+        assert!(restored.get(&child.task_id).is_none(), "task not found");
+        assert!(restored.get(&admitted.task_id).is_some());
+    }
+
+    /// evidence-redaction through dispatch: the caller receives every value,
+    /// and the durable invocation row holds a marker for each one no schema
+    /// names (an extra argument, an open-schema part of the result).
+    #[test]
+    fn only_the_durable_row_loses_what_no_schema_names() {
+        let dir = tempfile::tempdir().unwrap();
+        let (home, xdg, state) = (
+            dir.path().join("home").display().to_string(),
+            dir.path().join("xdg").display().to_string(),
+            dir.path().join("state").display().to_string(),
+        );
+        let env = crate::config::Env::from_pairs(vec![
+            ("HOME", home.as_str()),
+            ("XDG_CONFIG_HOME", xdg.as_str()),
+            ("OPUTE_REMOTE_AGENT_ID", "agent-under-test"),
+            ("OPUTE_STANDALONE_STATE_DIR", state.as_str()),
+            ("HOST_MCP_BIND_HOST", "127.0.0.1"),
+            ("HOST_MCP_PORT", "1"),
+        ]);
+        let runtime = crate::app::new_runtime(&env).unwrap();
+        let cfg = runtime.config.clone();
+        let authz =
+            crate::store::AuthzStore::open(&cfg.standalone_state_dir, &cfg.oauth_clients).unwrap();
+        let server = crate::app::http_server(&cfg, authz, runtime.state.clone()).unwrap();
+
+        const ARG: &str = "CANARY-extra-argument-0123456789";
+        const LIVE: &str = "CANARY-open-result-0123456789";
+        let snapshot = server.catalog.snapshot();
+        let mut descriptor = snapshot.tools[0].clone();
+        descriptor.name = "redaction_probe".into();
+        descriptor.produces.clear();
+        descriptor.input_schema =
+            json!({"type": "object", "properties": {"name": {"type": "string"}}});
+        descriptor.output_schema = Some(json!({"type": "object", "properties": {
+            "kept": {"type": "string"},
+            "open": {"type": "object", "additionalProperties": true},
+        }}));
+        let capability = catalog::registry::Capability {
+            descriptor: descriptor.clone(),
+            invoke: Arc::new(|_, _| {
+                let value = json!({"kept": "k", "open": {"live": LIVE}});
+                Ok(json!({
+                    "content": [{"type": "text", "text": value.to_string()}],
+                    "structuredContent": value,
+                })
+                .as_object()
+                .unwrap()
+                .clone())
+            }),
+        };
+        let reservation = crate::resource::Reservation {
+            id: "r-1".into(),
+            request: Default::default(),
+            inherited: true,
+            created_at: None,
+            expires_at: None,
+        };
+        let args = json!({"name": "n", "extra": ARG});
+        let result = dispatch_provider(
+            &server,
+            &snapshot,
+            &descriptor,
+            &capability,
+            &crate::plan::runner::RunCtx::background(),
+            args.as_object().unwrap(),
+            &Binding::default(),
+            &reservation,
+        );
+        assert_eq!(
+            result["structuredContent"]["open"]["live"], LIVE,
+            "{result}"
+        );
+        assert_eq!(result["structuredContent"]["kept"], "k");
+        let conn = rusqlite::Connection::open(cfg.standalone_state_dir.join("state.db")).unwrap();
+        let (arguments, stored): (String, String) = conn
+            .query_row(
+                "SELECT arguments_json, result_json FROM capability_invocations WHERE operation_id=?",
+                [&descriptor.operation_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        let arguments: J = serde_json::from_str(&arguments).unwrap();
+        assert_eq!(arguments, json!({"name": "n", "extra": "[redacted]"}));
+        let stored: J = serde_json::from_str(&stored).unwrap();
+        assert_eq!(
+            stored["structured"],
+            json!({"kept": "k", "open": {"live": "[redacted]"}})
+        );
+        let all: String = conn
+            .query_row(
+                "SELECT group_concat(arguments_json || result_json || observation_json, '') FROM capability_invocations",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert!(!all.contains(ARG) && !all.contains(LIVE), "{all}");
+    }
 }

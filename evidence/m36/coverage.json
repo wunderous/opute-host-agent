@@ -8,7 +8,11 @@
    "Failed provider publication preserves prior family owners": [],
    "Successful publication retains existing exclusivity and affinity": []
   },
-  "tests": []
+  "tests": [
+   "provider::activation::tests::a_failed_activation_restores_the_family_owner_it_displaced",
+   "provider::binding::tests::accepted_call_finishes_on_predecessor_while_new_calls_use_replacement",
+   "provider::publication::tests::rejected_candidate_keeps_family_owner_and_valid_one_displaces_it"
+  ]
  },
  "audit-retention": {
   "changes": [
@@ -20,7 +24,9 @@
    ],
    "Finished operations follow the audit after their task's TTL": []
   },
-  "tests": []
+  "tests": [
+   "store::tests::audit_rows_are_pruned_by_age_and_count_but_never_while_referenced"
+  ]
  },
  "bound-mcp-request-body": {
   "changes": [
@@ -45,7 +51,9 @@
     "e2e-6/e2e6.pressure"
    ]
   },
-  "tests": []
+  "tests": [
+   "providers::tests::oversized_provider_bodies_are_refused_without_reading_them"
+  ]
  },
  "capability-input-schemas": {
   "changes": [
@@ -82,7 +90,16 @@
    "Provider families cannot reach built-in families": [],
    "The rule applies from decision D14, with delivered capabilities revised before M8": []
   },
-  "tests": []
+  "tests": [
+   "builtin::tests::a_failed_mount_disposes_what_was_mounted",
+   "builtin::tests::an_operation_without_a_definition_is_refused_and_nothing_stays_mounted",
+   "builtin::tests::dependencies_resolve_in_mount_order_and_disposal_reverses_it",
+   "builtin::tests::provider_manifests_cannot_name_built_in_families",
+   "builtin::tests::providers_cannot_reach_built_in_families_and_close_leaves_them",
+   "catalog::tests::revisions_match_manifest",
+   "seam::recorded_tools_answer_as_recorded",
+   "seam::seam_verifier"
+  ]
  },
  "child-process-environment": {
   "changes": [
@@ -201,7 +218,9 @@
   "requirements": {
    "Null arguments to a host-tunnel operation are refused without ending the provider": []
   },
-  "tests": []
+  "tests": [
+   "providers::cloudflare::tests::null_host_tunnel_arguments_are_refused"
+  ]
  },
  "cloudflare-tunneling": {
   "changes": [
@@ -255,7 +274,11 @@
   "requirements": {
    "Core HTTP clients honour the proxy environment": []
   },
-  "tests": []
+  "tests": [
+   "hostread::tests::the_http_probe_goes_through_the_environment_proxy",
+   "oauth::tests::the_metadata_fetch_connects_only_to_the_vetted_address",
+   "providers::support::tests::no_proxy_follows_gos_rules"
+  ]
  },
  "evidence-redaction": {
   "changes": [
@@ -263,11 +286,23 @@
    "rust-relative-spec-wording"
   ],
   "requirements": {
-   "Durable projection fails closed on unmarked content": [],
+   "Durable projection fails closed on unmarked content": [
+    "contract/evidence-redaction/arg.unmarked",
+    "contract/evidence-redaction/covered.unaffected",
+    "contract/evidence-redaction/result.unmarked",
+    "contract/evidence-redaction/task.unmarked"
+   ],
    "Redaction changes only what is stored": [],
    "Two named projections, chosen by destination, not a mode flag": []
   },
-  "tests": []
+  "tests": [
+   "properties::delivery_hides_exactly_write_only",
+   "properties::storage_hides_write_only_and_unnamed",
+   "tasks::tests::restore_completed_task_preserves_result",
+   "tools::tests::only_the_durable_row_loses_what_no_schema_names",
+   "tools::tests::redaction_for_delivery_passes_through_unmarked_content",
+   "tools::tests::redaction_for_storage_fails_closed_on_unmarked_content"
+  ]
  },
  "host-agent-contract": {
   "changes": [
@@ -369,7 +404,12 @@
   "requirements": {
    "Artifact downloads are limited by progress and total time": []
   },
-  "tests": []
+  "tests": [
+   "hostartifact::tests::a_download_past_the_total_limit_fails_and_installs_nothing",
+   "hostartifact::tests::a_download_that_keeps_progressing_outlasts_the_idle_limit",
+   "hostartifact::tests::a_stalled_download_fails_and_installs_nothing",
+   "hostartifact::tests::the_shipped_download_limits_are_the_specs"
+  ]
  },
  "host-fault-outcomes": {
   "changes": [
@@ -459,7 +499,10 @@
   "requirements": {
    "Sealed join material opens under every AES key size": []
   },
-  "tests": []
+  "tests": [
+   "providers::k3s::tests::an_aes192_join_key_unseals",
+   "providers::k3s::tests::join_material_keys_open_by_size"
+  ]
  },
  "k3s-membership": {
   "changes": [
@@ -476,6 +519,11 @@
   "changes": [
    "launcher-workload-slice"
   ],
+  "checkedBy": {
+   "The launcher provides the workload slice for mutations": [
+    "wunderous/host-agents npm/local-host-agent/index.test.js (npm test, its CI): 'start --allow-mutations creates the workload slice before the agent starts', 'start --allow-mutations keeps an existing workload slice', 'start --allow-mutations without a systemd user session refuses before the agent starts', 'start without --allow-mutations touches no slice'"
+   ]
+  },
   "requirements": {
    "The launcher provides the workload slice for mutations": []
   },
@@ -580,9 +628,15 @@
   ],
   "requirements": {
    "Every issued token is backed by a credential or an operator approval": [
+    "contract/oauth-issuance/authorize.unapproved",
+    "contract/oauth-issuance/cc.confidential-without-hash",
+    "contract/oauth-issuance/cc.no-secret",
+    "contract/oauth-issuance/cc.public-client",
+    "contract/oauth-issuance/cc.unknown-client",
     "e2e-auth/auth.issuance"
    ],
    "Issuance is audited without secrets": [
+    "contract/oauth-issuance/audit.issuance-line",
     "e2e-auth-2/auth2.operator",
     "e2e-auth-2/auth2.operator",
     "e2e-auth-2/auth2.operator",
@@ -590,28 +644,45 @@
     "e2e-auth/auth.issuance"
    ],
    "Issued tokens name only resources this agent serves": [
+    "contract/oauth-issuance/audience.arbitrary-host",
     "e2e-auth/auth.issuance"
    ],
    "Migration revokes pre-existing tokens": [
+    "contract/oauth-issuance/migration.idempotent",
+    "contract/oauth-issuance/migration.revokes-live-tokens",
     "e2e-auth/auth.migration",
     "e2e-auth/auth.migration"
    ],
    "Operator approval of interactive authorization requests": [
+    "contract/oauth-issuance/approval.cli-approve",
+    "contract/oauth-issuance/approval.deny",
+    "contract/oauth-issuance/approval.expiry",
+    "contract/oauth-issuance/approval.not-over-http",
+    "contract/oauth-issuance/approval.once-and-disabled",
+    "contract/oauth-issuance/approval.remembered-consent",
     "e2e-auth/auth.issuance",
     "e2e-auth/auth.issuance",
     "e2e-auth/auth.issuance",
     "e2e-auth/auth.issuance"
    ],
    "Provider access paths": [
+    "contract/oauth-issuance/provider.colocated-bearer",
+    "contract/oauth-issuance/provider.public-without-credential",
     "e2e-auth/auth.issuance"
    ],
    "Provisioned credentials for machine clients": [
+    "contract/oauth-issuance/credentials.first-start",
+    "contract/oauth-issuance/credentials.rotation",
     "e2e-1/e2e1.auth",
     "e2e-auth/auth.issuance",
     "e2e-auth/auth.issuance",
     "e2e-auth/auth.issuance"
    ],
    "Redirect, client metadata and abuse hardening": [
+    "contract/oauth-issuance/abuse.backoff-only-failures",
+    "contract/oauth-issuance/abuse.pending-flood",
+    "contract/oauth-issuance/cimd.refuses-local-metadata",
+    "contract/oauth-issuance/redirect.exact-and-loopback",
     "e2e-auth/auth.issuance",
     "e2e-auth/auth.issuance",
     "e2e-auth/auth.issuance"
@@ -743,6 +814,16 @@
    "port-provider-executables",
    "rust-relative-spec-wording"
   ],
+  "checkedBy": {
+   "Provider executables are Rust": [
+    "repo:crates/host-agent/src/bin/opute-provider-k3s.rs and the cloudflare, tailscale and hostos binaries: the providers are bins of this crate",
+    "repo:tools/parity/parity/provider_verify.py: the M9 wire, swap and release receipts (D26) recorded each provider's served contract against the record"
+   ],
+   "The release set needs no Go toolchain": [
+    "repo:tools/release/reproducible-build.sh (make reproducible-build, CI job supply-chain): every executable built twice by cargo with go and gofmt shimmed to fail; the receipt's goInvoked is false",
+    "repo:tools/release/build-artifacts.sh: the release set from cargo zigbuild alone, SHA256SUMS verified; rust-0.5.8-rc1 was built with no go on PATH (m41)"
+   ]
+  },
   "requirements": {
    "Provider executables are Rust": [],
    "The release set needs no Go toolchain": []
@@ -757,7 +838,9 @@
   "requirements": {
    "Null provider input-request entries are refused without a panic": []
   },
-  "tests": []
+  "tests": [
+   "provider::result::tests::proposed_null_input_request_refusal_preserves_decoder"
+  ]
  },
  "provider-loopback-listen": {
   "changes": [
@@ -830,8 +913,16 @@
    "rust-relative-spec-wording"
   ],
   "requirements": {
-   "A refused task completes with its refusal": [],
-   "Task-aware calls refused at admission leave no durable record": []
+   "A refused task completes with its refusal": [
+    "contract/refuse-before-operation-record/refuse.binding-platform",
+    "contract/refuse-before-operation-record/refuse.binding-standalone",
+    "contract/refuse-before-operation-record/refuse.coordinator"
+   ],
+   "Task-aware calls refused at admission leave no durable record": [
+    "contract/refuse-before-operation-record/refuse.binding-platform",
+    "contract/refuse-before-operation-record/refuse.binding-standalone",
+    "contract/refuse-before-operation-record/refuse.coordinator"
+   ]
   },
   "tests": []
  },
@@ -855,6 +946,9 @@
   ],
   "requirements": {
    "Rejected MCP calls leave no audit writes or execution effects": [
+    "contract/reject-without-audit-writes/reject.platform",
+    "contract/reject-without-audit-writes/reject.standalone",
+    "contract/reject-without-audit-writes/reject.standalone-mutations-enabled",
     "e2e-1/e2e1.auth"
    ],
    "Rejections preserve subsequent read availability": [
@@ -881,7 +975,10 @@
   "requirements": {
    "A printed resource URI parses back to itself": []
   },
-  "tests": []
+  "tests": [
+   "properties::accepted_resource_uris_round_trip",
+   "properties::resource_ids_with_unicode_whitespace_are_refused"
+  ]
  },
  "runtime-activation": {
   "changes": [
@@ -890,7 +987,9 @@
   "requirements": {
    "An activation probe is admitted under its run": []
   },
-  "tests": []
+  "tests": [
+   "cli_operations::openai_chat_activation_probes_under_the_run"
+  ]
  },
  "secret-placement": {
   "changes": [
@@ -957,10 +1056,17 @@
   ],
   "requirements": {
    "Standalone without mutations runs read tools only": [
+    "contract/standalone-read-only-gate/gate.mutations-allowed",
+    "contract/standalone-read-only-gate/gate.published-non-read-refused",
+    "contract/standalone-read-only-gate/gate.published-read-not-refused",
+    "contract/standalone-read-only-gate/gate.unpublished-with-declared-read",
+    "contract/standalone-read-only-gate/gate.unpublished-without-declared-read",
     "e2e-1/e2e1.admission"
    ],
    "The gate does not change the catalog": [],
    "The gate refuses before any effect": [
+    "contract/standalone-read-only-gate/gate.refused-leaves-no-trace",
+    "contract/standalone-read-only-gate/gate.stale-revision-first",
     "e2e-1/e2e1.admission"
    ]
   },
@@ -1000,7 +1106,10 @@
   "requirements": {
    "Removing an unknown HA endpoint names no target": []
   },
-  "tests": []
+  "tests": [
+   "providers::tailscale::tests::removing_a_known_ha_endpoint_names_its_target",
+   "providers::tailscale::tests::removing_an_unknown_ha_endpoint_names_no_target"
+  ]
  },
  "typed-ha-endpoint": {
   "changes": [
@@ -1033,7 +1142,9 @@
   "requirements": {
    "An unadmitted callback task keeps no durable record": []
   },
-  "tests": []
+  "tests": [
+   "tools::tests::an_unadmitted_task_leaves_no_durable_record"
+  ]
  },
  "validation-only-node-validates": {
   "changes": [
@@ -1126,6 +1237,8 @@
   "requirements": {
    "A corrupt zstd block fails with the decoder's own text": []
   },
-  "tests": []
+  "tests": [
+   "hostarchive::tests::zstd_faults_fail_with_the_recorded_text"
+  ]
  }
 }

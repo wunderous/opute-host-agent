@@ -795,6 +795,114 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_failed_activation_restores_the_family_owner_it_displaced() {
+        // atomic-provider-publication: "Failed activation rollback SHALL
+        // restore every family owner affected by that activation."
+        let manifest = |provider: &str, operation: &str| {
+            super::super::definition::decode_manifest(&crate::gojson::parse(format!(
+                r#"{{"provider":{{"id":"{provider}","version":"v1"}},"services":[{{"id":"service","capabilityId":"test.family","operations":[{{"id":"{operation}","version":1,"effect":"read","inputSchema":{{"type":"object"}},"outputSchema":{{"type":"object"}}}}]}}]}}"#
+            ).as_bytes()).unwrap()).unwrap()
+        };
+        let generation = |id: &str, provider: &str, state| Generation {
+            id: id.into(),
+            provider: super::super::ProviderRef {
+                id: provider.into(),
+                version: "v1".into(),
+            },
+            manifest_hash: "hash".into(),
+            endpoint: "http://127.0.0.1:1".into(),
+            state,
+            ..Default::default()
+        };
+        let lifecycle = Lifecycle::new(Default::default());
+        lifecycle
+            .restore(generation(
+                "alpha-1",
+                "alpha.provider",
+                GenerationState::Active,
+            ))
+            .unwrap();
+        lifecycle
+            .restore(generation(
+                "beta-1",
+                "beta.provider",
+                GenerationState::Candidate,
+            ))
+            .unwrap();
+        let publication = Arc::new(Publication::new(Arc::new(Registry::native(
+            crate::catalog::served().clone(),
+            Default::default(),
+        ))));
+        let factory = |operation: &Operation| {
+            Arc::new(Capability {
+                descriptor: operation.descriptor().clone(),
+                invoke: Arc::new(|_, _| Ok(Default::default())),
+            })
+        };
+        let alpha = manifest("alpha.provider", "alpha.probe");
+        publication
+            .register(&alpha, "alpha-1", factory, |_| {})
+            .unwrap();
+        publication.remember_manifest_for("alpha.provider", alpha);
+        let candidates = Arc::new(Candidates::default());
+        candidates.set_manifest("beta-1", manifest("beta.provider", "beta.probe"));
+        let directory = tempfile::tempdir().unwrap();
+        let state = Arc::new(Mutex::new(StateStore::open(directory.path()).unwrap()));
+        // The store fails once Beta is admitted, so its activation fails
+        // after Beta's publication has displaced Alpha.
+        let closing = state.clone();
+        let owner = Activation::new(
+            lifecycle.clone(),
+            candidates,
+            Arc::new(Mounts::new(lifecycle.clone())),
+            publication.clone(),
+            Some(state),
+            Hooks {
+                capability: Arc::new(move |operation| factory(operation)),
+                refresh: Arc::new(|_| {}),
+                event: Arc::new(move |event| {
+                    if event.name == "provider.admission" {
+                        closing.lock().unwrap().close();
+                    }
+                    Ok(())
+                }),
+            },
+        );
+        let error = owner
+            .activate(
+                json!({"activate":true,"providerGenerationId":"beta-1"})
+                    .as_object()
+                    .unwrap()
+                    .clone(),
+            )
+            .await
+            .unwrap_err();
+        assert!(
+            error.starts_with("persist active provider generation:"),
+            "{error}"
+        );
+        assert!(!error.contains("rollback failed"), "{error}");
+        let published = |id: &str| {
+            [publication.snapshot(), publication.wire_snapshot()]
+                .iter()
+                .all(|s| s.tools.iter().any(|d| d.operation_id == id))
+        };
+        assert!(published("alpha.probe"), "Alpha's family is restored");
+        assert!(!published("beta.probe"));
+        assert_eq!(
+            publication
+                .capability("alpha.probe")
+                .unwrap()
+                .descriptor
+                .generation_id,
+            "alpha-1"
+        );
+        assert!(publication.capability("beta.probe").is_none());
+        assert_eq!(lifecycle.active("alpha.provider").unwrap().id, "alpha-1");
+        assert!(lifecycle.active("beta.provider").is_none());
+    }
+
+    #[tokio::test]
     #[ignore = "requires owning Go activation differential driver"]
     async fn activation_fixture() {
         let rows: Value = serde_json::from_slice(

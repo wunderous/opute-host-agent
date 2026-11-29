@@ -150,6 +150,10 @@
    "why": "make_e2e6.py names the delta path specs/truthful-interrupted-plan; the change wrote it to the contract spec."
   },
   "Provisioned credentials for built-in machine clients": {
+   "contracts": [
+    "contract/oauth-issuance/credentials.first-start",
+    "contract/oauth-issuance/credentials.rotation"
+   ],
    "journeys": [
     "e2e1.auth"
    ],
@@ -172,7 +176,7 @@
   "rust-relative-spec-wording"
  ],
  "namedTests": {
-  "note": "m37: Rust tests that prove a spec but that no task of its changes names, each read against the requirement it proves (evidence/m37/README.md). A test named here must exist.",
+  "note": "m37: Rust tests that prove a spec but that no task of its changes names, each read against the requirement it proves (evidence/m37/README.md). A test named here must exist. m41: each read against its requirement (evidence/m41/README.md).",
   "cloudflare-connector-token-file": [
    "providers::cloudflare::tests::a_host_connector_never_carries_its_run_token_on_argv",
    "providers::cloudflare::tests::an_ha_connector_keeps_its_run_token_in_a_private_file",
@@ -193,6 +197,101 @@
   ],
   "write-only-relay-token": [
    "catalog::tests::d24_marks_the_relay_token_write_only"
+  ],
+  "atomic-provider-publication": [
+   "provider::publication::tests::rejected_candidate_keeps_family_owner_and_valid_one_displaces_it",
+   "provider::binding::tests::accepted_call_finishes_on_predecessor_while_new_calls_use_replacement",
+   "provider::activation::tests::a_failed_activation_restores_the_family_owner_it_displaced"
+  ],
+  "audit-retention": [
+   "store::tests::audit_rows_are_pruned_by_age_and_count_but_never_while_referenced"
+  ],
+  "bound-relay-request-body": [
+   "providers::tests::oversized_provider_bodies_are_refused_without_reading_them"
+  ],
+  "capability-seam": [
+   "seam::seam_verifier",
+   "seam::recorded_tools_answer_as_recorded",
+   "builtin::tests::an_operation_without_a_definition_is_refused_and_nothing_stays_mounted",
+   "builtin::tests::a_failed_mount_disposes_what_was_mounted",
+   "builtin::tests::dependencies_resolve_in_mount_order_and_disposal_reverses_it",
+   "builtin::tests::provider_manifests_cannot_name_built_in_families",
+   "builtin::tests::providers_cannot_reach_built_in_families_and_close_leaves_them",
+   "catalog::tests::revisions_match_manifest"
+  ],
+  "cloudflare-null-arguments": [
+   "providers::cloudflare::tests::null_host_tunnel_arguments_are_refused"
+  ],
+  "core-http-proxy": [
+   "hostread::tests::the_http_probe_goes_through_the_environment_proxy",
+   "providers::support::tests::no_proxy_follows_gos_rules",
+   "oauth::tests::the_metadata_fetch_connects_only_to_the_vetted_address"
+  ],
+  "evidence-redaction": [
+   "tools::tests::only_the_durable_row_loses_what_no_schema_names",
+   "tools::tests::redaction_for_storage_fails_closed_on_unmarked_content",
+   "tools::tests::redaction_for_delivery_passes_through_unmarked_content",
+   "tasks::tests::restore_completed_task_preserves_result",
+   "properties::storage_hides_write_only_and_unnamed",
+   "properties::delivery_hides_exactly_write_only"
+  ],
+  "host-artifacts": [
+   "hostartifact::tests::the_shipped_download_limits_are_the_specs",
+   "hostartifact::tests::a_download_that_keeps_progressing_outlasts_the_idle_limit",
+   "hostartifact::tests::a_stalled_download_fails_and_installs_nothing",
+   "hostartifact::tests::a_download_past_the_total_limit_fails_and_installs_nothing"
+  ],
+  "k3s-join-material": [
+   "providers::k3s::tests::an_aes192_join_key_unseals",
+   "providers::k3s::tests::join_material_keys_open_by_size"
+  ],
+  "provider-input-refusal": [
+   "provider::result::tests::proposed_null_input_request_refusal_preserves_decoder"
+  ],
+  "resource-id-unicode-whitespace": [
+   "properties::resource_ids_with_unicode_whitespace_are_refused",
+   "properties::accepted_resource_uris_round_trip"
+  ],
+  "runtime-activation": [
+   "cli_operations::openai_chat_activation_probes_under_the_run"
+  ],
+  "tailscale-ha-endpoint": [
+   "providers::tailscale::tests::removing_an_unknown_ha_endpoint_names_no_target",
+   "providers::tailscale::tests::removing_a_known_ha_endpoint_names_its_target"
+  ],
+  "unadmitted-callback-task-record": [
+   "tools::tests::an_unadmitted_task_leaves_no_durable_record"
+  ],
+  "zstd-corrupt-block-error-text": [
+   "hostarchive::tests::zstd_faults_fail_with_the_recorded_text"
   ]
+ },
+ "contractReferences": {
+  "note": "m41: contract scenarios that prove a requirement besides the one they name.",
+  "refuse-before-operation-record": {
+   "A refused task completes with its refusal": [
+    "contract/refuse-before-operation-record/refuse.binding-standalone",
+    "contract/refuse-before-operation-record/refuse.binding-platform",
+    "contract/refuse-before-operation-record/refuse.coordinator"
+   ]
+  }
+ },
+ "checkedBy": {
+  "note": "m41: evidence that is neither a journey, a contract scenario nor a Rust test. `repo:` names a file of this repository, which must exist.",
+  "launcher-workload-slice": {
+   "The launcher provides the workload slice for mutations": [
+    "wunderous/host-agents npm/local-host-agent/index.test.js (npm test, its CI): 'start --allow-mutations creates the workload slice before the agent starts', 'start --allow-mutations keeps an existing workload slice', 'start --allow-mutations without a systemd user session refuses before the agent starts', 'start without --allow-mutations touches no slice'"
+   ]
+  },
+  "provider-executables": {
+   "Provider executables are Rust": [
+    "repo:crates/host-agent/src/bin/opute-provider-k3s.rs and the cloudflare, tailscale and hostos binaries: the providers are bins of this crate",
+    "repo:tools/parity/parity/provider_verify.py: the M9 wire, swap and release receipts (D26) recorded each provider's served contract against the record"
+   ],
+   "The release set needs no Go toolchain": [
+    "repo:tools/release/reproducible-build.sh (make reproducible-build, CI job supply-chain): every executable built twice by cargo with go and gofmt shimmed to fail; the receipt's goInvoked is false",
+    "repo:tools/release/build-artifacts.sh: the release set from cargo zigbuild alone, SHA256SUMS verified; rust-0.5.8-rc1 was built with no go on PATH (m41)"
+   ]
+  }
  }
 }

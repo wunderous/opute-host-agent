@@ -535,4 +535,47 @@ mod tests {
             "host archive contains unsafe entry \"../x\""
         );
     }
+
+    /// zstd-corrupt-block-error-text: a corrupt compressed block fails with
+    /// the decoder's own text; frame-level faults keep the recorded text.
+    #[test]
+    fn zstd_faults_fail_with_the_recorded_text() {
+        let dir = tempfile::tempdir().unwrap();
+        let destination = dir.path().join("out");
+        std::fs::create_dir(&destination).unwrap();
+        let extract = |bytes: &[u8]| {
+            let archive = dir.path().join("a.tar.zst");
+            std::fs::write(&archive, bytes).unwrap();
+            extract_zstd_tar(
+                archive.to_str().unwrap(),
+                destination.as_os_str().as_bytes(),
+            )
+            .map(|_| ())
+        };
+        const FRAME: [u8; 6] = [0x28, 0xb5, 0x2f, 0xfd, 0x00, 0x58];
+        // One last compressed block whose literals are Huffman-coded with a
+        // table of 40 weights, every one of them zero: no valid tree.
+        let body: Vec<u8> = [
+            &[0x02 | (40 << 4), 0x02, 0x05][..],
+            &[0x80 + 40],
+            &[0u8; 20],
+            &[0u8; 8],
+        ]
+        .concat();
+        let header = 1 | (2 << 1) | ((body.len() as u32) << 3);
+        let corrupt = [&FRAME[..], &header.to_le_bytes()[..3], &body].concat();
+        let error = extract(&corrupt).unwrap_err();
+        // `extract_host_archive` prefixes this with `extract host archive: `.
+        assert!(error.starts_with("zstd: "), "{error}");
+        assert_eq!(
+            extract(b"PK\x03\x04").unwrap_err(),
+            "invalid input: magic number mismatch"
+        );
+        assert_eq!(extract(&FRAME[..4]).unwrap_err(), "unexpected EOF");
+        // A skippable frame whose declared length runs past the file.
+        assert_eq!(
+            extract(&[0x50, 0x2a, 0x4d, 0x18, 0x10, 0, 0, 0, 1, 2]).unwrap_err(),
+            "unexpected EOF"
+        );
+    }
 }

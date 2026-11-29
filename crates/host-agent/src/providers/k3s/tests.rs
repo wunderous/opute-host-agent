@@ -474,6 +474,51 @@ fn an_aes192_join_key_unseals() {
     );
 }
 
+/// k3s-join-material: a 16-byte data key unseals, and a key of a size
+/// `crypto/aes` refuses fails with its text.
+#[test]
+fn join_material_keys_open_by_size() {
+    use rsa::traits::PublicKeyParts as _;
+    let key = receiver_key();
+    let envelope = |data_key: &[u8], ciphertext: &[u8]| {
+        let encrypted_key = encrypt_oaep(
+            &key.n().to_be_bytes_trimmed_vartime(),
+            key.e()
+                .to_be_bytes_trimmed_vartime()
+                .iter()
+                .fold(0i64, |e, b| e << 8 | i64::from(*b)),
+            data_key,
+        )
+        .unwrap();
+        let envelope = marshal_strings(&[
+            ("key", &raw_url_encode(&encrypted_key)),
+            ("nonce", &raw_url_encode(&[7u8; 12])),
+            ("ciphertext", &raw_url_encode(ciphertext)),
+        ]);
+        unseal_join_material(&raw_url_encode(envelope.as_bytes()))
+    };
+    let aes128: Vec<u8> = (0..16).collect();
+    let mut sealed =
+        marshal_strings(&[("redemptionRef", "join-aes128"), ("joinToken", "t128")]).into_bytes();
+    ring::aead::LessSafeKey::new(
+        ring::aead::UnboundKey::new(&ring::aead::AES_128_GCM, &aes128).unwrap(),
+    )
+    .seal_in_place_append_tag(
+        ring::aead::Nonce::assume_unique_for_key([7u8; 12]),
+        ring::aead::Aad::empty(),
+        &mut sealed,
+    )
+    .unwrap();
+    let material = envelope(&aes128, &sealed).unwrap();
+    assert_eq!(material["redemptionRef"], "join-aes128");
+    assert_eq!(material["joinToken"], "t128");
+    let odd: Vec<u8> = (0..20).collect();
+    assert_eq!(
+        envelope(&odd, &sealed).unwrap_err(),
+        "create sealed join material cipher: crypto/aes: invalid key size 20"
+    );
+}
+
 const AES192_CIPHERTEXT: &str = "9ddb50fefddca47ea45ab3ecadccba5234bd596451cf7bdf1a2c5a01ffb40d7ebd1b9e1f4e33666e9d852b4600a3455a5ca7e1b481d1ac68664bedcb9e9cc895cbfa";
 
 /// D28 (Q17): after an acknowledged reset, a server the reset left out of

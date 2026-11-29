@@ -606,6 +606,14 @@ mod tests {
         total: Duration::from_secs(20),
     };
 
+    /// host-artifacts: the shipped limits are 300 s without a byte and one
+    /// hour in all; the tests below run the same code with short ones.
+    #[test]
+    fn the_shipped_download_limits_are_the_specs() {
+        assert_eq!(DOWNLOAD_LIMITS.idle, Duration::from_secs(300));
+        assert_eq!(DOWNLOAD_LIMITS.total, Duration::from_secs(3600));
+    }
+
     #[test]
     fn a_download_that_keeps_progressing_outlasts_the_idle_limit() {
         let dir = tempfile::tempdir().unwrap();
