@@ -29,7 +29,7 @@ use crate::provider::definition::{
 use crate::provider::ProviderRef;
 use crate::resource::Uri;
 use serde_json::{json, Map, Value as J};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const VERSION: &str = "1.0.1";
 const TUNNELING: &str = "opute.capability.tunneling.v1";
@@ -756,6 +756,41 @@ fn reconcile_legacy_host_tunnel_with(
 
 const CONTAINER_TUNNEL_SCRIPT: &str = "set -eu; curl -fsSL --proto =https --tlsv1.2 \"$1\" -o /tmp/cloudflared; echo \"$2  /tmp/cloudflared\" | sha256sum -c -; install -m 0755 /tmp/cloudflared /usr/local/bin/cloudflared; umask 077; mkdir -p /etc/opute-cloudflare; cat > /etc/opute-cloudflare/tunnel-token; chmod 0600 /etc/opute-cloudflare/tunnel-token; chmod 0700 /etc/opute-cloudflare; cat > /etc/systemd/system/opute-cloudflare-tunnel.service <<'UNIT'\n[Unit]\nAfter=network-online.target\n\n[Service]\nExecStart=/usr/local/bin/cloudflared tunnel --no-autoupdate run --token-file /etc/opute-cloudflare/tunnel-token\nRestart=on-failure\n\n[Install]\nWantedBy=multi-user.target\nUNIT\nchmod 0644 /etc/systemd/system/opute-cloudflare-tunnel.service; systemctl daemon-reload; systemctl enable --now opute-cloudflare-tunnel.service";
 
+/// m38 (K3): the unit and token file `CONTAINER_TUNNEL_SCRIPT` installed.
+const CONTAINER_TUNNEL_REMOVE: &str = "systemctl disable --now opute-cloudflare-tunnel.service >/dev/null 2>&1 || true; rm -f /etc/systemd/system/opute-cloudflare-tunnel.service /etc/opute-cloudflare/tunnel-token; systemctl daemon-reload";
+
+/// m38 (K3): Cloudflare refuses to delete a tunnel with live connections
+/// (1022), so the container's connector stops before the tunnel goes.
+fn remove_container_connector_with(
+    call: &mut dyn FnMut(&str, J) -> Result<(), String>,
+    args: &Args,
+) -> Result<(), String> {
+    let target = typed_target_uri(&args.string("targetUri", ""), "container")?;
+    call(
+        "run_instance_command",
+        json!({
+            "uri": target.to_string(),
+            "command": "sh",
+            "args": ["-c", CONTAINER_TUNNEL_REMOVE],
+            "timeoutMs": 120000,
+        }),
+    )
+}
+
+/// A connector just stopped may still count as connected for a few
+/// seconds; its tunnel is deleted once Cloudflare lets it go.
+fn unpublish_when_disconnected(args: &Args, wait: Duration) -> Result<(), String> {
+    let deadline = Instant::now() + wait;
+    loop {
+        match api::unpublish_dedicated_tunnel(args) {
+            Err(e) if e.contains("\"code\":1022") && Instant::now() < deadline => {
+                std::thread::sleep(Duration::from_secs(5));
+            }
+            other => return other,
+        }
+    }
+}
+
 fn reconcile_container_tunnel(client: &HostAgent, args: &Args) -> Result<(), String> {
     reconcile_container_tunnel_with(
         &mut |name, arguments| client.call_host(name, arguments).map(|_| ()),
@@ -1060,8 +1095,19 @@ fn remove_tunnel(ctx: &Ctx, args: &Args) -> Outcome {
             }
         }
     }
+    if args.string("placement", "") == "container" {
+        if let Ok(client) = connect_host_agent(ctx) {
+            let removed = remove_container_connector_with(
+                &mut |name, arguments| client.call_host(name, arguments).map(|_| ()),
+                args,
+            );
+            if let (Err(e), false) = (removed, dedicated) {
+                return Err(e);
+            }
+        }
+    }
     if dedicated {
-        api::unpublish_dedicated_tunnel(args)?;
+        unpublish_when_disconnected(args, Duration::from_secs(90))?;
     }
     Ok(json!({
         "contractVersion": TUNNELING,

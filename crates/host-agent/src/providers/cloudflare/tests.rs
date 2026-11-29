@@ -353,3 +353,39 @@ fn a_failed_connector_unpublishes_the_tunnel_it_minted() {
     assert!(with_rollback(true, Ok(()), || unpublished += 1).is_ok());
     assert_eq!(unpublished, 1);
 }
+
+/// m38 (K3): removing a container's tunnel first stops and removes the
+/// connector unit and token file the provider installed in it; Cloudflare
+/// refuses to delete a tunnel that still has connections (1022).
+#[test]
+fn removing_a_container_tunnel_removes_its_connector() {
+    let mut calls = Vec::new();
+    let args = Args::from_map(
+        json!({"placement": "container", "targetUri": "container:local:e2e-c4"})
+            .as_object()
+            .unwrap()
+            .clone(),
+    );
+    remove_container_connector_with(
+        &mut |name, arguments| {
+            calls.push((name.to_string(), arguments));
+            Ok(())
+        },
+        &args,
+    )
+    .unwrap();
+    assert_eq!(calls.len(), 1);
+    let (name, arguments) = &calls[0];
+    assert_eq!(name, "run_instance_command");
+    assert_eq!(arguments["uri"], "container:local:e2e-c4");
+    let script = arguments["args"][1].as_str().unwrap();
+    for installed in [
+        "opute-cloudflare-tunnel.service",
+        "/etc/systemd/system/opute-cloudflare-tunnel.service",
+        "/etc/opute-cloudflare/tunnel-token",
+    ] {
+        assert!(CONTAINER_TUNNEL_SCRIPT.contains(installed));
+        assert!(script.contains(installed), "{installed} is not removed");
+    }
+    assert!(arguments.get("stdin").is_none());
+}
