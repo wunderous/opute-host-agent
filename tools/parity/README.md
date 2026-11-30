@@ -1,7 +1,13 @@
 # Parity harness
 
+> **Historical since D60 (2026-11-29).** The Go agent is retired, and the make
+> targets that built or ran Go are removed from the Makefile. The Go/Rust
+> commands below record how the committed m0–m12b evidence was produced (D27:
+> it is not rerun). What still runs is Rust-only: `make parity-test`,
+> `make parity-contracts`, `make parity-rust-canaries` and `make rust-suites`.
+
 The M0 differential harness from
-[milestones.md](../../openspec/changes/reimplement-host-agent-in-rust/milestones.md) §2.
+[milestones.md](../../openspec/changes/archive/2026-11-29-reimplement-host-agent-in-rust/milestones.md) §2.
 It runs the same versioned scenario against two Host Agent binaries, each in
 its own sandbox, and compares what a client, an operator, or the host could
 observe. It is Python 3.11 standard library only, so it does not depend on

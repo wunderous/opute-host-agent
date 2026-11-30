@@ -3,8 +3,10 @@
 Opute Host Agent was first written in Go
 ([`wunderous/host-agents`](https://github.com/wunderous/host-agents)) and then
 reimplemented in Rust in this repository, behavior first. The Rust agent has
-been the published agent since 0.3.0. The Go tree is frozen and stays
-available as a rollback target.
+been the published agent since 0.3.0. The Go agent was retired on
+2026-11-29 (decision D60): its source left `wunderous/host-agents`, and its
+published v0.2.x releases stay. A host still on v0.2.4 upgrades by starting
+the Rust agent on its state, and can roll back within five minutes.
 
 The repository keeps the specification, the decisions and the evidence next to
 the code. You don't need any of it to use the agent. It's here for
@@ -54,16 +56,17 @@ check that two clean, locked, offline builds are byte-identical.
 4. **Readiness.** `evidence/cutover/readiness.py` admits a candidate only when
    every gate passed on that exact build. The review packet for each release
    is in
-   [cutover-review-packet.md](../openspec/changes/reimplement-host-agent-in-rust/cutover-review-packet.md).
+   [cutover-review-packet.md](../openspec/changes/archive/2026-11-29-reimplement-host-agent-in-rust/cutover-review-packet.md).
 
 ## History of the migration
 
-- [Migration proposal](../openspec/changes/reimplement-host-agent-in-rust/proposal.md)
-  and [design](../openspec/changes/reimplement-host-agent-in-rust/design.md)
-- [Milestones and E2E plan](../openspec/changes/reimplement-host-agent-in-rust/milestones.md)
-- [Legacy and compatibility inventory](../openspec/changes/reimplement-host-agent-in-rust/legacy-inventory.md)
+- [Migration proposal](../openspec/changes/archive/2026-11-29-reimplement-host-agent-in-rust/proposal.md)
+  and [design](../openspec/changes/archive/2026-11-29-reimplement-host-agent-in-rust/design.md)
+- [Milestones and E2E plan](../openspec/changes/archive/2026-11-29-reimplement-host-agent-in-rust/milestones.md)
+- [Legacy and compatibility inventory](../openspec/changes/archive/2026-11-29-reimplement-host-agent-in-rust/legacy-inventory.md)
 - [Cutover parity gate](../.agents/decisions/rust-cutover-parity-gate.json)
 - [Parity harness](../tools/parity/README.md)
 
-Go parity checks stopped once the Rust agent shipped. The Rust agent is now
-built against the specification in `openspec/specs/`.
+Go parity checks stopped once the Rust agent shipped (D27), and the Go agent
+was retired (D60). The Rust agent is built against the specification in
+`openspec/specs/`.

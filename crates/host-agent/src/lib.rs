@@ -1,6 +1,6 @@
 //! Opute Host Agent (Rust) as a library: the agent executable and the provider
 //! executables (D26) share it. Behavior is pinned to the Go baseline recorded
-//! in `baseline/source-lock.json`; see `openspec/changes/reimplement-host-agent-in-rust`.
+//! in `baseline/source-lock.json`; see `openspec/changes/archive/2026-11-29-reimplement-host-agent-in-rust`.
 
 // Declared first: the go_err! macro is textually scoped.
 #[macro_use]

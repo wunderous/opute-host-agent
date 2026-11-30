@@ -452,6 +452,15 @@ class Format(unittest.TestCase):
         for name, text in make_auth2.render().items():
             self.assertEqual((E2E / "journeys" / name).read_text(), text, f"{name}: rerun make_auth2.py")
 
+    def test_go_retirement_cutover_journey_is_the_generator_output(self):
+        sys.path.insert(0, str(E2E / "journeys"))
+        import make_e2e1
+        if not Path(make_e2e1.CANDIDATE_NEXT.replace("${PARITY}", str(make_e2e1.PARITY))).exists():
+            self.skipTest("the journey's pinned inputs live under .parity/ (absent on CI)")
+        import make_m42  # hashes its inputs on import
+        for name, text in make_m42.render().items():
+            self.assertEqual((E2E / "journeys" / name).read_text(), text, f"{name}: rerun make_m42.py")
+
     def test_m25_probes_match_the_generator_and_gate(self):
         sys.path.insert(0, str(E2E / "journeys"))
         import make_e2e1

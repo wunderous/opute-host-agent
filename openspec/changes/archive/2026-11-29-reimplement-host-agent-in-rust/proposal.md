@@ -33,7 +33,7 @@ None.
 
 None. This is a pure implementation refactor, so `.openspec.yaml` sets
 `skip_specs: true`. The repository's
-[Host Agent contract spec](../../specs/host-agent-contract/spec.md) records the
+[Host Agent contract spec](../../../specs/host-agent-contract/spec.md) records the
 behavior to preserve; this change has no requirement delta.
 
 ## Impact
