@@ -19,7 +19,7 @@ The Host Agent SHALL refuse the call before applying anything when any of these 
 - `baseline` is requested with an ingress class other than `traefik`;
 - a policy is supplied without `baseline`;
 - the policy is over 2048 bytes or contains a control character;
-- a middleware of that name exists without the agent's label.
+- a middleware of that name exists without the agent's label for that Ingress.
 
 With `none`, the Ingress SHALL carry no middleware reference, and the agent's middleware for that Ingress SHALL be
 deleted. `remove_service_domain` SHALL delete the agent's middleware for that Ingress, and no other middleware.
@@ -37,7 +37,7 @@ deleted. `remove_service_domain` SHALL delete the agent's middleware for that In
 - **THEN** the call fails with an error naming the class, and nothing is applied
 
 #### Scenario: A foreign middleware is never taken over
-- **WHEN** a middleware named `<ingressName>-security-headers` exists without the agent's label, and a client asks for `baseline`
+- **WHEN** a middleware of the headers name exists without the agent's label for that Ingress, and a client asks for `baseline`
 - **THEN** the call fails naming that middleware, and the middleware is unchanged
 
 #### Scenario: Turning the headers off and removing the domain

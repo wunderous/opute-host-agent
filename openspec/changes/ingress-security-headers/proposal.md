@@ -15,8 +15,9 @@ sets those headers itself. Most don't.
 - `configure_service_domain` gains two optional inputs:
   - **`securityHeaders`:** `none` (the default) or `baseline`.
   - **`contentSecurityPolicy`:** a policy string the app supplies. It's accepted only with `baseline`.
-- **With `baseline`:** the agent applies one Traefik `Middleware` named `<ingressName>-security-headers` in the
-  Ingress's namespace. It carries the labels `app.kubernetes.io/managed-by: opute-host-agent`,
+- **With `baseline`:** the agent applies one Traefik `Middleware` in the Ingress's namespace, named
+  `<ingressName>-security-headers` with each `.` replaced by `-` (Traefik resolves a reference only to a dotless
+  name; m44-r1 found a dotted one disables the router). It carries the labels `app.kubernetes.io/managed-by: opute-host-agent`,
   `app.kubernetes.io/component: security-headers` and `app.kubernetes.io/instance: <ingressName>`, and the Ingress references it through
   `traefik.ingress.kubernetes.io/router.middlewares`. Every response then carries:
   - `Strict-Transport-Security: max-age=31536000`, without `includeSubDomains` or `preload`;
@@ -30,8 +31,8 @@ sets those headers itself. Most don't.
   - a policy without `baseline`;
   - a policy over 2048 bytes, or one containing a control character;
   - a `baseline` whose ingress name is too long for a label value (63 characters);
-  - a middleware of that name that exists without the agent's label. The agent never takes over a middleware it
-    didn't create.
+  - a middleware of that name that exists without the agent's label for this Ingress. The agent never takes over a
+    middleware it didn't create for it.
 - **With `none`:** the Ingress is applied without the reference, and the agent deletes the middleware it labelled for
   that Ingress, if one exists. Calling again with the same inputs changes nothing.
 - **`remove_service_domain`:** also deletes the labelled middleware, and only that one.

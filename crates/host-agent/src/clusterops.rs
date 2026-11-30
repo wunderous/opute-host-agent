@@ -518,9 +518,9 @@ impl Kubernetes {
         };
         let policy = security_headers(args, class)?;
         let (namespace, ingress) = (args.namespace.trim(), args.ingress_name.trim());
-        let middleware = format!("{ingress}{HEADERS_SUFFIX}");
+        let middleware = headers_middleware_name(ingress);
         if policy.is_some() {
-            self.refuse_foreign_middleware(&args.vm_name, namespace, &middleware)?;
+            self.refuse_foreign_middleware(&args.vm_name, namespace, ingress, &middleware)?;
         }
         let mut manifest = String::new();
         let mut annotations = String::new();
@@ -556,12 +556,13 @@ impl Kubernetes {
         Ok(out)
     }
 
-    /// D61: a middleware of the headers name that the agent did not label is
-    /// someone else's, and is never taken over.
+    /// D61: a middleware of the headers name that the agent did not label for
+    /// this Ingress is someone else's, and is never taken over.
     fn refuse_foreign_middleware(
         &self,
         name: &str,
         namespace: &str,
+        ingress: &str,
         middleware: &str,
     ) -> Result<(), String> {
         let get = [
@@ -572,15 +573,15 @@ impl Kubernetes {
             namespace,
             "--ignore-not-found",
             "-o",
-            "jsonpath={.metadata.labels.app\\.kubernetes\\.io/managed-by}|",
+            "jsonpath={.metadata.labels.app\\.kubernetes\\.io/managed-by}|{.metadata.labels.app\\.kubernetes\\.io/instance}",
         ]
         .map(String::from);
         let owner = self.run_kubectl(name, &get, "read the security headers middleware")?;
-        if owner.is_empty() || owner == format!("{MANAGED_BY}|") {
+        if owner.is_empty() || owner == format!("{MANAGED_BY}|{ingress}") {
             return Ok(());
         }
         Err(format!(
-            "middleware {namespace}/{middleware} exists and is not managed by this agent; securityHeaders baseline would replace it"
+            "middleware {namespace}/{middleware} exists and is not managed by this agent for Ingress {ingress}; securityHeaders baseline would replace it"
         ))
     }
 
@@ -694,6 +695,12 @@ fn security_headers(args: &DomainArgs, class: &str) -> Result<Option<String>, St
             policy.trim_end_matches([';', ' '])
         )
     }))
+}
+
+/// D61: the middleware's name, without dots: Traefik resolves a router's
+/// `namespace-name@kubernetescrd` reference only for a dotless name.
+fn headers_middleware_name(ingress: &str) -> String {
+    format!("{}{HEADERS_SUFFIX}", ingress.replace('.', "-"))
 }
 
 /// A Kubernetes label value.
@@ -3008,12 +3015,12 @@ mod tests {
             .configure_domain(&domain("baseline", "default-src 'self';", ""))
             .unwrap();
         assert_eq!(out["securityHeaders"], "baseline");
-        assert_eq!(out["middleware"], "minimal.opute.io-security-headers");
+        assert_eq!(out["middleware"], "minimal-opute-io-security-headers");
         let calls = calls.lock().unwrap();
         assert_eq!(calls[0].0, EXEC_COMMAND);
         assert_eq!(
             calls[0].1["kubectlArgs"][2],
-            "minimal.opute.io-security-headers"
+            "minimal-opute-io-security-headers"
         );
         let manifest = manifest(&calls);
         for line in [
@@ -3027,7 +3034,7 @@ mod tests {
             "referrerPolicy: strict-origin-when-cross-origin",
             "contentSecurityPolicy: \"default-src 'self'; frame-ancestors 'self'\"",
             "Server: \"\"",
-            "traefik.ingress.kubernetes.io/router.middlewares: site-minimal.opute.io-security-headers@kubernetescrd",
+            "traefik.ingress.kubernetes.io/router.middlewares: site-minimal-opute-io-security-headers@kubernetescrd",
         ] {
             assert!(manifest.contains(line), "{line} missing from\n{manifest}");
         }
@@ -3137,7 +3144,7 @@ mod tests {
             .unwrap_err();
         assert!(
             err.contains(
-                "site/minimal.opute.io-security-headers exists and is not managed by this agent"
+                "site/minimal-opute-io-security-headers exists and is not managed by this agent for Ingress minimal.opute.io"
             ),
             "{err}"
         );
@@ -3146,7 +3153,9 @@ mod tests {
             .unwrap()
             .iter()
             .any(|(op, _)| op == APPLY_MANIFEST));
-        let (k8s, _) = domain_fake(Ok("opute-host-agent|"), Ok(""));
+        let (k8s, _) = domain_fake(Ok("opute-host-agent|minimal-opute.io"), Ok(""));
+        assert!(k8s.configure_domain(&domain("baseline", "", "")).is_err());
+        let (k8s, _) = domain_fake(Ok("opute-host-agent|minimal.opute.io"), Ok(""));
         assert!(k8s.configure_domain(&domain("baseline", "", "")).is_ok());
     }
 
