@@ -34,7 +34,7 @@ from make_e2e3a import res, task
 
 GATE = "e2e-headers"
 VERSION = os.environ.get("E2E_HEADERS_VERSION", "0.5.9")
-CANDIDATE = os.environ.get("E2E_HEADERS_CANDIDATE", "${PARITY}/e2e/release/rust-0.5.9-rc1")
+CANDIDATE = os.environ.get("E2E_HEADERS_CANDIDATE", "${PARITY}/e2e/release/rust-0.5.9-rc2")
 SPEC = "openspec/specs/service-exposure/spec.md"
 RULE = "A published service domain can carry security headers"
 N = 8
@@ -43,7 +43,15 @@ PROBE = "python3 /opt/opute-e2e/guest/headersprobe.py"
 KUBECTL = f"incus exec {e7.NAME} -- k3s kubectl"
 SELECTOR = ("app.kubernetes.io/managed-by=opute-host-agent,app.kubernetes.io/component=security-headers,"
             "app.kubernetes.io/instance=" + HOST)
-MIDDLEWARE = HOST.replace(".", "-") + "-security-headers"
+# Assertion values are not expanded, so the run's hostname is matched by pattern.
+HOST_PATTERN = r"e2e-c8-[a-z0-9-]+\.opute\.io"
+# the agent's middleware: the Ingress name with no dot left (m44-r1)
+MIDDLEWARE_NAME = r"^e2e-c8-[a-z0-9-]+-opute-io-security-headers$"
+
+
+def objects(count: int, ingress: bool) -> str:
+    """The middlewares guest step's output: the agent's middleware count, then the site's Ingress if present."""
+    return f"^{count}\\n" + (f"ingress\\.networking\\.k8s\\.io/{HOST_PATTERN}\\n" if ingress else "") + "$"
 FOREIGN = "e2e-foreign"
 DOMAIN_LINE = "hostname: '${vars.inputs.hostname}', serviceName: site, servicePort: 80}"
 CANDIDATE_FILES = {"candidate": inp(CANDIDATE + "/host-agent-linux-x64.gz"),
@@ -141,7 +149,7 @@ def header_requirements() -> list[dict]:
             a(origin, "json.headers.strict-transport-security", equals=HSTS),
             a(origin, "json.headers.content-security-policy", equals=CSP),
             a(origin, "json.headers.server", absent=True),
-            a("onObjects", "stdout", equals=f"1\ningress.networking.k8s.io/{HOST}\n"),
+            a("onObjects", "stdout", matches=objects(1, True)),
             a("traefikErrors", "stdout", equals="0\n"),
             scenario="Baseline headers on a published hostname: the site recipe's domain node asks for baseline; a "
                      "visitor's fetch over verified TLS carries HSTS, nosniff, Referrer-Policy and frame-ancestors, "
@@ -168,9 +176,9 @@ def header_requirements() -> list[dict]:
             a("offOrigin", "json.status", equals=200),
             a("offOrigin", "json.headers.strict-transport-security", absent=True),
             a("offOrigin", "json.headers.server", matches="^nginx"),
-            a("offObjects", "stdout", equals=f"0\ningress.networking.k8s.io/{HOST}\n"),
-            res("onAgain", "structuredContent.middleware", equals=MIDDLEWARE),
-            a("onAgainObjects", "stdout", equals=f"1\ningress.networking.k8s.io/{HOST}\n"),
+            a("offObjects", "stdout", matches=objects(0, True)),
+            res("onAgain", "structuredContent.middleware", matches=MIDDLEWARE_NAME),
+            a("onAgainObjects", "stdout", matches=objects(1, True)),
             res("remove", "isError", **{"in": [False, "<absent>"]}),
             a("removedObjects", "stdout", equals="0\n"),
             a("unplant", "stdout", equals="removed\n"),

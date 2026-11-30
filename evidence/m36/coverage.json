@@ -354,7 +354,8 @@
     "e2e-6/e2e6.kill",
     "e2e-7/e2e7.public-site",
     "e2e-connectors-2/conn2.kubernetes",
-    "e2e-connectors/conn.kubernetes"
+    "e2e-connectors/conn.kubernetes",
+    "e2e-headers/m44.headers"
    ],
    "Each task runs in its own workload unit": [
     "e2e-4/e2e4.restart"
@@ -376,12 +377,14 @@
     "e2e-2/e2e2.plans",
     "e2e-7/e2e7.public-site",
     "e2e-connectors-2/conn2.kubernetes",
-    "e2e-connectors/conn.kubernetes"
+    "e2e-connectors/conn.kubernetes",
+    "e2e-headers/m44.headers"
    ],
    "Revisioned provider-neutral catalog and lifecycle": [
     "e2e-7/e2e7.public-site",
     "e2e-connectors-2/conn2.kubernetes",
-    "e2e-connectors/conn.kubernetes"
+    "e2e-connectors/conn.kubernetes",
+    "e2e-headers/m44.headers"
    ],
    "The Host Agent knows no orchestrator": [],
    "Typed target and effect admission": [
@@ -852,7 +855,8 @@
    "Provider executables listen on loopback only": [
     "e2e-7/e2e7.public-site",
     "e2e-connectors-2/conn2.kubernetes",
-    "e2e-connectors/conn.kubernetes"
+    "e2e-connectors/conn.kubernetes",
+    "e2e-headers/m44.headers"
    ]
   },
   "tests": [
@@ -936,7 +940,8 @@
    "A plan node never starts a plan run of its own": [
     "e2e-7/e2e7.public-site",
     "e2e-connectors-2/conn2.kubernetes",
-    "e2e-connectors/conn.kubernetes"
+    "e2e-connectors/conn.kubernetes",
+    "e2e-headers/m44.headers"
    ]
   },
   "tests": []
@@ -1031,14 +1036,23 @@
  "service-exposure": {
   "changes": [
    "bind-standalone-service-domain",
+   "ingress-security-headers",
    "mode-free-spec-wording"
   ],
   "requirements": {
    "A published service domain call can succeed": [
     "e2e-3/e2e3.site"
+   ],
+   "A published service domain can carry security headers": [
+    "e2e-headers/m44.headers",
+    "e2e-headers/m44.headers",
+    "e2e-headers/m44.headers",
+    "e2e-headers/m44.headers"
    ]
   },
-  "tests": []
+  "tests": [
+   "clusterops::tests::baseline_publishes_the_headers_middleware"
+  ]
  },
  "serving-assignment": {
   "changes": [
@@ -1157,7 +1171,8 @@
    "A validation-only node always evaluates its validation": [
     "e2e-7/e2e7.public-site",
     "e2e-connectors-2/conn2.kubernetes",
-    "e2e-connectors/conn.kubernetes"
+    "e2e-connectors/conn.kubernetes",
+    "e2e-headers/m44.headers"
    ]
   },
   "tests": []

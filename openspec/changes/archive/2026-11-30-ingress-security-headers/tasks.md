@@ -10,6 +10,6 @@
 
 ## 3. Evidence
 
-- [x] 3.1 Release candidate `rust-0.5.9-rc1`, after `make fuzz`.
-- [x] 3.2 Journey `m44.headers` (`make_headers.py`, probe `headersprobe.py`). Gate `e2e-headers` passes on m44-r1.
+- [x] 3.1 Release candidate `rust-0.5.9-rc2` (`399ca2afc`), after `make fuzz`; rc1 failed m44-r1 (finding F1, `evidence/m44/README.md`).
+- [x] 3.2 Journey `m44.headers` (`make_headers.py`, probe `headersprobe.py`). Gate `e2e-headers` passes on m44-r3.
 - [x] 3.3 `coverage.json`, `make spec-validate`, `make e2e-test`, `make rust-check`, `make rust-suites`. Archive this change.
