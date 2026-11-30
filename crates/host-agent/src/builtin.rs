@@ -2461,6 +2461,8 @@ fn service_exposure(k8s: &crate::clusterops::Kubernetes) -> Service {
         service_name: text(call.args, "serviceName").into(),
         service_port: int_field(call.args, "servicePort"),
         ingress_class: text(call.args, "ingressClass").into(),
+        security_headers: text(call.args, "securityHeaders").into(),
+        content_security_policy: text(call.args, "contentSecurityPolicy").into(),
     };
     Service {
         id: "service-exposure",

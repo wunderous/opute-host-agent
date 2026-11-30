@@ -12740,6 +12740,11 @@
    "description": "Map a Kubernetes Service to a caller-selected hostname through the configured ingress class.",
    "inputSchema": {
     "properties": {
+     "contentSecurityPolicy": {
+      "description": "The app's own Content-Security-Policy, sent with securityHeaders baseline; frame-ancestors 'self' is appended when the policy has none.",
+      "maxLength": 2048,
+      "type": "string"
+     },
      "hostname": {
       "type": "string"
      },
@@ -12750,6 +12755,14 @@
       "type": "string"
      },
      "namespace": {
+      "type": "string"
+     },
+     "securityHeaders": {
+      "description": "none (the default) publishes the Ingress as is. baseline adds HSTS, nosniff, Referrer-Policy and a frame-ancestors Content-Security-Policy to every response and removes the Server header, through a Traefik middleware the agent owns; it needs the traefik ingress class.",
+      "enum": [
+       "none",
+       "baseline"
+      ],
       "type": "string"
      },
      "serviceName": {
