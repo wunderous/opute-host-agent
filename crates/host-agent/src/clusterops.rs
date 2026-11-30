@@ -516,13 +516,30 @@ impl Kubernetes {
             "" => "traefik",
             class => class,
         };
-        let manifest = format!(
-            "apiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: {}\n  namespace: {}\nspec:\n  ingressClassName: {class}\n  rules:\n    - host: {hostname}\n      http:\n        paths:\n          - path: /\n            pathType: Prefix\n            backend:\n              service:\n                name: {}\n                port:\n                  number: {}\n",
+        let policy = security_headers(args, class)?;
+        let (namespace, ingress) = (args.namespace.trim(), args.ingress_name.trim());
+        let middleware = format!("{ingress}{HEADERS_SUFFIX}");
+        if policy.is_some() {
+            self.refuse_foreign_middleware(&args.vm_name, namespace, &middleware)?;
+        }
+        let mut manifest = String::new();
+        let mut annotations = String::new();
+        if let Some(policy) = &policy {
+            manifest = headers_middleware(namespace, ingress, &middleware, policy);
+            annotations = format!(
+                "  annotations:\n    traefik.ingress.kubernetes.io/router.middlewares: {namespace}-{middleware}@kubernetescrd\n"
+            );
+        }
+        manifest.push_str(&format!(
+            "apiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: {}\n  namespace: {}\n{annotations}spec:\n  ingressClassName: {class}\n  rules:\n    - host: {hostname}\n      http:\n        paths:\n          - path: /\n            pathType: Prefix\n            backend:\n              service:\n                name: {}\n                port:\n                  number: {}\n",
             args.ingress_name, args.namespace, args.service_name, args.service_port
-        );
+        ));
         let target = self.target_uri(&args.vm_name)?;
         self.apply_manifest(&target, &manifest)?;
-        Ok(json!({
+        if policy.is_none() {
+            self.delete_headers_middleware(&args.vm_name, namespace, ingress)?;
+        }
+        let mut out = json!({
             "vmName": args.vm_name,
             "namespace": args.namespace,
             "ingressName": args.ingress_name,
@@ -530,8 +547,68 @@ impl Kubernetes {
             "serviceName": args.service_name,
             "servicePort": args.service_port,
             "ingressClass": class,
+            "securityHeaders": if policy.is_some() { "baseline" } else { "none" },
             "configured": true,
-        }))
+        });
+        if policy.is_some() {
+            out["middleware"] = J::from(middleware);
+        }
+        Ok(out)
+    }
+
+    /// D61: a middleware of the headers name that the agent did not label is
+    /// someone else's, and is never taken over.
+    fn refuse_foreign_middleware(
+        &self,
+        name: &str,
+        namespace: &str,
+        middleware: &str,
+    ) -> Result<(), String> {
+        let get = [
+            "get",
+            "middlewares.traefik.io",
+            middleware,
+            "-n",
+            namespace,
+            "--ignore-not-found",
+            "-o",
+            "jsonpath={.metadata.labels.app\\.kubernetes\\.io/managed-by}|",
+        ]
+        .map(String::from);
+        let owner = self.run_kubectl(name, &get, "read the security headers middleware")?;
+        if owner.is_empty() || owner == format!("{MANAGED_BY}|") {
+            return Ok(());
+        }
+        Err(format!(
+            "middleware {namespace}/{middleware} exists and is not managed by this agent; securityHeaders baseline would replace it"
+        ))
+    }
+
+    /// D61: the middleware this agent labelled for one Ingress, and no other.
+    /// A cluster without the Traefik CRD has none; a name no label can carry
+    /// was never given one.
+    fn delete_headers_middleware(
+        &self,
+        name: &str,
+        namespace: &str,
+        ingress: &str,
+    ) -> Result<(), String> {
+        if !label_value(ingress) {
+            return Ok(());
+        }
+        let delete = [
+            "delete".to_string(),
+            "middlewares.traefik.io".into(),
+            "-n".into(),
+            namespace.into(),
+            "-l".into(),
+            format!("app.kubernetes.io/managed-by={MANAGED_BY},app.kubernetes.io/component=security-headers,app.kubernetes.io/instance={ingress}"),
+            "--ignore-not-found".into(),
+        ];
+        match self.run_kubectl(name, &delete, "delete the security headers middleware") {
+            Err(e) if !e.contains("doesn't have a resource type") => Err(e),
+            _ => Ok(()),
+        }
     }
 
     /// `RemoveServiceDomain`: a missing Ingress is already removed.
@@ -557,6 +634,11 @@ impl Kubernetes {
                 return Err(e);
             }
         }
+        self.delete_headers_middleware(
+            &args.vm_name,
+            args.namespace.trim(),
+            args.ingress_name.trim(),
+        )?;
         Ok(json!({
             "vmName": args.vm_name,
             "namespace": args.namespace,
@@ -564,6 +646,76 @@ impl Kubernetes {
             "deleted": true,
         }))
     }
+}
+
+/// D61: the label every security headers middleware carries.
+const MANAGED_BY: &str = "opute-host-agent";
+const HEADERS_SUFFIX: &str = "-security-headers";
+
+/// D61: the Content-Security-Policy a `baseline` call sends, or `None` for
+/// `none`. Every refusal comes before anything is applied.
+fn security_headers(args: &DomainArgs, class: &str) -> Result<Option<String>, String> {
+    let baseline = match args.security_headers.trim() {
+        "" | "none" => false,
+        "baseline" => true,
+        other => {
+            return Err(format!(
+                "securityHeaders must be none or baseline, not {other}"
+            ))
+        }
+    };
+    let policy = args.content_security_policy.trim();
+    if !baseline {
+        if !policy.is_empty() {
+            return Err("contentSecurityPolicy needs securityHeaders baseline".into());
+        }
+        return Ok(None);
+    }
+    if policy.len() > 2048 || policy.chars().any(char::is_control) {
+        return Err(
+            "contentSecurityPolicy must be at most 2048 bytes with no control characters".into(),
+        );
+    }
+    if class != "traefik" {
+        return Err(format!(
+            "securityHeaders baseline needs the traefik ingress class; {class} is not supported"
+        ));
+    }
+    if !label_value(args.ingress_name.trim()) {
+        return Err("securityHeaders baseline needs an ingressName that is a label value: at most 63 letters, digits, '-', '_' or '.', starting and ending with a letter or digit".into());
+    }
+    Ok(Some(if policy.is_empty() {
+        "frame-ancestors 'self'".into()
+    } else if policy.to_ascii_lowercase().contains("frame-ancestors") {
+        policy.into()
+    } else {
+        format!(
+            "{}; frame-ancestors 'self'",
+            policy.trim_end_matches([';', ' '])
+        )
+    }))
+}
+
+/// A Kubernetes label value.
+fn label_value(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    !bytes.is_empty()
+        && bytes.len() <= 63
+        && bytes[0].is_ascii_alphanumeric()
+        && bytes[bytes.len() - 1].is_ascii_alphanumeric()
+        && bytes
+            .iter()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_' | b'.'))
+}
+
+/// D61: the baseline profile as a Traefik middleware, owned by this agent.
+/// HSTS is forced because Traefik sees plain HTTP behind a tunnel.
+fn headers_middleware(namespace: &str, ingress: &str, name: &str, policy: &str) -> String {
+    format!(
+        "apiVersion: traefik.io/v1alpha1\nkind: Middleware\nmetadata:\n  name: {name}\n  namespace: {namespace}\n  labels:\n    app.kubernetes.io/managed-by: {MANAGED_BY}\n    app.kubernetes.io/component: security-headers\n    app.kubernetes.io/instance: {}\nspec:\n  headers:\n    stsSeconds: 31536000\n    forceSTSHeader: true\n    contentTypeNosniff: true\n    referrerPolicy: strict-origin-when-cross-origin\n    contentSecurityPolicy: {}\n    customResponseHeaders:\n      Server: \"\"\n---\n",
+        J::from(ingress),
+        J::from(policy)
+    )
 }
 
 /// `filepath.Abs`.
@@ -702,6 +854,9 @@ pub struct DomainArgs {
     pub service_name: String,
     pub service_port: i64,
     pub ingress_class: String,
+    /// D61: `none` (or empty) or `baseline`.
+    pub security_headers: String,
+    pub content_security_policy: String,
 }
 
 /// An unrecovered Go panic: nothing in the Go agent recovers a handler
@@ -2786,5 +2941,226 @@ mod tests {
             "10.123.0.9"
         );
         assert_eq!(first_bridge_ipv4(&["10.42.0.1".into()]), "10.42.0.1");
+    }
+
+    /// Every provider operation and its arguments, in order.
+    type Calls = Arc<std::sync::Mutex<Vec<(String, J)>>>;
+
+    /// A Kubernetes service whose provider records every operation and its
+    /// arguments, and answers a kubectl `get` with `get_reply`.
+    fn domain_fake(
+        get_reply: Result<&'static str, &'static str>,
+        delete_reply: Result<&'static str, &'static str>,
+    ) -> (Kubernetes, Calls) {
+        let (mut k8s, _) = kubectl_fake(Ok(""));
+        let calls = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let seen = calls.clone();
+        k8s.execute = Arc::new(move |operation: &str, args: Map<String, J>| {
+            seen.lock()
+                .unwrap()
+                .push((operation.to_string(), J::Object(args.clone())));
+            let verb = args
+                .get("kubectlArgs")
+                .and_then(|argv| argv.get(0))
+                .and_then(J::as_str)
+                .unwrap_or_default()
+                .to_string();
+            match (operation, verb.as_str()) {
+                (EXEC_COMMAND, "get") => get_reply,
+                (EXEC_COMMAND, _) => delete_reply,
+                _ => Ok(""),
+            }
+            .map(|stdout| json!({"stdout": stdout}).as_object().cloned().unwrap())
+            .map_err(String::from)
+        });
+        (k8s, calls)
+    }
+
+    fn domain(headers: &str, policy: &str, class: &str) -> DomainArgs {
+        DomainArgs {
+            vm_name: "k1".into(),
+            namespace: "site".into(),
+            ingress_name: "minimal.opute.io".into(),
+            hostname: "minimal.opute.io".into(),
+            service_name: "site".into(),
+            service_port: 80,
+            ingress_class: class.into(),
+            security_headers: headers.into(),
+            content_security_policy: policy.into(),
+        }
+    }
+
+    fn manifest(calls: &[(String, J)]) -> String {
+        let applied: Vec<_> = calls
+            .iter()
+            .filter(|(op, _)| op == APPLY_MANIFEST)
+            .collect();
+        assert_eq!(applied.len(), 1, "{calls:?}");
+        applied[0].1["manifest"].as_str().unwrap().to_string()
+    }
+
+    /// D61: baseline applies the agent's middleware and references it from
+    /// the Ingress, after checking no foreign middleware has its name.
+    #[test]
+    fn baseline_publishes_the_headers_middleware() {
+        let (k8s, calls) = domain_fake(Ok(""), Ok(""));
+        let out = k8s
+            .configure_domain(&domain("baseline", "default-src 'self';", ""))
+            .unwrap();
+        assert_eq!(out["securityHeaders"], "baseline");
+        assert_eq!(out["middleware"], "minimal.opute.io-security-headers");
+        let calls = calls.lock().unwrap();
+        assert_eq!(calls[0].0, EXEC_COMMAND);
+        assert_eq!(
+            calls[0].1["kubectlArgs"][2],
+            "minimal.opute.io-security-headers"
+        );
+        let manifest = manifest(&calls);
+        for line in [
+            "kind: Middleware",
+            "app.kubernetes.io/managed-by: opute-host-agent",
+            "app.kubernetes.io/component: security-headers",
+            "app.kubernetes.io/instance: \"minimal.opute.io\"",
+            "stsSeconds: 31536000",
+            "forceSTSHeader: true",
+            "contentTypeNosniff: true",
+            "referrerPolicy: strict-origin-when-cross-origin",
+            "contentSecurityPolicy: \"default-src 'self'; frame-ancestors 'self'\"",
+            "Server: \"\"",
+            "traefik.ingress.kubernetes.io/router.middlewares: site-minimal.opute.io-security-headers@kubernetescrd",
+        ] {
+            assert!(manifest.contains(line), "{line} missing from\n{manifest}");
+        }
+        assert!(!manifest.contains("includeSubDomains"));
+        assert!(!calls.iter().any(|(_, a)| a["kubectlArgs"][0] == "delete"));
+    }
+
+    /// D61: a policy that names its own frame-ancestors is sent as given, and
+    /// no policy sends frame-ancestors alone.
+    #[test]
+    fn frame_ancestors_is_added_only_when_missing() {
+        for (given, sent) in [
+            ("", "frame-ancestors 'self'"),
+            ("frame-ancestors 'none'", "frame-ancestors 'none'"),
+        ] {
+            let (k8s, calls) = domain_fake(Ok(""), Ok(""));
+            k8s.configure_domain(&domain("baseline", given, "traefik"))
+                .unwrap();
+            let manifest = manifest(&calls.lock().unwrap());
+            assert!(
+                manifest.contains(&format!("contentSecurityPolicy: \"{sent}\"")),
+                "{manifest}"
+            );
+        }
+    }
+
+    /// D61: without securityHeaders the Ingress is published as before, and
+    /// only the middleware this agent labelled for it is deleted.
+    #[test]
+    fn none_publishes_the_ingress_and_deletes_only_the_agents_middleware() {
+        for headers in ["", "none"] {
+            let (k8s, calls) = domain_fake(Ok(""), Ok(""));
+            let out = k8s.configure_domain(&domain(headers, "", "")).unwrap();
+            assert_eq!(out["securityHeaders"], "none");
+            assert!(out.get("middleware").is_none());
+            let calls = calls.lock().unwrap();
+            let manifest = manifest(&calls);
+            assert!(!manifest.contains("Middleware") && !manifest.contains("annotations"));
+            assert_eq!(
+                calls.last().unwrap().1["kubectlArgs"],
+                json!(["delete", "middlewares.traefik.io", "-n", "site", "-l",
+                    "app.kubernetes.io/managed-by=opute-host-agent,app.kubernetes.io/component=security-headers,app.kubernetes.io/instance=minimal.opute.io",
+                    "--ignore-not-found"])
+            );
+        }
+    }
+
+    /// D61: a cluster without the Traefik CRD has no middleware to delete;
+    /// any other failure is reported.
+    #[test]
+    fn a_missing_traefik_crd_is_no_middleware() {
+        let missing = Err("error: the server doesn't have a resource type \"middlewares\"");
+        let (k8s, _) = domain_fake(Ok(""), missing);
+        assert!(k8s.configure_domain(&domain("", "", "nginx")).is_ok());
+        assert!(k8s.remove_domain(&domain("", "", "")).is_ok());
+        let (k8s, _) = domain_fake(Ok(""), Err("connection refused"));
+        assert!(k8s
+            .configure_domain(&domain("", "", ""))
+            .unwrap_err()
+            .contains("connection refused"));
+    }
+
+    /// D61: every refusal comes before anything reaches the cluster.
+    #[test]
+    fn invalid_header_requests_are_refused_before_any_call() {
+        let long_name = DomainArgs {
+            ingress_name: "a".repeat(64),
+            ..domain("baseline", "", "")
+        };
+        for (args, error) in [
+            (
+                domain("baseline", "", "nginx"),
+                "needs the traefik ingress class; nginx",
+            ),
+            (
+                domain("", "default-src 'self'", ""),
+                "needs securityHeaders baseline",
+            ),
+            (
+                domain("strict", "", ""),
+                "must be none or baseline, not strict",
+            ),
+            (
+                domain("baseline", "default-src\n'self'", ""),
+                "no control characters",
+            ),
+            (
+                domain("baseline", &"a".repeat(2049), ""),
+                "at most 2048 bytes",
+            ),
+            (long_name, "a label value"),
+        ] {
+            let (k8s, calls) = domain_fake(Ok(""), Ok(""));
+            let err = k8s.configure_domain(&args).unwrap_err();
+            assert!(err.contains(error), "{err}");
+            assert!(calls.lock().unwrap().is_empty());
+        }
+    }
+
+    /// D61: a middleware of that name the agent did not label is never
+    /// replaced; the agent's own is.
+    #[test]
+    fn a_foreign_middleware_is_never_taken_over() {
+        let (k8s, calls) = domain_fake(Ok("|"), Ok(""));
+        let err = k8s
+            .configure_domain(&domain("baseline", "", ""))
+            .unwrap_err();
+        assert!(
+            err.contains(
+                "site/minimal.opute.io-security-headers exists and is not managed by this agent"
+            ),
+            "{err}"
+        );
+        assert!(!calls
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|(op, _)| op == APPLY_MANIFEST));
+        let (k8s, _) = domain_fake(Ok("opute-host-agent|"), Ok(""));
+        assert!(k8s.configure_domain(&domain("baseline", "", "")).is_ok());
+    }
+
+    /// D61: removing the domain deletes the Ingress and the agent's
+    /// middleware for it.
+    #[test]
+    fn removing_the_domain_deletes_its_middleware() {
+        let (k8s, calls) = domain_fake(Ok(""), Ok(""));
+        k8s.remove_domain(&domain("", "", "")).unwrap();
+        let calls = calls.lock().unwrap();
+        assert_eq!(calls[0].0, DELETE_RESOURCE);
+        assert_eq!(
+            calls[1].1["kubectlArgs"][5],
+            "app.kubernetes.io/managed-by=opute-host-agent,app.kubernetes.io/component=security-headers,app.kubernetes.io/instance=minimal.opute.io"
+        );
     }
 }
