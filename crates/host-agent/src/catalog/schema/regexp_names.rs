@@ -1,7 +1,7 @@
 // Copyright 2009 The Go Authors. All rights reserved.
 // SPDX-License-Identifier: BSD-3-Clause; see licenses/Go-BSD.txt.
 // Generated Go 1.25.4 Unicode 15.0.0 accepted category/script/alias names.
-// tools/parity/generate_regexp_names.py; facts filtered by actual Go regexp.Compile.
+// tools/parity/generate_regexp_names.py (removed in m43; at e19f8d155f24); facts filtered by actual Go regexp.Compile.
 #[rustfmt::skip]
 pub(super) const NAMES: &[&str] = &[
     "Adlam",
