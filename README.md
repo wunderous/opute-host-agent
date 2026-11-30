@@ -56,7 +56,7 @@ and your client sees the live list through `tools/list`.
 
 ## Quickstart
 
-You need Linux (x64 or arm64) or WSL2, and Node.js 18 or newer.
+You need Linux (x64 or arm64) and Node.js 18 or newer.
 
 **1. Start the agent.**
 
@@ -172,11 +172,12 @@ Configuration is environment-based. See the
 
 ## Status and limits
 
-- 0.5.4 is the current release. Each release is accepted on end-to-end
-  journeys that run on a disposable VM, including rollback to the previous
-  release.
-- Hosts must run Linux or WSL2. Native macOS and Windows hosts aren't
-  supported.
+- The current release is listed on the
+  [releases page](https://github.com/wunderous/opute-host-agent/releases).
+  Each release is accepted on end-to-end journeys that run on a disposable
+  VM, including rollback to the previous release.
+- Hosts must run Linux. WSL2 is untested, and native macOS and Windows hosts
+  aren't supported.
 - Transport is Streamable HTTP only. stdio isn't supported.
 - The tool contract may still change between minor versions. The release
   notes say what changed.
