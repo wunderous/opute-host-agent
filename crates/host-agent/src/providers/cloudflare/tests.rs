@@ -1,5 +1,6 @@
-//! The Go provider's pure unit tests, ported; the rest run against this
-//! executable as black boxes (`provider_wire.py`).
+//! The Go provider's pure unit tests, ported. The rest ran against this
+//! executable as black boxes (M9's `provider_wire.py`, removed in m43); the
+//! connector journeys cover the provider now.
 
 use super::mesh::{
     command_diagnostics, find_mesh_interface, find_mesh_ip, HA_CONNECTOR_SCRIPT,
