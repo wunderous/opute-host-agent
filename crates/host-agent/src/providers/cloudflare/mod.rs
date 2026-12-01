@@ -166,7 +166,8 @@ fn manifest() -> InstallManifest {
             recipe(
                 "com.opute.cloudflare.activate-tunneling",
                 "recipes/activate-tunneling.yaml",
-                "sha256:6fec9957909058f39bc48bd35becae2e46be55a06b9b2ff4a9928a608772f460",
+                // D62: 1.1.0 publishes DNS security beside tunneling.
+                "sha256:bcb23cf6173c684a330c3e45fa05a150cce0c0079663bf4117b85cf92f5bd416",
                 "activate",
             ),
             recipe(
@@ -192,14 +193,6 @@ fn manifest() -> InstallManifest {
                 "recipes/tunneling-public-host.yaml",
                 "sha256:db9d4e1a82d376daeaa1ed2d4448f80e5ad2e6063886395c4de60864a70b840a",
                 "public-host",
-            ),
-            // D62: opt-in; activation publishes tunneling and DNS security.
-            // The default activation above keeps publishing tunneling only.
-            recipe(
-                "com.opute.cloudflare.activate-dns-security",
-                "recipes/activate-dns-security.yaml",
-                "sha256:66909c4800ac72a2d161e3071662ed27b958f7c972afd5e0dc22b13c2fe29e4a",
-                "activate-dns-security",
             ),
         ])),
         services: GoSlice(Some(vec![
@@ -308,7 +301,7 @@ fn cloudflare_operations() -> Vec<Operation> {
     let op = |id: &str, effect: &str, input: J, output: J, resources: &[&str]| {
         provider_operation(id, effect, input, output, resources, Vec::new())
     };
-    let mut ops = vec![
+    vec![
         op(
             "opute.capability.tunneling.validate",
             "read",
@@ -353,74 +346,8 @@ fn cloudflare_operations() -> Vec<Operation> {
             &cluster_tunnel,
             cluster_binding(),
         ),
-        op(
-            "ensure_cloudflared_tunnel",
-            "mutation",
-            tunnel_schema(),
-            tunnel_output_schema(),
-            &host_tunnel,
-        ),
-    ];
-    for id in ["probe_host_exposure", "get_cloudflare_tunnel_status"] {
-        ops.push(op(
-            id,
-            "read",
-            tunnel_schema(),
-            tunnel_output_schema(),
-            &host_tunnel,
-        ));
-    }
-    for id in [
-        "remove_local_llm_cloudflared_tunnel",
-        "remove_host_exposure",
-    ] {
-        ops.push(op(
-            id,
-            "destructive",
-            tunnel_schema(),
-            tunnel_output_schema(),
-            &host_tunnel,
-        ));
-    }
-    ops.push(op(
-        "install_cloudflared_connector",
-        "mutation",
-        connector_schema_requiring(&["token", "namespace"]),
-        connector_output_schema(),
-        &cluster_tunnel,
-    ));
-    ops.push(op(
-        "delete_cloudflared_connector",
-        "destructive",
-        connector_schema_requiring(&["namespace"]),
-        connector_output_schema(),
-        &cluster_tunnel,
-    ));
-    for op in &mut ops {
-        if let Some((_, neutral)) = TUNNEL_ALIASES.iter().find(|(alias, _)| *alias == op.id) {
-            op.alias_of = format!("opute.capability.tunneling.{neutral}");
-        }
-    }
-    ops
+    ]
 }
-
-/// The former tunneling names, kept callable as hidden, deprecated aliases
-/// of the neutral operations, each with its recorded schema.
-pub(super) const TUNNEL_ALIASES: &[(&str, &str)] = &[
-    ("ensure_cloudflared_tunnel", "ensure-host-tunnel"),
-    ("get_cloudflare_tunnel_status", "probe-host-tunnel"),
-    ("probe_host_exposure", "probe-host-tunnel"),
-    ("remove_local_llm_cloudflared_tunnel", "remove-host-tunnel"),
-    ("remove_host_exposure", "remove-host-tunnel"),
-    (
-        "install_cloudflared_connector",
-        "install-kubernetes-connector",
-    ),
-    (
-        "delete_cloudflared_connector",
-        "delete-kubernetes-connector",
-    ),
-];
 
 fn validation_schema() -> J {
     json!({"type": "object", "required": ["bindings"], "properties": {
@@ -561,19 +488,11 @@ fn dispatch(delegation: &str, operation: &str, mut args: Args) -> Outcome {
                 json!({"contractVersion": TUNNELING, "ready": true, "bindings": bindings, "placement": placement}),
             )
         }
-        "opute.capability.tunneling.ensure-host-tunnel" | "ensure_cloudflared_tunnel" => {
-            ensure_tunnel(&ctx, &mut args)
-        }
-        "opute.capability.tunneling.probe-host-tunnel"
-        | "probe_host_exposure"
-        | "get_cloudflare_tunnel_status" => probe_tunnel(&ctx, &args),
-        "opute.capability.tunneling.remove-host-tunnel"
-        | "remove_local_llm_cloudflared_tunnel"
-        | "remove_host_exposure" => remove_tunnel(&ctx, &args),
-        "opute.capability.tunneling.install-kubernetes-connector"
-        | "install_cloudflared_connector" => install_connector(&ctx, &args),
-        "opute.capability.tunneling.delete-kubernetes-connector"
-        | "delete_cloudflared_connector" => delete_connector(&ctx, &args),
+        "opute.capability.tunneling.ensure-host-tunnel" => ensure_tunnel(&ctx, &mut args),
+        "opute.capability.tunneling.probe-host-tunnel" => probe_tunnel(&ctx, &args),
+        "opute.capability.tunneling.remove-host-tunnel" => remove_tunnel(&ctx, &args),
+        "opute.capability.tunneling.install-kubernetes-connector" => install_connector(&ctx, &args),
+        "opute.capability.tunneling.delete-kubernetes-connector" => delete_connector(&ctx, &args),
         _ => Err(format!(
             "unknown Cloudflare provider operation {}",
             quote(operation)

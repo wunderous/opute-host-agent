@@ -3,6 +3,13 @@
 Status: **decided (owner, 2026-12-01) as D62**: every question in `questions.md` as recommended. Built in m46;
 see Implementation notes.
 
+**Amended (owner, 2026-12-01):** "Assume opute has no user so far besides us so breaking changes that are for the
+better are fine." So Q1–Q4's aliases are not built: the Cloudflare provider's former names, and the two dead dispatch
+names, are removed and answer as unknown tools, and the default activation publishes DNS security beside tunneling
+(no opt-in recipe). The design below is kept as decided; where it says alias, the shipped code removes the name. The
+K3s local-LLM names stay D19 aliases, since D19's map is how built-in names are renamed; removing D19/D22 aliases is
+its own change.
+
 Two parts, released together as 0.6.0:
 
 - **Part A** gives the Cloudflare provider's vendor-named tools, and two built-in K3s tool names, neutral names.
@@ -142,15 +149,12 @@ to `pending` or `active`). Route 53 has no record comments, which is why ownersh
 
 ## Implementation notes (m46)
 
-- **`aliasOf`.** An alias stays a full operation of its service, with its own schema, effect and resource kinds; the
-  catalog keeps it in a hidden list outside `tools/list`, `get_capability_catalog` and the revision, and finds it by
-  name, so admission, dispatch and audit use the called name. Validation refuses an alias of a missing operation, of
-  another alias, of another service's operation, or with another effect.
-- **Activation.** A provider publishes only the services its activation recipe's `runtime.capabilities` names, and
-  the default Cloudflare activation (`activate-tunneling`) is pinned by its sha256 in the manifest, which callers
-  supply byte for byte. Changing it would break every caller that supplies the pinned copy, so DNS security is
-  published by a second, opt-in recipe, `com.opute.cloudflare.activate-dns-security` (install `mode`
-  `activate-dns-security`), naming `[tunneling, dns-security]`. The default activation is unchanged.
+- **No aliases (owner, 2026-12-01).** The seven former tunneling names are no longer operations of the provider,
+  and `create_cloudflare_tunnel` and `delete_cloudflare_tunnel` are no longer dispatched; each is `unknown tool`.
+- **Activation.** A provider publishes only the services its activation recipe's `runtime.capabilities` names. The
+  default Cloudflare activation, `com.opute.cloudflare.activate-tunneling`, moves to 1.1.0 naming `[tunneling,
+  dns-security]`, with the manifest's sha256 pin re-pinned; a caller supplying the 1.0.0 copy is refused by the pin.
+  The 1.0.0 file stays in `evidence/e2e/journeys/inputs` as earlier gates ran it.
 - **Provider version.** The Cloudflare provider stays 1.0.1, as through every earlier manifest change since its port,
   so every pinned install descriptor keeps working.
 - **Committed journeys are frozen.** `verify.py` refuses a gate whose journey file changed after its run, so the
@@ -164,7 +168,7 @@ to `pending` or `active`). Route 53 has no record comments, which is why ownersh
   re-pinned for the two local-LLM renames, and every revision that includes the Cloudflare provider for both parts, in
   `parity-manifest.json`.
 - **Clients** that list tools see neutral names and five new DNS tools. A client or recipe that calls an old name
-  keeps working.
+  is refused as an unknown tool (owner, 2026-12-01).
 - **opute.io:** once released, the owner's zone can get CAA records and DNSSEC through the agent (task 6.3). The DS
   record still has to be added at the registrar by hand unless the registrar is Cloudflare.
 - **Release:** 0.6.0.

@@ -110,8 +110,6 @@ def journey_problems(journey: dict) -> list[str]:
         if "expectAnyOutcome" in step and not (isinstance(step["expectAnyOutcome"], str)
                                                and step["expectAnyOutcome"].strip()):
             out.append(f"step {step.get('id')}: expectAnyOutcome needs its reason")
-        if "hiddenAlias" in step and not (isinstance(step["hiddenAlias"], str) and step["hiddenAlias"].strip()):
-            out.append(f"step {step.get('id')}: hiddenAlias needs its reason")
         if "effectUnobservable" in step and not (isinstance(step["effectUnobservable"], str)
                                                  and step["effectUnobservable"].strip()):
             out.append(f"step {step.get('id')}: effectUnobservable needs its reason")
@@ -462,8 +460,7 @@ def evaluate(journey: dict, transcript: list[dict], states: dict[str, Any]) -> d
             continue
         target = r.get("target", "agent")
         catalog = tools.setdefault(target, {})
-        errors = e2elib.validate_response(r["method"], r["requestId"],
-                                          {**r["response"], "tool": r.get("tool"), "hiddenAlias": r.get("hiddenAlias")},
+        errors = e2elib.validate_response(r["method"], r["requestId"], {**r["response"], "tool": r.get("tool")},
                                           catalog)
         if r["method"] == "tools/list" and not errors:
             for tool in ((r["response"].get("body") or {}).get("result") or {}).get("tools") or []:
@@ -672,7 +669,6 @@ def run_mcp(step: dict, ctx: dict) -> dict:
             response = wire("mcp", guest_port, ctx, **request)
         record = {"kind": "mcp", "target": key, "method": step["mcp"], "requestId": ctx["requestId"],
                   "tool": params.get("name") if step["mcp"] == "tools/call" else None,
-                  **({"hiddenAlias": step["hiddenAlias"]} if step.get("hiddenAlias") else {}),
                   "auth": auth.split(":")[0], "params": params, "response": response, "attempts": attempts}
         # retryOn: an admission refusal the step may wait out, honouring the advertised retryAfterMs
         refused = (((response or {}).get("body") or {}).get("result") or {}).get("structuredContent") or {}

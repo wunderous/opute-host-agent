@@ -201,10 +201,6 @@ pub struct Operation {
     pub supports_streaming: bool,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub task_support: String,
-    /// A hidden, deprecated alias of another operation of the same service:
-    /// callable under this id with this operation's schema, never listed.
-    #[serde(skip_serializing_if = "String::is_empty")]
-    pub alias_of: String,
 }
 
 #[derive(Clone, Copy)]
@@ -323,7 +319,6 @@ fn fields(name: &str) -> &'static [(&'static str, Ty)] {
             ("resourceCost", Ty::Struct("ResourceCost", true)),
             ("supportsStreaming", Ty::Bool),
             ("taskSupport", Ty::String("string")),
-            ("aliasOf", Ty::String("string")),
         ],
         "ProviderRef" => &[
             ("id", Ty::String("string")),
@@ -933,38 +928,6 @@ fn validate_services(services: &[ServiceDefinition]) -> Result<(), String> {
             validate_operation(o, &format!("provider service {}", s.id))?;
             if !seen_ops.insert(&o.id) {
                 return Err(format!("duplicate provider operation {}", quote(&o.id)));
-            }
-        }
-        validate_aliases(s)?;
-    }
-    Ok(())
-}
-
-/// An alias names a listed operation of its own service with the same effect.
-fn validate_aliases(s: &ServiceDefinition) -> Result<(), String> {
-    for o in s.operations.iter().filter(|o| !o.alias_of.is_empty()) {
-        let target = s
-            .operations
-            .iter()
-            .find(|t| t.id == o.alias_of && t.id != o.id);
-        match target {
-            Some(t) if t.alias_of.is_empty() && t.effect == o.effect => {}
-            Some(t) if t.alias_of.is_empty() => {
-                return Err(format!(
-                    "provider operation {} has effect {}, but its aliasOf {} has effect {}",
-                    quote(&o.id),
-                    quote(&o.effect),
-                    quote(&t.id),
-                    quote(&t.effect)
-                ))
-            }
-            _ => {
-                return Err(format!(
-                    "provider operation {} is an alias of {}, which is not a listed operation of service {}",
-                    quote(&o.id),
-                    quote(&o.alias_of),
-                    quote(&s.id)
-                ))
             }
         }
     }

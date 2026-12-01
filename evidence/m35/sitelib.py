@@ -95,9 +95,9 @@ PROVIDERS = [
     {"id": "cloudflare", "port": 4330,
      "env": ["Environment=OPUTE_HOST_AGENT_ENDPOINT=http://127.0.0.1:3014/mcp",
              "EnvironmentFile=/etc/opute/host-agent.env", f"EnvironmentFile=-{GUEST_CONFIG}/cloudflare.env"],
-     # D62 (m46): the opt-in activation that publishes DNS security beside tunneling, so the owner's zone can
-     # get CAA records and signing through the agent; the probe is a neutral name, as the former ones are hidden.
-     "activate": INPUTS / "cloudflare-activate-dns-security.yaml", "mode": "activate-dns-security",
+     # D62 (m46): activate-tunneling 1.1.0 publishes DNS security beside tunneling; the former vendor-named
+     # tools are gone, so the probe is a neutral name.
+     "activate": INPUTS / "cloudflare-activate-tunneling-1.1.0.yaml",
      "descriptor": {"schema": "opute-provider-plugin.v1", "pluginId": "com.opute.cloudflare", "version": "1.0.1",
                     "capabilities": [{"id": f"opute.capability.{c}.v1", "version": 1}
                                      for c in ("tunneling", "mesh-runtime", "mesh-membership", "public-ingress",
@@ -125,10 +125,7 @@ def prerequisites() -> None:
         time.sleep(2)
         descriptor = {**p["descriptor"],
                       "server": {"transport": "streamable_http", "endpoint": f"http://127.0.0.1:{p['port']}/mcp"}}
-        install = {"descriptor": descriptor, "activate": True, "recipeSource": activate}
-        if p.get("mode"):
-            install["mode"] = p["mode"]
-        call("opute.provider.install", install)
+        call("opute.provider.install", {"descriptor": descriptor, "activate": True, "recipeSource": activate})
         for _ in range(120):
             if p["probe"] in [t["name"] for t in raw("tools/list")["result"]["tools"]]:
                 break

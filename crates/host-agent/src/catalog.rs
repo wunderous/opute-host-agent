@@ -706,8 +706,6 @@ pub struct Descriptor {
     pub produces: Vec<Binding>,
     input_edges: Vec<Edge>,
     output_edges: Vec<Edge>,
-    /// A provider operation's `aliasOf`: set on a hidden, deprecated alias.
-    pub alias_of: String,
 }
 
 fn meta_string(meta: Option<&Map<String, J>>, key: &str, fallback: &str) -> String {
@@ -999,7 +997,6 @@ fn descriptor(provider: &str, def: &Definition) -> Descriptor {
         supports_readiness: meta_bool(meta, "supportsReadiness") || effect != "read",
         requires: resource_bindings(def, true),
         produces: resource_bindings(def, false),
-        alias_of: String::new(),
         input_edges: Vec::new(),
         output_edges: Vec::new(),
         effect,
@@ -1072,9 +1069,6 @@ pub struct Snapshot {
     pub revision: String,
     pub tools: Vec<Descriptor>,
     pub edges: Vec<Edge>,
-    /// Provider operations declared with `aliasOf`: callable, never listed,
-    /// and outside the revision.
-    pub hidden: Vec<Descriptor>,
 }
 
 impl Snapshot {
@@ -1083,9 +1077,6 @@ impl Snapshot {
     /// the Go name, which is never listed.
     pub fn find(&self, name: &str) -> Option<&Descriptor> {
         if let Some(d) = self.tools.iter().find(|d| d.name == name) {
-            return Some(d);
-        }
-        if let Some(d) = self.hidden.iter().find(|d| d.name == name) {
             return Some(d);
         }
         let neutral = neutral_name(name)?;
@@ -1129,18 +1120,6 @@ pub fn build(_provider: &str, defs: &[Definition]) -> Snapshot {
 /// Trusted dynamic descriptors enter the same default, relationship and hash path.
 /// First name wins; generated edges are rebuilt rather than carried from an old snapshot.
 pub fn build_from_descriptors(_provider: &str, descriptors: &[Descriptor]) -> Snapshot {
-    let (hidden, listed): (Vec<Descriptor>, Vec<Descriptor>) = descriptors
-        .iter()
-        .cloned()
-        .partition(|d| !d.alias_of.is_empty());
-    let mut snapshot = build_listed(&listed);
-    if !hidden.is_empty() {
-        snapshot.hidden = build_listed(&hidden).tools;
-    }
-    snapshot
-}
-
-fn build_listed(descriptors: &[Descriptor]) -> Snapshot {
     // Pinned NormalizeProviderID resolves every supported value to incus.
     let provider = "incus";
     let mut seen = std::collections::BTreeSet::new();
@@ -1218,7 +1197,6 @@ fn build_listed(descriptors: &[Descriptor]) -> Snapshot {
         revision: format!("sha256:{}", hex::encode(digest)),
         tools,
         edges,
-        hidden: Vec::new(),
     }
 }
 
@@ -1334,7 +1312,6 @@ pub fn provider_descriptors(
                 produces: bindings(&operation.produces),
                 input_edges: Vec::new(),
                 output_edges: Vec::new(),
-                alias_of: operation.alias_of.clone(),
             });
         }
     }
@@ -1352,7 +1329,6 @@ pub fn with_provider_generation(
     let mut descriptors: Vec<Descriptor> = active
         .tools
         .iter()
-        .chain(&active.hidden)
         .filter(|d| d.provider != manifest.provider.id)
         .cloned()
         .collect();

@@ -4,14 +4,16 @@
   python3 evidence/e2e/journeys/make_provider_neutral.py
 
 e2e-7's public site on the live account at e2e-c9-<run>, with the Cloudflare
-provider activated by its opt-in recipe that also publishes DNS security,
+provider activated by its default recipe (1.1.0), which publishes DNS
+security beside tunneling,
 and the site recipes using the neutral tunneling names. While the site
 serves:
 
 - gate e2e-neutral-tunnel: tools/list shows the neutral tunneling operations,
   the cluster names of the local-LLM proxy tools and the DNS security
-  operations, and none of the former names; a former name answers as its
-  neutral operation does; the two unpublished dispatch names are unknown;
+  operations, and none of the former names; each former Cloudflare name, and
+  the two dispatch names it never published, is an unknown tool (owner,
+  2026-12-01: no outside users, so no aliases);
 - gate e2e-dns-security: CAA records are set at e2e-c9-<run>.opute.io (a CAA
   set governs only its name and below, so the zone's certificates are
   untouched) and seen from 1.1.1.1 and 8.8.8.8, a second ensure changes
@@ -37,7 +39,7 @@ from make_e2e3a import call, direct, res, task
 
 GATES = ["e2e-neutral-tunnel", "e2e-dns-security"]
 VERSION = os.environ.get("E2E_NEUTRAL_VERSION", "0.6.0")
-CANDIDATE = os.environ.get("E2E_NEUTRAL_CANDIDATE", "${PARITY}/e2e/release/rust-0.6.0-rc1")
+CANDIDATE = os.environ.get("E2E_NEUTRAL_CANDIDATE", "${PARITY}/e2e/release/rust-0.6.0-rc2")
 NAMES_SPEC = "openspec/specs/neutral-provider-tool-names/spec.md"
 DNS_SPEC = "openspec/specs/dns-security/spec.md"
 N = 9
@@ -45,7 +47,10 @@ HOST = m38.host(N)
 # CAA records go at a name of their own: the site's name holds the tunnel's proxied CNAME, which resolvers
 # answer for any type (m46-r1 saw no CAA there)
 CAA_NAME = f"e2e-c9-${{RUN}}-caa.opute.io"
-ALIAS = "D62: the former name is a hidden alias, callable but never listed"
+# the Cloudflare provider's former tool names and its two never-published dispatch names
+GONE = ["ensure_cloudflared_tunnel", "get_cloudflare_tunnel_status", "probe_host_exposure",
+        "remove_local_llm_cloudflared_tunnel", "remove_host_exposure", "install_cloudflared_connector",
+        "delete_cloudflared_connector", "create_cloudflare_tunnel", "delete_cloudflare_tunnel"]
 ZONE = "opute.io"
 DNS = "opute.capability.dns-security."
 TUNNELING = "opute.capability.tunneling."
@@ -113,16 +118,11 @@ def caa(**extra) -> dict:
 
 
 def neutral_steps(args: dict) -> list[dict]:
-    # the site recipe's tunnel node, as recorded: an ensure finds its tunnel and connector in place (D57)
-    recipe = {**args, "manageHostConnector": True}
     return [
         {"id": "listing", "guest": listing(), "confirms": ["upStart"]},
-        call("formerStatus", "get_cloudflare_tunnel_status", args, hiddenAlias=ALIAS),
         call("neutralStatus", TUNNELING + "probe-host-tunnel", args),
-        *task("formerEnsure", "ensure_cloudflared_tunnel", recipe),
-        call("formerEnsureRead", TUNNELING + "probe-host-tunnel", args, confirms=["formerEnsure"]),
-        call("deadCreate", "create_cloudflare_tunnel", args),
-        call("deadDelete", "delete_cloudflare_tunnel", args),
+        # owner, 2026-12-01: no outside users, so no aliases; every former name is an unknown tool
+        *[call(f"gone{i}", name, args) for i, name in enumerate(GONE)],
     ]
 
 
@@ -163,30 +163,17 @@ def neutral_requirements() -> list[dict]:
         req(NAMES_SPEC, "Tunneling operations are published under neutral names only",
             a("listing", "json.former", equals=[]),
             a("listing", "json.neutral", equals=sorted(NEUTRAL)),
-            scenario="The catalog with the Cloudflare provider active: the neutral tunneling operations and the "
-                     "cluster-named proxy tools are listed, and none of the former names"),
-        req(NAMES_SPEC, "A provider operation can be a hidden, deprecated alias",
-            direct("formerStatus", "isError", **{"in": [False, "<absent>"]}),
             direct("neutralStatus", "isError", **{"in": [False, "<absent>"]}),
             direct("neutralStatus", "structuredContent.routed", equals=True),
-            direct("formerStatus", "structuredContent.routed", equals=True),
-            direct("formerStatus", "structuredContent", equalsStep={
-                "step": "neutralStatus", "path": "response.body.result.structuredContent"}),
-            res("formerEnsure", "isError", **{"in": [False, "<absent>"]}),
-            res("formerEnsure", "structuredContent.hostname", matches=HOST_PATTERN),
-            res("formerEnsure", "structuredContent.tunnelId", equalsStep={
-                "step": "neutralStatus", "path": "response.body.result.structuredContent.tunnelId"}),
-            direct("formerEnsureRead", "isError", **{"in": [False, "<absent>"]}),
-            direct("formerEnsureRead", "structuredContent", equalsStep={
-                "step": "neutralStatus", "path": "response.body.result.structuredContent"}),
-            scenario="A call by an alias: the former names answer as the neutral operation does, for a read and "
-                     "for a task-aware ensure that finds the tunnel in place"),
+            scenario="The catalog with the Cloudflare provider active: the neutral tunneling operations and the "
+                     "cluster-named proxy tools are listed, none of the former names is, and the neutral probe "
+                     "reports the site's tunnel routed"),
         req(NAMES_SPEC, "Tunneling operations are published under neutral names only",
-            a("deadCreate", "response.body.error.code", equals=-32602),
-            a("deadCreate", "response.body.error.message", contains="unknown tool"),
-            a("deadDelete", "response.body.error.code", equals=-32602),
-            scenario="An unpublished dispatch name: create_cloudflare_tunnel and delete_cloudflare_tunnel are "
-                     "unknown tools"),
+            *[c for i, name in enumerate(GONE) for c in (
+                a(f"gone{i}", "response.body.error.code", equals=-32602),
+                a(f"gone{i}", "response.body.error.message", contains=f"unknown tool \"{name}\""))],
+            scenario="A former name: each of the Cloudflare provider's former tool names, and the two dispatch names "
+                     "it never published, is an unknown tool"),
     ]
 
 
@@ -257,7 +244,7 @@ def journey() -> dict:
                "DOH": e7.DOH.replace(e7.HOST, HOST),
                "TUNNEL_ARGS": {**e7.TUNNEL_ARGS, "hostname": HOST, "tunnelName": m38.tunnel_name(N)},
                "PROVIDERS": [p if p["id"] != "cloudflare" else
-                             {**p, "activate": "cloudflare-activate-dns-security.yaml",
+                             {**p, "activate": "cloudflare-activate-tunneling-1.1.0.yaml",
                               "probe": DNS + "ensure-caa-records",
                               "descriptor": {**p["descriptor"], "capabilities": [
                                   *p["descriptor"]["capabilities"],
@@ -273,11 +260,10 @@ def journey() -> dict:
     finally:
         for k, v in saved.items():
             setattr(e7, k, v)
-    next(s for s in steps if s["id"] == "tunnelGone")["hiddenAlias"] = ALIAS
+    # e2e-7 reads the removed tunnel by its former name, which is gone
+    next(s for s in steps if s["id"] == "tunnelGone")["tool"] = TUNNELING + "probe-host-tunnel"
     next(s for s in steps if s["id"] == "siteRecipe")["arguments"]["content"] = e7.literal(site_recipe())
     next(s for s in steps if s["id"] == "downRecipe")["arguments"]["content"] = e7.literal(teardown_recipe())
-    install = next(s for s in steps if s["id"] == "cloudflareInstall")
-    install["arguments"]["mode"] = "activate-dns-security"
     at = next(i for i, s in enumerate(steps) if s["id"] == "leaks")
     steps[at:at] = neutral_steps(tunnel_args) + dns_steps()
     for r in reqs:
@@ -292,14 +278,13 @@ def journey() -> dict:
               "hostname": f"{HOST}, a CNAME and CAA records the Cloudflare provider creates in the owner's opute.io "
                           "zone and removes",
               "zone": "opute.io: signing turned on (owner answer to Q7); the DS record is the owner's registrar step",
-              "activation": "evidence/e2e/journeys/inputs/cloudflare-activate-dns-security.yaml, mode "
-                            "activate-dns-security",
+              "activation": "evidence/e2e/journeys/inputs/cloudflare-activate-tunneling-1.1.0.yaml",
               "files": {**e7.FILES, **CANDIDATE_FILES}}
     j = base.journey(
         "m46.provider",
         "Neutral provider capabilities (D62) on the live account: e2e-7's public site at e2e-c9-<run> with the site "
         "recipes on neutral tunneling names and the Cloudflare provider activated with DNS security; the catalog "
-        "lists only neutral names, former names answer as aliases, CAA records are set, refused over a foreign "
+        "lists only neutral names, former names are unknown tools, CAA records are set, refused over a foreign "
         "record and removed at the run's name, signing is turned on for opute.io, and the teardown recipe removes "
         "the CNAME, the tunnel and the guest.",
         inputs, reqs, steps, cleanup, allow=e7.EFFECTS + e7.PERSIST, persist=e7.PERSIST, minutes=30, gate=GATES[0],

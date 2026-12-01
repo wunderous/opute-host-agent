@@ -1,8 +1,8 @@
 contractVersion: runtime-recipe.v1
-recipeId: com.opute.cloudflare.activate-dns-security
-recipeVersion: 1.0.0
+recipeId: com.opute.cloudflare.activate-tunneling
+recipeVersion: 1.1.0
 runtime:
-  id: provider-tunneling-dns-security
+  id: provider-tunneling
   servingContract: tunneling.v1
   capabilities: [tunneling, dns-security]
 activation:
@@ -21,9 +21,9 @@ inputs:
     schema: {type: string, minLength: 1, maxLength: 128}
 plan:
   contractVersion: host-plan.v1
-  planId: com.opute.cloudflare.activate-dns-security
+  planId: com.opute.cloudflare.activate-tunneling
   generation: 1
-  idempotencyKey: com.opute.cloudflare.dns-security-${vars.inputs.providerId}-${vars.inputs.activationNonce}
+  idempotencyKey: com.opute.cloudflare.tunneling-${vars.inputs.providerId}-${vars.inputs.activationNonce}
   nodes:
     - id: host
       action:

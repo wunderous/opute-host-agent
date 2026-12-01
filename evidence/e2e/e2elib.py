@@ -237,8 +237,7 @@ def validate_response(method: str, request_id: int, response: dict, tools: dict[
             "isError": {"type": "boolean"}, "structuredContent": {"type": "object"}}}, "$.result")
         name = response.get("tool")
         schema = (tools.get(name) or {}).get("outputSchema")
-        # D62: a hidden alias is callable by design but never listed; the step says why it calls one
-        if name not in tools and result.get("resultType") != "task" and not response.get("hiddenAlias"):
+        if name not in tools and result.get("resultType") != "task":
             errors.append(f"tool {name!r} was not in this session's tools/list")
         if schema and not result.get("isError") and "structuredContent" in result:
             errors += validate(result["structuredContent"], schema, "$.result.structuredContent")
