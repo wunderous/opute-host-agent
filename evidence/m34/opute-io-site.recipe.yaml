@@ -7,7 +7,7 @@
 #
 # 1.1.0 (m35): each deploy is a new siteVersion (the deployer adds a stamp to the digest), with its own Deployment
 # and Service. The workload is applied, so the tunnel node runs again and moves the tunnel's target to that
-# Service; get_cloudflare_tunnel_status reports DNS routing, not the target, so this is how a move is forced.
+# Service; opute.capability.tunneling.probe-host-tunnel reports DNS routing, not the target, so this is how a move is forced.
 # Once both URLs answer, the previous version (retiredVersion) is deleted.
 #
 # 1.2.0 (m45): the tunnel sends both hostnames to Traefik, and one Ingress per hostname (configure_service_domain
@@ -18,9 +18,11 @@
 # tunnel opute-www-opute-io with its two hostnames. The minimal site's namespaces and tunnel are not touched.
 # The tunnel's CNAMEs replace only A, AAAA and CNAME records, so the apex keeps its mail records
 # (tunnel-cname-keeps-other-records).
+#
+# D62 (1.3.0): the tunnel nodes use the neutral operation names; the former Cloudflare names are hidden aliases.
 contractVersion: host-recipe.v1
 recipeId: com.opute.host-agent.opute-io-site
-recipeVersion: 1.2.0
+recipeVersion: 1.3.0
 execution:
   coordinator: host-agent
   mode: local
@@ -31,8 +33,8 @@ compatibility:
     - get_cluster_resource
     - configure_service_domain
     - delete_cluster_resource
-    - ensure_cloudflared_tunnel
-    - get_cloudflare_tunnel_status
+    - opute.capability.tunneling.ensure-host-tunnel
+    - opute.capability.tunneling.probe-host-tunnel
     - probe_http_endpoint
 inputs:
   clusterUri:
@@ -157,7 +159,7 @@ plan:
       dependsOn: [domain-www, domain-apex]
       timeoutMs: 600000
       action:
-        tool: ensure_cloudflared_tunnel
+        tool: opute.capability.tunneling.ensure-host-tunnel
         args: &tunnel
           bindingId: www-opute-io
           hostname: www.opute.io
@@ -170,7 +172,7 @@ plan:
           name: cloudflared-www
           manageHostConnector: true
       validate:
-        tool: get_cloudflare_tunnel_status
+        tool: opute.capability.tunneling.probe-host-tunnel
         args: *tunnel
         assert:
           - {path: /routed, op: eq, value: true}

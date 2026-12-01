@@ -29,7 +29,7 @@ if e2elib.INSTANCE != "site":
 CONFIG = e2elib.PARITY / "minimal-site"
 GUEST_CONFIG = "/home/opute/.config/opute-m20"
 INPUTS = REPO / "evidence/e2e/journeys/inputs"
-MINIMAL = REPO / "evidence/m20/minimal-site.recipe.yaml"
+MINIMAL = REPO / "evidence/m46/minimal-site.recipe.yaml"  # m46: the m20 recipe on neutral tunneling names (D62)
 DOCS = REPO / "evidence/m34/opute-io-site.recipe.yaml"
 CLUSTER = "minimal-k1"
 IMAGE = "ghcr.io/wunderous/host-agent-www"
@@ -95,11 +95,14 @@ PROVIDERS = [
     {"id": "cloudflare", "port": 4330,
      "env": ["Environment=OPUTE_HOST_AGENT_ENDPOINT=http://127.0.0.1:3014/mcp",
              "EnvironmentFile=/etc/opute/host-agent.env", f"EnvironmentFile=-{GUEST_CONFIG}/cloudflare.env"],
-     "activate": INPUTS / "cloudflare-activate-tunneling.yaml",
+     # D62 (m46): activate-tunneling 1.1.0 publishes DNS security beside tunneling; the former vendor-named
+     # tools are gone, so the probe is a neutral name.
+     "activate": INPUTS / "cloudflare-activate-tunneling-1.1.0.yaml",
      "descriptor": {"schema": "opute-provider-plugin.v1", "pluginId": "com.opute.cloudflare", "version": "1.0.1",
                     "capabilities": [{"id": f"opute.capability.{c}.v1", "version": 1}
-                                     for c in ("tunneling", "mesh-runtime", "mesh-membership", "public-ingress")]},
-     "probe": "ensure_cloudflared_tunnel"},
+                                     for c in ("tunneling", "mesh-runtime", "mesh-membership", "public-ingress",
+                                               "dns-security")]},
+     "probe": "opute.capability.dns-security.ensure-caa-records"},
 ]
 
 

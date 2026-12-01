@@ -3607,7 +3607,7 @@ fn local_llm_cluster_proxy(llm: &crate::llmops::Llm) -> Service {
         dependencies: &["cluster-resources"],
         operations: vec![
             (
-                "ensure_local_llm_k3s_proxy",
+                "ensure_local_llm_cluster_proxy",
                 op(move |call| {
                     let a = call.args;
                     ensure
@@ -3629,7 +3629,7 @@ fn local_llm_cluster_proxy(llm: &crate::llmops::Llm) -> Service {
                 }),
             ),
             (
-                "remove_local_llm_k3s_proxy",
+                "remove_local_llm_cluster_proxy",
                 op(move |call| {
                     remove
                         .remove_k3s_proxy(

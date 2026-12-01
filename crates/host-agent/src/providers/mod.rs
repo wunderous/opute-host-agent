@@ -18,6 +18,7 @@
 //! signal handler: SIGTERM ends the process as it ends Go's.
 
 pub mod cloudflare;
+pub mod dns_security;
 pub mod hostos;
 pub mod k3s;
 mod support;

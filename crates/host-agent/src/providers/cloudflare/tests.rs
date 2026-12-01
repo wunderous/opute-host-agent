@@ -210,27 +210,103 @@ fn a_reserved_name_is_refused_before_the_cloudflare_api() {
 fn every_manifest_operation_is_a_tool() {
     let server = server();
     let names: Vec<&str> = server.tools.iter().map(|t| t.name.as_str()).collect();
-    assert_eq!(names.len(), 1 + 13 + 4 + 3 + 4 + 1, "{names:?}");
+    assert_eq!(names.len(), 1 + 6 + 4 + 3 + 4 + 1 + 5, "{names:?}");
+    assert!(names.contains(&"opute.capability.dns-security.ensure-signing"));
     assert!(names.contains(&"opute.capability.public-ingress.probe"));
     assert!(names.contains(&"opute.capability.public-ingress.remove"));
+}
+
+/// D62 (owner, 2026-12-01: no outside users, so no aliases): no published
+/// operation names the vendor, and the former names are unknown operations.
+#[test]
+fn no_published_operation_names_the_vendor() {
+    let manifest = manifest();
+    let ids: Vec<_> = manifest
+        .services
+        .iter()
+        .flat_map(|s| s.operations.iter().map(|o| o.id.clone()))
+        .collect();
+    assert!(ids.iter().all(|id| !id.contains("cloudflare")), "{ids:?}");
+    for name in [
+        "ensure_cloudflared_tunnel",
+        "get_cloudflare_tunnel_status",
+        "probe_host_exposure",
+        "remove_local_llm_cloudflared_tunnel",
+        "remove_host_exposure",
+        "install_cloudflared_connector",
+        "delete_cloudflared_connector",
+        "create_cloudflare_tunnel",
+        "delete_cloudflare_tunnel",
+    ] {
+        let args = args_of(json!({"bindingId": "b", "localTarget": "http://127.0.0.1:1"}));
+        let e = dispatch("", name, args).unwrap_err();
+        assert!(
+            e.starts_with("unknown Cloudflare provider operation"),
+            "{name}: {e}"
+        );
+    }
+}
+
+/// D62: Cloudflare's DNSSEC states in the capability's terms; the DS
+/// record only once the zone is signed.
+#[test]
+fn cloudflare_dnssec_states_map_to_the_capability() {
+    use super::super::dns_security::Signing;
+    let state = |v: J| dns::signing_state(&v);
+    let s = state(json!({"status": "disabled"})).unwrap();
+    assert_eq!((s.signing, s.ds), (Signing::Off, None));
+    let s = state(
+        json!({"status": "pending", "key_tag": 2371, "algorithm": "13", "digest_type": "2",
+                         "digest": "ABCD", "ds": "example.com. 3600 IN DS 2371 13 2 ABCD"}),
+    )
+    .unwrap();
+    assert_eq!(s.signing, Signing::Pending);
+    let ds = s.ds.unwrap();
+    assert_eq!(
+        (ds.key_tag, ds.algorithm, ds.digest_type, ds.digest.as_str()),
+        (2371, 13, 2, "ABCD")
+    );
+    assert_eq!(
+        state(json!({"status": "active", "digest": "AB"}))
+            .unwrap()
+            .signing,
+        Signing::Active
+    );
+    assert_eq!(
+        state(json!({"status": "pending-disabled"}))
+            .unwrap()
+            .signing,
+        Signing::TurningOff
+    );
+    let e = state(json!({"status": "error"})).unwrap_err();
+    assert!(e.contains("\"error\""), "{e}");
+}
+
+/// D62: without the zone and token, DNS security is refused before any call.
+#[test]
+fn dns_security_needs_the_zone_and_token() {
+    let e = dispatch(
+        "",
+        "opute.capability.dns-security.get-signing-status",
+        args_of(json!({"zone": "example.com"})),
+    )
+    .unwrap_err();
+    assert_eq!(
+        e,
+        "DNS security requires CLOUDFLARE_ZONE_ID and CLOUDFLARE_API_TOKEN"
+    );
 }
 
 /// D28 (Q7): null arguments to a host-tunnel operation are refused as no
 /// arguments; the process keeps serving (Go's nil-map panic exits it).
 #[test]
 fn null_host_tunnel_arguments_are_refused() {
-    for operation in [
-        "opute.capability.tunneling.ensure-host-tunnel",
-        "ensure_cloudflared_tunnel",
-        "create_cloudflare_tunnel",
-    ] {
-        let args = Args {
-            map: Map::new(),
-            nil: true,
-        };
-        let e = dispatch("", operation, args).unwrap_err();
-        assert_eq!(e, "bindingId and localTarget are required", "{operation}");
-    }
+    let args = Args {
+        map: Map::new(),
+        nil: true,
+    };
+    let e = dispatch("", "opute.capability.tunneling.ensure-host-tunnel", args).unwrap_err();
+    assert_eq!(e, "bindingId and localTarget are required");
 }
 
 /// m19 (S2): a host-placed connector reads its run token from a 0600 file
@@ -554,7 +630,7 @@ fn a_system_scope_host_connector_is_refused_before_anything_is_minted() {
         "bindingId": "b", "localTarget": "http://127.0.0.1:8080", "runToken": "t",
         "hostname": "e2e-c2.example.com", "tunnelName": "e2e-c2", "scope": "system",
     }));
-    let e = dispatch("", "ensure_cloudflared_tunnel", args).unwrap_err();
+    let e = dispatch("", "opute.capability.tunneling.ensure-host-tunnel", args).unwrap_err();
     assert_eq!(e, SYSTEM_HOST_CONNECTOR);
     let ctx = Ctx {
         delegation: String::new(),

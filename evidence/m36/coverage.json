@@ -212,6 +212,7 @@
  },
  "cloudflare-null-arguments": {
   "changes": [
+   "neutral-provider-capabilities",
    "refuse-null-cloudflare-tunnel-arguments",
    "rust-relative-spec-wording"
   ],
@@ -219,7 +220,9 @@
    "Null arguments to a host-tunnel operation are refused without ending the provider": []
   },
   "tests": [
-   "providers::cloudflare::tests::null_host_tunnel_arguments_are_refused"
+   "providers::cloudflare::tests::null_host_tunnel_arguments_are_refused",
+   "seam::recorded_tools_answer_as_recorded",
+   "seam::seam_verifier"
   ]
  },
  "cloudflare-tunneling": {
@@ -278,6 +281,27 @@
    "hostread::tests::the_http_probe_goes_through_the_environment_proxy",
    "oauth::tests::the_metadata_fetch_connects_only_to_the_vetted_address",
    "providers::support::tests::no_proxy_follows_gos_rules"
+  ]
+ },
+ "dns-security": {
+  "changes": [
+   "neutral-provider-capabilities"
+  ],
+  "requirements": {
+   "CAA records the agent did not set are never replaced": [
+    "e2e-dns-security/m46.provider",
+    "e2e-dns-security/m46.provider"
+   ],
+   "DNSSEC status names the registrar step": [
+    "e2e-dns-security/m46.provider"
+   ],
+   "The DNS security capability sets CAA records and DNSSEC only": [
+    "e2e-dns-security/m46.provider"
+   ]
+  },
+  "tests": [
+   "seam::recorded_tools_answer_as_recorded",
+   "seam::seam_verifier"
   ]
  },
  "evidence-redaction": {
@@ -355,6 +379,7 @@
     "e2e-7/e2e7.public-site",
     "e2e-connectors-2/conn2.kubernetes",
     "e2e-connectors/conn.kubernetes",
+    "e2e-dns-security/m46.provider",
     "e2e-headers/m44.headers"
    ],
    "Each task runs in its own workload unit": [
@@ -378,12 +403,14 @@
     "e2e-7/e2e7.public-site",
     "e2e-connectors-2/conn2.kubernetes",
     "e2e-connectors/conn.kubernetes",
+    "e2e-dns-security/m46.provider",
     "e2e-headers/m44.headers"
    ],
    "Revisioned provider-neutral catalog and lifecycle": [
     "e2e-7/e2e7.public-site",
     "e2e-connectors-2/conn2.kubernetes",
     "e2e-connectors/conn.kubernetes",
+    "e2e-dns-security/m46.provider",
     "e2e-headers/m44.headers"
    ],
    "The Host Agent knows no orchestrator": [],
@@ -625,6 +652,22 @@
    "catalog::tests::revisions_match_manifest"
   ]
  },
+ "neutral-provider-tool-names": {
+  "changes": [
+   "neutral-provider-capabilities"
+  ],
+  "requirements": {
+   "The local-LLM cluster proxy tools are published under cluster names": [],
+   "Tunneling operations are published under neutral names only": [
+    "e2e-dns-security/m46.provider",
+    "e2e-dns-security/m46.provider"
+   ]
+  },
+  "tests": [
+   "seam::recorded_tools_answer_as_recorded",
+   "seam::seam_verifier"
+  ]
+ },
  "oauth-issuance": {
   "changes": [
    "operator-audit-in-journal",
@@ -856,6 +899,7 @@
     "e2e-7/e2e7.public-site",
     "e2e-connectors-2/conn2.kubernetes",
     "e2e-connectors/conn.kubernetes",
+    "e2e-dns-security/m46.provider",
     "e2e-headers/m44.headers"
    ]
   },
@@ -941,6 +985,7 @@
     "e2e-7/e2e7.public-site",
     "e2e-connectors-2/conn2.kubernetes",
     "e2e-connectors/conn.kubernetes",
+    "e2e-dns-security/m46.provider",
     "e2e-headers/m44.headers"
    ]
   },
@@ -1172,6 +1217,7 @@
     "e2e-7/e2e7.public-site",
     "e2e-connectors-2/conn2.kubernetes",
     "e2e-connectors/conn.kubernetes",
+    "e2e-dns-security/m46.provider",
     "e2e-headers/m44.headers"
    ]
   },
