@@ -42,11 +42,15 @@ NAMES_SPEC = "openspec/specs/neutral-provider-tool-names/spec.md"
 DNS_SPEC = "openspec/specs/dns-security/spec.md"
 N = 9
 HOST = m38.host(N)
+# CAA records go at a name of their own: the site's name holds the tunnel's proxied CNAME, which resolvers
+# answer for any type (m46-r1 saw no CAA there)
+CAA_NAME = f"e2e-c9-${{RUN}}-caa.opute.io"
+ALIAS = "D62: the former name is a hidden alias, callable but never listed"
 ZONE = "opute.io"
 DNS = "opute.capability.dns-security."
 TUNNELING = "opute.capability.tunneling."
 STATE = "/home/opute/.local/state/opute/providers/com.opute.cloudflare/dns-security"
-OWNED = f"{STATE}/{ZONE}/{HOST}.json"
+OWNED = f"{STATE}/{ZONE}/{CAA_NAME}.json"
 FORMER = ["ensure_cloudflared_tunnel", "get_cloudflare_tunnel_status", "probe_host_exposure",
           "remove_local_llm_cloudflared_tunnel", "remove_host_exposure", "install_cloudflared_connector",
           "delete_cloudflared_connector", "ensure_local_llm_k3s_proxy", "remove_local_llm_k3s_proxy"]
@@ -64,9 +68,25 @@ CANDIDATE_FILES = {"candidate": inp(CANDIDATE + "/host-agent-linux-x64.gz"),
 HOST_PATTERN = r"^e2e-c9-[a-z0-9-]+\.opute\.io$"
 
 
+M46 = e7.REPO / "evidence/m46"
+
+
+def site_recipe() -> str:
+    """The m20 site recipe on neutral tunneling names (evidence/m46; the m20 file stays as earlier gates ran it)."""
+    return (M46 / "minimal-site.recipe.yaml").read_text()
+
+
+def teardown_recipe() -> str:
+    return (M46 / "minimal-site-teardown.recipe.yaml").read_text().replace("__GUEST_NAME__", e7.NAME)
+
+
+def recipe_files() -> dict[str, str]:
+    return {e7.SITE: site_recipe(), e7.DOWN: teardown_recipe(), e7.NESTED: e7.nested_recipe()}
+
+
 def doh(resolver: str) -> str:
     return {"cloudflare": "https://cloudflare-dns.com/dns-query", "google": "https://dns.google/resolve"}[resolver] \
-        + f"?name={HOST}&type=CAA"
+        + f"?name={CAA_NAME}&type=CAA"
 
 
 def caa_seen(id_: str, resolver: str, present: bool, confirms: list[str]) -> dict:
@@ -89,15 +109,18 @@ def listing() -> str:
 
 
 def caa(**extra) -> dict:
-    return {"zone": ZONE, "name": HOST, **extra}
+    return {"zone": ZONE, "name": CAA_NAME, **extra}
 
 
 def neutral_steps(args: dict) -> list[dict]:
+    # the site recipe's tunnel node, as recorded: an ensure finds its tunnel and connector in place (D57)
+    recipe = {**args, "manageHostConnector": True}
     return [
         {"id": "listing", "guest": listing(), "confirms": ["upStart"]},
-        call("formerStatus", "get_cloudflare_tunnel_status", args),
+        call("formerStatus", "get_cloudflare_tunnel_status", args, hiddenAlias=ALIAS),
         call("neutralStatus", TUNNELING + "probe-host-tunnel", args),
-        *task("formerEnsure", "ensure_cloudflared_tunnel", args),
+        *task("formerEnsure", "ensure_cloudflared_tunnel", recipe),
+        call("formerEnsureRead", TUNNELING + "probe-host-tunnel", args, confirms=["formerEnsure"]),
         call("deadCreate", "create_cloudflare_tunnel", args),
         call("deadDelete", "delete_cloudflare_tunnel", args),
     ]
@@ -109,9 +132,11 @@ def dns_steps() -> list[dict]:
         call("caaBefore", DNS + "get-caa-records", caa()),
         *task("caaSet", DNS + "ensure-caa-records", caa(issuers=ISSUERS, iodef=IODEF)),
         call("caaRead", DNS + "get-caa-records", caa()),
+        {"id": "caaSettle", "guest": "sleep 20; echo settled", "confirms": ["caaSet"]},
         caa_seen("caaCloudflare", "cloudflare", True, ["caaSet"]),
         caa_seen("caaGoogle", "google", True, ["caaSet"]),
         *task("caaAgain", DNS + "ensure-caa-records", caa(issuers=ISSUERS, iodef=IODEF)),
+        call("caaAgainRead", DNS + "get-caa-records", caa(), confirms=["caaAgain"]),
         # the agent's ownership file set aside: the records are now ones the agent did not set
         {"id": "ownedAside", "guest": f"mv {OWNED} {OWNED}.aside && echo aside", "confirms": ["caaSet"]},
         *task("caaForeign", DNS + "ensure-caa-records", caa(issuers=["letsencrypt.org"])),
@@ -127,8 +152,9 @@ def dns_steps() -> list[dict]:
         caa_seen("caaGoneGoogle", "google", False, ["caaRemove"]),
         # Q7: signing on for the zone itself; pending until the owner adds the DS record at the registrar
         *task("signing", DNS + "ensure-signing", {"zone": ZONE}),
-        call("signingAfter", DNS + "get-signing-status", {"zone": ZONE}),
+        call("signingAfter", DNS + "get-signing-status", {"zone": ZONE}, confirms=["signing"]),
         *task("signingAgain", DNS + "ensure-signing", {"zone": ZONE}),
+        call("signingFinal", DNS + "get-signing-status", {"zone": ZONE}, confirms=["signingAgain"]),
     ]
 
 
@@ -141,6 +167,8 @@ def neutral_requirements() -> list[dict]:
                      "cluster-named proxy tools are listed, and none of the former names"),
         req(NAMES_SPEC, "A provider operation can be a hidden, deprecated alias",
             direct("formerStatus", "isError", **{"in": [False, "<absent>"]}),
+            direct("neutralStatus", "isError", **{"in": [False, "<absent>"]}),
+            direct("neutralStatus", "structuredContent.routed", equals=True),
             direct("formerStatus", "structuredContent.routed", equals=True),
             direct("formerStatus", "structuredContent", equalsStep={
                 "step": "neutralStatus", "path": "response.body.result.structuredContent"}),
@@ -148,6 +176,9 @@ def neutral_requirements() -> list[dict]:
             res("formerEnsure", "structuredContent.hostname", matches=HOST_PATTERN),
             res("formerEnsure", "structuredContent.tunnelId", equalsStep={
                 "step": "neutralStatus", "path": "response.body.result.structuredContent.tunnelId"}),
+            direct("formerEnsureRead", "isError", **{"in": [False, "<absent>"]}),
+            direct("formerEnsureRead", "structuredContent", equalsStep={
+                "step": "neutralStatus", "path": "response.body.result.structuredContent"}),
             scenario="A call by an alias: the former names answer as the neutral operation does, for a read and "
                      "for a task-aware ensure that finds the tunnel in place"),
         req(NAMES_SPEC, "Tunneling operations are published under neutral names only",
@@ -185,6 +216,7 @@ def dns_requirements() -> list[dict]:
             a("caaCloudflare", "response.body", contains="letsencrypt.org"),
             a("caaGoogle", "response.body", contains="pki.goog"),
             res("caaAgain", "structuredContent.changed", equals=False),
+            caa_values("caaAgainRead"),
             scenario="The same input twice: the records are set, seen from 1.1.1.1 and 8.8.8.8, and a second "
                      "ensure changes nothing"),
         req(DNS_SPEC, "CAA records the agent did not set are never replaced",
@@ -213,6 +245,8 @@ def dns_requirements() -> list[dict]:
             direct("signingAfter", "structuredContent.status", **{"in": ["pending", "active"]}),
             direct("signingAfter", "structuredContent.ds.record", matches=r"^opute\.io\. IN DS \d+ \d+ \d+ [0-9A-F]+$"),
             res("signingAgain", "structuredContent.changed", equals=False),
+            direct("signingFinal", "structuredContent.status", equalsStep={
+                "step": "signingAfter", "path": "response.body.result.structuredContent.status"}),
             scenario="Signing on before the registrar has the DS record: ensure-signing reports pending (or active, "
                      "if the owner already added it) with the DS record, and a second call changes nothing"),
     ]
@@ -228,7 +262,8 @@ def journey() -> dict:
                               "descriptor": {**p["descriptor"], "capabilities": [
                                   *p["descriptor"]["capabilities"],
                                   {"id": "opute.capability.dns-security.v1", "version": 1}]}}
-                             for p in e7.PROVIDERS]}
+                             for p in e7.PROVIDERS],
+               "recipe_files": recipe_files, "teardown_recipe": teardown_recipe}
     saved = {k: getattr(e7, k) for k in patched}
     for k, v in patched.items():
         setattr(e7, k, v)
@@ -238,6 +273,9 @@ def journey() -> dict:
     finally:
         for k, v in saved.items():
             setattr(e7, k, v)
+    next(s for s in steps if s["id"] == "tunnelGone")["hiddenAlias"] = ALIAS
+    next(s for s in steps if s["id"] == "siteRecipe")["arguments"]["content"] = e7.literal(site_recipe())
+    next(s for s in steps if s["id"] == "downRecipe")["arguments"]["content"] = e7.literal(teardown_recipe())
     install = next(s for s in steps if s["id"] == "cloudflareInstall")
     install["arguments"]["mode"] = "activate-dns-security"
     at = next(i for i, s in enumerate(steps) if s["id"] == "leaks")
@@ -265,7 +303,8 @@ def journey() -> dict:
         "record and removed at the run's name, signing is turned on for opute.io, and the teardown recipe removes "
         "the CNAME, the tunnel and the guest.",
         inputs, reqs, steps, cleanup, allow=e7.EFFECTS + e7.PERSIST, persist=e7.PERSIST, minutes=30, gate=GATES[0],
-        optional=e7.OPTIONAL)
+        optional={**e7.OPTIONAL,
+                  "system/units/packagekit.service": "PackageKit's unit appears only when apt's hook starts it"})
     return j
 
 

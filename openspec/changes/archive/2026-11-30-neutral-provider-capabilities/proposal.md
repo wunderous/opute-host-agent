@@ -1,6 +1,7 @@
 # Provider-neutral tunnel names and a DNS security capability
 
-Status: **proposed, waiting on the owner's decision** (`questions.md`). No code changes until it is decided.
+Status: **decided (owner, 2026-12-01) as D62**: every question in `questions.md` as recommended. Built in m46;
+see Implementation notes.
 
 Two parts, released together as 0.6.0:
 
@@ -114,8 +115,8 @@ Rules every provider follows:
 - **Fail closed.** A zone the active provider doesn't serve is refused. A credential without the needed permission is
   refused with the provider's own message naming it. Nothing is changed before every check passes.
 - **Inputs a provider needs** (credentials, Route 53's KMS key) come from its activation, never from tool arguments.
-- **Resource identity.** A new resource type `dns-zone`, bound to the `zone` argument, so admission, approval and
-  audit name the zone like any other resource.
+- **Resource identity.** A new resource kind `dns-zone`, declared by every operation as the tunneling operations
+  declare theirs; the zone is the plain `zone` argument.
 
 One provider owns a capability family at a time (D16, `atomic-provider-publication`), so an agent serves the zones of
 its one active DNS security provider. Routing zones to different providers is out of scope.
@@ -138,6 +139,24 @@ Not built here. The definition is checked against it so that nothing depends on 
 `ChangeResourceRecordSets`/`ListResourceRecordSets` for CAA; `CreateKeySigningKey` with an asymmetric KMS key from the
 provider's activation, `EnableHostedZoneDNSSEC` and `GetDNSSEC` for signing (`NOT_SIGNING` maps to `off`, `SIGNING`
 to `pending` or `active`). Route 53 has no record comments, which is why ownership lives in the provider's state.
+
+## Implementation notes (m46)
+
+- **`aliasOf`.** An alias stays a full operation of its service, with its own schema, effect and resource kinds; the
+  catalog keeps it in a hidden list outside `tools/list`, `get_capability_catalog` and the revision, and finds it by
+  name, so admission, dispatch and audit use the called name. Validation refuses an alias of a missing operation, of
+  another alias, of another service's operation, or with another effect.
+- **Activation.** A provider publishes only the services its activation recipe's `runtime.capabilities` names, and
+  the default Cloudflare activation (`activate-tunneling`) is pinned by its sha256 in the manifest, which callers
+  supply byte for byte. Changing it would break every caller that supplies the pinned copy, so DNS security is
+  published by a second, opt-in recipe, `com.opute.cloudflare.activate-dns-security` (install `mode`
+  `activate-dns-security`), naming `[tunneling, dns-security]`. The default activation is unchanged.
+- **Provider version.** The Cloudflare provider stays 1.0.1, as through every earlier manifest change since its port,
+  so every pinned install descriptor keeps working.
+- **Committed journeys are frozen.** `verify.py` refuses a gate whose journey file changed after its run, so the
+  generators of earlier journeys are not edited; the new journey sets its own probe and activation.
+- **One journey, two gates.** `m46.provider` checks both parts in one live run: gates `e2e-neutral-tunnel` and
+  `e2e-dns-security` both name it.
 
 ## Impact
 
