@@ -30,7 +30,18 @@ account, with the dev VM rebuilt from each candidate after `make fuzz`.
   - Three mutating calls had no confirming read.
 - **`m46-r2`** (`rust-0.6.0-rc1`, aliases): passed, then superseded by the owner's amendment. Its CAA and signing
   results were the same as r3's. r1 and r2 are retired in `.parity/retired/m46`.
-- **Gate run `m46-r3`** (`rust-0.6.0-rc2`, no aliases): RESULT
+- **Gate run `m46-r3`** (`rust-0.6.0-rc2`, `ded5da1d0`, no aliases): passes; `verify.py --gate e2e-neutral-tunnel`
+  and `--gate e2e-dns-security` pass from the committed receipts.
+  - **Catalog:** the neutral tunneling operations, the two cluster-named proxy tools and the five DNS security
+    operations are listed; none of the former names is. Each of the seven former names and `create_cloudflare_tunnel`
+    and `delete_cloudflare_tunnel` answers -32602 `unknown tool`; the neutral probe reports the site's tunnel routed.
+  - **CAA** at `e2e-c9-m46-r3-caa.opute.io`: set (`changed: true`), read back as the agent's, seen from 1.1.1.1 and
+    8.8.8.8, and a second ensure changes nothing. With the ownership file set aside, ensure and remove are refused
+    naming the records and nothing changes. A zone the provider doesn't serve (`example.com`) and an extra argument
+    (`type`) are refused. Removal deletes the records and the ownership file, and both resolvers stop answering.
+  - **Signing** on opute.io: already `pending` at Cloudflare before m46 (the parent has no DS record), so
+    `ensure-signing` changed nothing and reported the DS record and the registrar step. The turn-on path itself
+    (`PATCH /dnssec`) ran only against the fake API in unit tests.
 ## For the owner
 
 The DS record to add at opute.io's registrar, as the agent reports it:

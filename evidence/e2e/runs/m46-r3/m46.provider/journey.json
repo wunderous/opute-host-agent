@@ -92,7 +92,7 @@
    "id": "cleanState"
   }
  ],
- "description": "Neutral provider capabilities (D62) on the live account: e2e-7's public site at e2e-c9-<run> with the site recipes on neutral tunneling names and the Cloudflare provider activated with DNS security; the catalog lists only neutral names, former names answer as aliases, CAA records are set, refused over a foreign record and removed at the run's name, signing is turned on for opute.io, and the teardown recipe removes the CNAME, the tunnel and the guest.",
+ "description": "Neutral provider capabilities (D62) on the live account: e2e-7's public site at e2e-c9-<run> with the site recipes on neutral tunneling names and the Cloudflare provider activated with DNS security; the catalog lists only neutral names, former names are unknown tools, CAA records are set, refused over a foreign record and removed at the run's name, signing is turned on for opute.io, and the teardown recipe removes the CNAME, the tunnel and the guest.",
  "effects": {
   "allow": [
    "files//var/lib/dpkg/info/aardvark-dns.*",
@@ -338,12 +338,12 @@
  "gate": "e2e-neutral-tunnel",
  "id": "m46.provider",
  "inputs": {
-  "activation": "evidence/e2e/journeys/inputs/cloudflare-activate-dns-security.yaml, mode activate-dns-security",
+  "activation": "evidence/e2e/journeys/inputs/cloudflare-activate-tunneling-1.1.0.yaml",
   "agent": "the dev VM's production-style system unit opute-bootstrap-mcp.service (Rust 0.6.0 release candidate binary, test identity e2e-devvm-agent, test token)",
   "files": {
    "candidate": {
-    "path": "${PARITY}/e2e/release/rust-0.6.0-rc1/host-agent-linux-x64.gz",
-    "sha256": "82585c8bba4be12733bf65e3d0c132e9ef7bffabc25542e45a0ac901c5d13ba5"
+    "path": "${PARITY}/e2e/release/rust-0.6.0-rc2/host-agent-linux-x64.gz",
+    "sha256": "a40ad5b5d8edbcf330358a887fe1f9dde63cfd557f2ce06b1db050e09cd17c90"
    },
    "cloudflareEnv": {
     "path": "${PARITY}/minimal-site/cloudflare.env",
@@ -365,12 +365,12 @@
     "sha256": "ab7a4bbac670918d7ab10f31ad5f157998404c8548b5c3ec974cae7aec0ab4fc"
    },
    "providerCloudflare": {
-    "path": "${PARITY}/e2e/release/rust-0.6.0-rc1/opute-provider-cloudflare-linux-x64",
-    "sha256": "771ff6c7c09fef97c4a61f9354437e19b9bf1ba49824ba50a748d825a3be5249"
+    "path": "${PARITY}/e2e/release/rust-0.6.0-rc2/opute-provider-cloudflare-linux-x64",
+    "sha256": "8a05cb7ca0cee29ea6bb3dbc8fe8f34dc0424729889efa9c7bbe867dccf3820a"
    },
    "providerK3s": {
-    "path": "${PARITY}/e2e/release/rust-0.6.0-rc1/opute-provider-k3s-linux-x64",
-    "sha256": "aed71690be516427528c21459d4cdfc6e8d596136754398750d70d7fe884e516"
+    "path": "${PARITY}/e2e/release/rust-0.6.0-rc2/opute-provider-k3s-linux-x64",
+    "sha256": "61f0d9748febf00f8070c2268bcffdd8d03fb8fdda7a08947353c58391906e56"
    }
   },
   "hostname": "e2e-c9-${RUN}.opute.io, a CNAME and CAA records the Cloudflare provider creates in the owner's opute.io zone and removes",
@@ -859,7 +859,7 @@
      "step": "k3sActivationFile"
     },
     {
-     "equals": "66909c4800ac72a2d161e3071662ed27b958f7c972afd5e0dc22b13c2fe29e4a\n",
+     "equals": "bcb23cf6173c684a330c3e45fa05a150cce0c0079663bf4117b85cf92f5bd416\n",
      "path": "stdout",
      "step": "cloudflareActivationFile"
     },
@@ -897,88 +897,23 @@
      ],
      "path": "json.neutral",
      "step": "listing"
+    },
+    {
+     "in": [
+      false,
+      "<absent>"
+     ],
+     "path": "response.body.result.isError",
+     "step": "neutralStatus"
+    },
+    {
+     "equals": true,
+     "path": "response.body.result.structuredContent.routed",
+     "step": "neutralStatus"
     }
    ],
    "requirement": "Tunneling operations are published under neutral names only",
-   "scenario": "The catalog with the Cloudflare provider active: the neutral tunneling operations and the cluster-named proxy tools are listed, and none of the former names",
-   "spec": "openspec/specs/neutral-provider-tool-names/spec.md"
-  },
-  {
-   "pass": [
-    {
-     "in": [
-      false,
-      "<absent>"
-     ],
-     "path": "response.body.result.isError",
-     "step": "formerStatus"
-    },
-    {
-     "in": [
-      false,
-      "<absent>"
-     ],
-     "path": "response.body.result.isError",
-     "step": "neutralStatus"
-    },
-    {
-     "equals": true,
-     "path": "response.body.result.structuredContent.routed",
-     "step": "neutralStatus"
-    },
-    {
-     "equals": true,
-     "path": "response.body.result.structuredContent.routed",
-     "step": "formerStatus"
-    },
-    {
-     "equalsStep": {
-      "path": "response.body.result.structuredContent",
-      "step": "neutralStatus"
-     },
-     "path": "response.body.result.structuredContent",
-     "step": "formerStatus"
-    },
-    {
-     "in": [
-      false,
-      "<absent>"
-     ],
-     "path": "response.body.result.result.isError",
-     "step": "formerEnsure"
-    },
-    {
-     "matches": "^e2e-c9-[a-z0-9-]+\\.opute\\.io$",
-     "path": "response.body.result.result.structuredContent.hostname",
-     "step": "formerEnsure"
-    },
-    {
-     "equalsStep": {
-      "path": "response.body.result.structuredContent.tunnelId",
-      "step": "neutralStatus"
-     },
-     "path": "response.body.result.result.structuredContent.tunnelId",
-     "step": "formerEnsure"
-    },
-    {
-     "in": [
-      false,
-      "<absent>"
-     ],
-     "path": "response.body.result.isError",
-     "step": "formerEnsureRead"
-    },
-    {
-     "equalsStep": {
-      "path": "response.body.result.structuredContent",
-      "step": "neutralStatus"
-     },
-     "path": "response.body.result.structuredContent",
-     "step": "formerEnsureRead"
-    }
-   ],
-   "requirement": "A provider operation can be a hidden, deprecated alias",
-   "scenario": "A call by an alias: the former names answer as the neutral operation does, for a read and for a task-aware ensure that finds the tunnel in place",
+   "scenario": "The catalog with the Cloudflare provider active: the neutral tunneling operations and the cluster-named proxy tools are listed, none of the former names is, and the neutral probe reports the site's tunnel routed",
    "spec": "openspec/specs/neutral-provider-tool-names/spec.md"
   },
   {
@@ -986,21 +921,96 @@
     {
      "equals": -32602,
      "path": "response.body.error.code",
-     "step": "deadCreate"
+     "step": "gone0"
     },
     {
-     "contains": "unknown tool",
+     "contains": "unknown tool \"ensure_cloudflared_tunnel\"",
      "path": "response.body.error.message",
-     "step": "deadCreate"
+     "step": "gone0"
     },
     {
      "equals": -32602,
      "path": "response.body.error.code",
-     "step": "deadDelete"
+     "step": "gone1"
+    },
+    {
+     "contains": "unknown tool \"get_cloudflare_tunnel_status\"",
+     "path": "response.body.error.message",
+     "step": "gone1"
+    },
+    {
+     "equals": -32602,
+     "path": "response.body.error.code",
+     "step": "gone2"
+    },
+    {
+     "contains": "unknown tool \"probe_host_exposure\"",
+     "path": "response.body.error.message",
+     "step": "gone2"
+    },
+    {
+     "equals": -32602,
+     "path": "response.body.error.code",
+     "step": "gone3"
+    },
+    {
+     "contains": "unknown tool \"remove_local_llm_cloudflared_tunnel\"",
+     "path": "response.body.error.message",
+     "step": "gone3"
+    },
+    {
+     "equals": -32602,
+     "path": "response.body.error.code",
+     "step": "gone4"
+    },
+    {
+     "contains": "unknown tool \"remove_host_exposure\"",
+     "path": "response.body.error.message",
+     "step": "gone4"
+    },
+    {
+     "equals": -32602,
+     "path": "response.body.error.code",
+     "step": "gone5"
+    },
+    {
+     "contains": "unknown tool \"install_cloudflared_connector\"",
+     "path": "response.body.error.message",
+     "step": "gone5"
+    },
+    {
+     "equals": -32602,
+     "path": "response.body.error.code",
+     "step": "gone6"
+    },
+    {
+     "contains": "unknown tool \"delete_cloudflared_connector\"",
+     "path": "response.body.error.message",
+     "step": "gone6"
+    },
+    {
+     "equals": -32602,
+     "path": "response.body.error.code",
+     "step": "gone7"
+    },
+    {
+     "contains": "unknown tool \"create_cloudflare_tunnel\"",
+     "path": "response.body.error.message",
+     "step": "gone7"
+    },
+    {
+     "equals": -32602,
+     "path": "response.body.error.code",
+     "step": "gone8"
+    },
+    {
+     "contains": "unknown tool \"delete_cloudflare_tunnel\"",
+     "path": "response.body.error.message",
+     "step": "gone8"
     }
    ],
    "requirement": "Tunneling operations are published under neutral names only",
-   "scenario": "An unpublished dispatch name: create_cloudflare_tunnel and delete_cloudflare_tunnel are unknown tools",
+   "scenario": "A former name: each of the Cloudflare provider's former tool names, and the two dispatch names it never published, is an unknown tool",
    "spec": "openspec/specs/neutral-provider-tool-names/spec.md"
   },
   {
@@ -1464,7 +1474,7 @@
   },
   {
    "arguments": {
-    "content": "contractVersion: runtime-recipe.v1\nrecipeId: com.opute.cloudflare.activate-dns-security\nrecipeVersion: 1.0.0\nruntime:\n  id: provider-tunneling-dns-security\n  servingContract: tunneling.v1\n  capabilities: [tunneling, dns-security]\nactivation:\n  capability: tunneling\n  servingContract: tunneling.v1\n  inputBindings:\n    providerId: providerId\ncompatibility:\n  requiredTools: [get_host_info]\ninputs:\n  providerId:\n    default: com.opute.cloudflare\n    schema: {type: string, const: com.opute.cloudflare}\n  activationNonce:\n    default: default\n    schema: {type: string, minLength: 1, maxLength: 128}\nplan:\n  contractVersion: host-plan.v1\n  planId: com.opute.cloudflare.activate-dns-security\n  generation: 1\n  idempotencyKey: com.opute.cloudflare.dns-security-$${vars.inputs.providerId}-$${vars.inputs.activationNonce}\n  nodes:\n    - id: host\n      action:\n        tool: get_host_info\n",
+    "content": "contractVersion: runtime-recipe.v1\nrecipeId: com.opute.cloudflare.activate-tunneling\nrecipeVersion: 1.1.0\nruntime:\n  id: provider-tunneling\n  servingContract: tunneling.v1\n  capabilities: [tunneling, dns-security]\nactivation:\n  capability: tunneling\n  servingContract: tunneling.v1\n  inputBindings:\n    providerId: providerId\ncompatibility:\n  requiredTools: [get_host_info]\ninputs:\n  providerId:\n    default: com.opute.cloudflare\n    schema: {type: string, const: com.opute.cloudflare}\n  activationNonce:\n    default: default\n    schema: {type: string, minLength: 1, maxLength: 128}\nplan:\n  contractVersion: host-plan.v1\n  planId: com.opute.cloudflare.activate-tunneling\n  generation: 1\n  idempotencyKey: com.opute.cloudflare.tunneling-$${vars.inputs.providerId}-$${vars.inputs.activationNonce}\n  nodes:\n    - id: host\n      action:\n        tool: get_host_info\n",
     "mode": 420,
     "path": "/home/opute/.config/opute-e2e7/cloudflare-activate.yaml",
     "scope": "user"
@@ -1522,7 +1532,6 @@
      },
      "version": "1.0.1"
     },
-    "mode": "activate-dns-security",
     "recipeSource": "/home/opute/.config/opute-e2e7/cloudflare-activate.yaml"
    },
    "id": "cloudflareInstall",
@@ -1823,8 +1832,33 @@
     "targetUri": "cluster:local:e2e-s7",
     "tunnelName": "e2e-c9-${RUN}"
    },
-   "hiddenAlias": "D62: the former name is a hidden alias, callable but never listed",
-   "id": "formerStatus",
+   "id": "neutralStatus",
+   "mcp": "tools/call",
+   "tool": "opute.capability.tunneling.probe-host-tunnel"
+  },
+  {
+   "arguments": {
+    "bindingId": "site",
+    "hostname": "e2e-c9-${RUN}.opute.io",
+    "localTarget": "http://traefik.kube-system.svc.cluster.local:80",
+    "placement": "kubernetes",
+    "targetUri": "cluster:local:e2e-s7",
+    "tunnelName": "e2e-c9-${RUN}"
+   },
+   "id": "gone0",
+   "mcp": "tools/call",
+   "tool": "ensure_cloudflared_tunnel"
+  },
+  {
+   "arguments": {
+    "bindingId": "site",
+    "hostname": "e2e-c9-${RUN}.opute.io",
+    "localTarget": "http://traefik.kube-system.svc.cluster.local:80",
+    "placement": "kubernetes",
+    "targetUri": "cluster:local:e2e-s7",
+    "tunnelName": "e2e-c9-${RUN}"
+   },
+   "id": "gone1",
    "mcp": "tools/call",
    "tool": "get_cloudflare_tunnel_status"
   },
@@ -1837,57 +1871,9 @@
     "targetUri": "cluster:local:e2e-s7",
     "tunnelName": "e2e-c9-${RUN}"
    },
-   "id": "neutralStatus",
+   "id": "gone2",
    "mcp": "tools/call",
-   "tool": "opute.capability.tunneling.probe-host-tunnel"
-  },
-  {
-   "arguments": {
-    "bindingId": "site",
-    "hostname": "e2e-c9-${RUN}.opute.io",
-    "localTarget": "http://traefik.kube-system.svc.cluster.local:80",
-    "manageHostConnector": true,
-    "placement": "kubernetes",
-    "targetUri": "cluster:local:e2e-s7",
-    "tunnelName": "e2e-c9-${RUN}"
-   },
-   "capture": {
-    "TID_formerEnsure": "response.body.result.taskId"
-   },
-   "id": "formerEnsureCall",
-   "mcp": "tools/call",
-   "meta": {
-    "io.modelcontextprotocol/clientCapabilities": {
-     "extensions": {
-      "io.modelcontextprotocol/tasks": {}
-     }
-    }
-   },
-   "tool": "ensure_cloudflared_tunnel"
-  },
-  {
-   "id": "formerEnsure",
-   "interval": 3,
-   "mcp": "tasks/get",
-   "meta": {
-    "io.modelcontextprotocol/clientCapabilities": {
-     "extensions": {
-      "io.modelcontextprotocol/tasks": {}
-     }
-    }
-   },
-   "params": {
-    "taskId": "${TID_formerEnsure}"
-   },
-   "timeout": 600,
-   "until": {
-    "in": [
-     "completed",
-     "failed",
-     "cancelled"
-    ],
-    "path": "response.body.result.status"
-   }
+   "tool": "probe_host_exposure"
   },
   {
    "arguments": {
@@ -1898,12 +1884,9 @@
     "targetUri": "cluster:local:e2e-s7",
     "tunnelName": "e2e-c9-${RUN}"
    },
-   "confirms": [
-    "formerEnsure"
-   ],
-   "id": "formerEnsureRead",
+   "id": "gone3",
    "mcp": "tools/call",
-   "tool": "opute.capability.tunneling.probe-host-tunnel"
+   "tool": "remove_local_llm_cloudflared_tunnel"
   },
   {
    "arguments": {
@@ -1914,7 +1897,46 @@
     "targetUri": "cluster:local:e2e-s7",
     "tunnelName": "e2e-c9-${RUN}"
    },
-   "id": "deadCreate",
+   "id": "gone4",
+   "mcp": "tools/call",
+   "tool": "remove_host_exposure"
+  },
+  {
+   "arguments": {
+    "bindingId": "site",
+    "hostname": "e2e-c9-${RUN}.opute.io",
+    "localTarget": "http://traefik.kube-system.svc.cluster.local:80",
+    "placement": "kubernetes",
+    "targetUri": "cluster:local:e2e-s7",
+    "tunnelName": "e2e-c9-${RUN}"
+   },
+   "id": "gone5",
+   "mcp": "tools/call",
+   "tool": "install_cloudflared_connector"
+  },
+  {
+   "arguments": {
+    "bindingId": "site",
+    "hostname": "e2e-c9-${RUN}.opute.io",
+    "localTarget": "http://traefik.kube-system.svc.cluster.local:80",
+    "placement": "kubernetes",
+    "targetUri": "cluster:local:e2e-s7",
+    "tunnelName": "e2e-c9-${RUN}"
+   },
+   "id": "gone6",
+   "mcp": "tools/call",
+   "tool": "delete_cloudflared_connector"
+  },
+  {
+   "arguments": {
+    "bindingId": "site",
+    "hostname": "e2e-c9-${RUN}.opute.io",
+    "localTarget": "http://traefik.kube-system.svc.cluster.local:80",
+    "placement": "kubernetes",
+    "targetUri": "cluster:local:e2e-s7",
+    "tunnelName": "e2e-c9-${RUN}"
+   },
+   "id": "gone7",
    "mcp": "tools/call",
    "tool": "create_cloudflare_tunnel"
   },
@@ -1927,7 +1949,7 @@
     "targetUri": "cluster:local:e2e-s7",
     "tunnelName": "e2e-c9-${RUN}"
    },
-   "id": "deadDelete",
+   "id": "gone8",
    "mcp": "tools/call",
    "tool": "delete_cloudflare_tunnel"
   },
@@ -2605,10 +2627,9 @@
     "targetUri": "cluster:local:e2e-s7",
     "tunnelName": "e2e-c9-${RUN}"
    },
-   "hiddenAlias": "D62: the former name is a hidden alias, callable but never listed",
    "id": "tunnelGone",
    "mcp": "tools/call",
-   "tool": "get_cloudflare_tunnel_status"
+   "tool": "opute.capability.tunneling.probe-host-tunnel"
   },
   {
    "confirms": [
