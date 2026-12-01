@@ -4,7 +4,8 @@
   site-restore.py [--fresh] [--sha COMMIT]
 
 Builds the site VM if .parity/site-vm has none (from the release set named by
-SITE_RELEASE, default .parity/e2e/release/rust-0.5.6-rc1, the published 0.5.6 files),
+SITE_RELEASE, default .parity/e2e/release/rust-0.5.9-rc2, the published 0.5.9 files;
+E2E_VERSION names its version and sitelib defaults it to 0.5.9),
 starts it if it is stopped, and with --fresh discards its run overlay first. Then
 the providers by typed calls, the minimal site recipe, and the docs recipe with
 the site image of host-agents main (or of --sha). Needs the site-VM lease.
@@ -29,7 +30,7 @@ def main() -> int:
     t0 = time.monotonic()
     rebooted = False  # the VM booted on its existing overlay: wait for its cluster before the recipes
     if not (e2elib.DEV / "build.json").exists():
-        release = Path(os.environ.get("SITE_RELEASE", e2elib.PARITY / "e2e/release/rust-0.5.6-rc1"))
+        release = Path(os.environ.get("SITE_RELEASE", e2elib.PARITY / "e2e/release/rust-0.5.9-rc2"))
         record = devvm.build(release.resolve())
         print(f"site VM built in {record['seconds']} s on {record['agent']['version']}", flush=True)
     if args.fresh:

@@ -10,13 +10,17 @@
 # Service; get_cloudflare_tunnel_status reports DNS routing, not the target, so this is how a move is forced.
 # Once both URLs answer, the previous version (retiredVersion) is deleted.
 #
-# Ownership: namespace host-agent-site (the site), namespace host-agent-www-tunnel (its connector) and the
+# 1.2.0 (m45): the tunnel sends both hostnames to Traefik, and one Ingress per hostname (configure_service_domain
+# with securityHeaders baseline, D61) routes it to this version's Service with the security headers. A deploy moves
+# the Ingresses' backend; the tunnel's target stays Traefik.
+#
+# Ownership: namespace host-agent-site (the site, its two Ingresses and their header middlewares), namespace host-agent-www-tunnel (its connector) and the
 # tunnel opute-www-opute-io with its two hostnames. The minimal site's namespaces and tunnel are not touched.
 # The tunnel's CNAMEs replace only A, AAAA and CNAME records, so the apex keeps its mail records
 # (tunnel-cname-keeps-other-records).
 contractVersion: host-recipe.v1
 recipeId: com.opute.host-agent.opute-io-site
-recipeVersion: 1.1.0
+recipeVersion: 1.2.0
 execution:
   coordinator: host-agent
   mode: local
@@ -24,6 +28,8 @@ compatibility:
   requiredTools:
     - apply_manifest
     - get_cluster_resource_status
+    - get_cluster_resource
+    - configure_service_domain
     - delete_cluster_resource
     - ensure_cloudflared_tunnel
     - get_cloudflare_tunnel_status
@@ -120,10 +126,35 @@ plan:
           - {path: /status, op: eq, value: ready}
         pollIntervalMs: 5000
         timeoutMs: 300000
-    # The connector runs in the cluster and sends both hostnames to this version's Service. Going back to an
-    # earlier version finds its workload in place and moves only the tunnel's target.
-    - id: tunnel
+    # One Ingress per hostname, named after it, sends it to this version's Service through the baseline security
+    # headers. The workload is always new, so both nodes run again and move the backend.
+    - id: domain-www
       dependsOn: [workload]
+      action:
+        tool: configure_service_domain
+        args: {uri: '${vars.inputs.clusterUri}', namespace: host-agent-site, ingressName: www.opute.io,
+          ingressClass: traefik, hostname: www.opute.io, serviceName: 'www-${vars.inputs.siteVersion}', servicePort: 80,
+          securityHeaders: baseline}
+      validate:
+        tool: get_cluster_resource
+        args: {uri: '${vars.inputs.clusterUri}', kind: Ingress, namespace: host-agent-site, resourceName: www.opute.io}
+        assert:
+          - {path: /json, op: notEmpty}
+    - id: domain-apex
+      dependsOn: [workload]
+      action:
+        tool: configure_service_domain
+        args: {uri: '${vars.inputs.clusterUri}', namespace: host-agent-site, ingressName: opute.io,
+          ingressClass: traefik, hostname: opute.io, serviceName: 'www-${vars.inputs.siteVersion}', servicePort: 80,
+          securityHeaders: baseline}
+      validate:
+        tool: get_cluster_resource
+        args: {uri: '${vars.inputs.clusterUri}', kind: Ingress, namespace: host-agent-site, resourceName: opute.io}
+        assert:
+          - {path: /json, op: notEmpty}
+    # The connector runs in the cluster and sends both hostnames to Traefik, which routes them by the Ingresses.
+    - id: tunnel
+      dependsOn: [domain-www, domain-apex]
       timeoutMs: 600000
       action:
         tool: ensure_cloudflared_tunnel
@@ -132,7 +163,7 @@ plan:
           hostname: www.opute.io
           hostnames: [www.opute.io, opute.io]
           tunnelName: '${vars.inputs.tunnelName}'
-          localTarget: 'http://www-${vars.inputs.siteVersion}.host-agent-site.svc.cluster.local:80'
+          localTarget: 'http://traefik.kube-system.svc.cluster.local:80'
           placement: kubernetes
           targetUri: '${vars.inputs.clusterUri}'
           namespace: host-agent-www-tunnel

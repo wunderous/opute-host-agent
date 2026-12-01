@@ -15,6 +15,8 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 os.environ.setdefault("E2E_INSTANCE", "site")
+# The version of site-restore.py's default SITE_RELEASE; devvm.py checks the built agent against it (m45).
+os.environ.setdefault("E2E_VERSION", "0.5.9")
 REPO = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(REPO / "evidence/e2e"), str(REPO / "evidence/e2e/devvm")]
 import devvm  # noqa: E402
@@ -226,6 +228,8 @@ def latest_digest(sha=None):
     """The digest of a host-agents site image (its sha-<commit> tag), by anonymous pull. Without a commit, the
     newest successful "Publish site image" run on main names it: that workflow is path-filtered, so main's
     head has no image when a merge touched no site input."""
+    if sha is not None and not (len(sha) == 40 and all(c in "0123456789abcdef" for c in sha)):
+        raise SystemExit("refused: --sha must be a full 40-character commit (the image tag is sha-<commit>)")
     if sha is None:
         runs = ("https://api.github.com/repos/wunderous/host-agents/actions/workflows/publish-site-image.yml/runs"
                 "?branch=main&event=push&status=success&per_page=1")
@@ -255,10 +259,17 @@ def deployed():
         return None
 
 
-def page(url):
+def page(url, headers=False):
     # Cloudflare refuses Python-urllib's agent
     with urlopen(Request(url, headers={"User-Agent": "curl/8"}), timeout=30) as reply:
-        return reply.status, reply.read().decode()
+        body = reply.read().decode()
+        return (reply.status, body, reply.headers) if headers else (reply.status, body)
+
+
+# The baseline security headers the docs recipe's Ingresses ask for (D61, recipe 1.2.0).
+SECURITY_HEADERS = {"strict-transport-security": "max-age=31536000", "x-content-type-options": "nosniff",
+                    "referrer-policy": "strict-origin-when-cross-origin",
+                    "content-security-policy": "frame-ancestors 'self'"}
 
 
 def mail_records():
@@ -269,15 +280,20 @@ def mail_records():
 
 
 def check_sites(mail_before=None):
-    """All three URLs answer 200 with their sites; the apex mail records are what they were."""
+    """All three URLs answer 200 with their sites, the docs site with the baseline security headers; the apex mail
+    records are what they were."""
     status, body = page("https://minimal.opute.io/")
     expected = (CONFIG / "context/index.html").read_text().split("</body>", 1)[0].strip()
     if status != 200 or expected not in body:
         raise SystemExit("minimal.opute.io does not serve the owner's page")
     for url in ("https://www.opute.io/", "https://opute.io/"):
-        status, body = page(url)
+        status, body, headers = page(url, headers=True)
         if status != 200 or "Opute" not in body:
             raise SystemExit(f"{url} answered {status} without the site")
+        wrong = {k: headers.get(k) for k, v in SECURITY_HEADERS.items() if headers.get(k) != v}
+        if wrong:
+            raise SystemExit(f"{url} lacks the security headers: {wrong}")
     if mail_before is not None and mail_records() != mail_before:
         raise SystemExit("the apex mail records changed")
-    print("minimal.opute.io, www.opute.io and opute.io answer 200; apex mail records unchanged", flush=True)
+    print("minimal.opute.io, www.opute.io and opute.io answer 200, the docs site with its security headers; "
+          "apex mail records unchanged", flush=True)

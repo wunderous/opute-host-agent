@@ -11,7 +11,7 @@ touch. They come back with one committed command, and they pick up each new site
 | Lease | `.parity/t2/dev-vm.lease.json` | `.parity/t2/site-vm.lease.json` |
 | Ports (ssh, MCP) | 42222, 43014 | 42322, 43114 |
 | Size | 8 vCPU, 16 GiB, 100 GiB | 4 vCPU, 8 GiB, 80 GiB (3.2 GB used) |
-| Agent | the journey's candidate | published 0.5.6 (SHA256SUMS `9185b80d…`, the same bytes as the v0.5.6 release) |
+| Agent | the journey's candidate | published 0.5.6 (SHA256SUMS `9185b80d…`, the same bytes as the v0.5.6 release); published 0.5.9 since m45 |
 
 `devvm.py` selects the VM with `E2E_INSTANCE=site`. It is the same code, with the same golden image and provisioning. `run.py`
 refuses to run a journey on the site VM, and an unknown instance name is refused. Tests:
