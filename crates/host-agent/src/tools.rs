@@ -585,9 +585,8 @@ fn create_async_task(
     let provider = server
         .catalog
         .snapshot()
-        .tools
-        .iter()
-        .any(|d| d.name == name && d.implementation.trim().starts_with("provider:"));
+        .find(&name)
+        .is_some_and(|d| d.implementation.trim().starts_with("provider:"));
     let cancellable = task_cancels_in_flight(&name, provider);
     let base = if cancellable {
         crate::plan::runner::RunCtx::from_flag(cancelled)
@@ -822,10 +821,10 @@ pub(crate) fn dispatch(
         }
     }
     let catalog_snapshot = server.catalog.snapshot();
+    // A provider alias is hidden, so it is found by name, not among the listed tools.
     let provider = catalog_snapshot
-        .tools
-        .iter()
-        .find(|d| d.name == name && d.implementation.trim().starts_with("provider:"));
+        .find(name)
+        .filter(|d| d.implementation.trim().starts_with("provider:"));
     if let (Some(descriptor), Some(capability)) = (provider, server.catalog.capability(name)) {
         let base = cancel_ctx
             .cloned()

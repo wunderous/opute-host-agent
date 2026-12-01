@@ -210,9 +210,184 @@ fn a_reserved_name_is_refused_before_the_cloudflare_api() {
 fn every_manifest_operation_is_a_tool() {
     let server = server();
     let names: Vec<&str> = server.tools.iter().map(|t| t.name.as_str()).collect();
-    assert_eq!(names.len(), 1 + 13 + 4 + 3 + 4 + 1, "{names:?}");
+    assert_eq!(names.len(), 1 + 13 + 4 + 3 + 4 + 1 + 5, "{names:?}");
+    assert!(names.contains(&"opute.capability.dns-security.ensure-signing"));
     assert!(names.contains(&"opute.capability.public-ingress.probe"));
     assert!(names.contains(&"opute.capability.public-ingress.remove"));
+}
+
+/// D62: every former tunneling name is a hidden alias of a neutral operation
+/// with the same effect, and the two unpublished dispatch names are gone.
+#[test]
+fn former_tunneling_names_are_aliases_of_neutral_operations() {
+    let manifest = manifest();
+    let ops: Vec<_> = manifest
+        .services
+        .iter()
+        .flat_map(|s| s.operations.iter())
+        .collect();
+    for (alias, neutral) in super::TUNNEL_ALIASES {
+        let op = ops.iter().find(|o| o.id == *alias).expect(alias);
+        let target = ops.iter().find(|o| o.id == op.alias_of).expect(neutral);
+        assert_eq!(target.id, format!("opute.capability.tunneling.{neutral}"));
+        assert_eq!(op.effect, target.effect, "{alias}");
+    }
+    let listed: Vec<_> = ops
+        .iter()
+        .filter(|o| o.alias_of.is_empty())
+        .map(|o| o.id.as_str())
+        .collect();
+    assert!(
+        listed.iter().all(|id| !id.contains("cloudflare")),
+        "{listed:?}"
+    );
+    crate::provider::definition::validate_install_manifest(&manifest, &manifest.provider).unwrap();
+    for name in ["create_cloudflare_tunnel", "delete_cloudflare_tunnel"] {
+        let e = dispatch(
+            "",
+            name,
+            args_of(json!({"bindingId": "b", "localTarget": "http://127.0.0.1:1"})),
+        )
+        .unwrap_err();
+        assert!(
+            e.starts_with("unknown Cloudflare provider operation"),
+            "{e}"
+        );
+    }
+}
+
+/// D62: the catalog lists the neutral operations only; a former name is
+/// found by a call, with its own recorded schema, and is outside the revision.
+#[test]
+fn the_catalog_hides_tunneling_aliases() {
+    let manifest = manifest();
+    let base = crate::catalog::served();
+    let snapshot = crate::catalog::with_provider_generation(base, &manifest, "g1");
+    let listed = |name: &str| snapshot.tools.iter().any(|d| d.name == name);
+    assert!(listed("opute.capability.tunneling.ensure-host-tunnel"));
+    for (alias, _) in super::TUNNEL_ALIASES {
+        assert!(!listed(alias), "{alias} is listed");
+        let found = snapshot.find(alias).expect(alias);
+        assert_eq!(found.name, *alias);
+        assert!(found.implementation.starts_with("provider:"));
+    }
+    let connector = snapshot.find("install_cloudflared_connector").unwrap();
+    assert!(!connector.input_schema["required"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|r| r == "targetUri"));
+    let mut without = manifest.clone();
+    let services: Vec<_> = without
+        .services
+        .iter()
+        .map(|service| {
+            let ops: Vec<_> = service
+                .operations
+                .iter()
+                .filter(|o| o.alias_of.is_empty())
+                .cloned()
+                .collect();
+            ServiceDefinition {
+                operations: GoSlice(Some(ops)),
+                ..service.clone()
+            }
+        })
+        .collect();
+    without.services = GoSlice(Some(services));
+    let bare = crate::catalog::with_provider_generation(base, &without, "g1");
+    assert_eq!(snapshot.revision, bare.revision);
+    assert!(bare.find("ensure_cloudflared_tunnel").is_none());
+}
+
+/// D62: an alias must name a listed operation of its own service with the
+/// same effect.
+#[test]
+fn an_invalid_alias_is_refused() {
+    let with_alias = |alias_of: &str, effect: &str| {
+        let mut m = manifest();
+        let services: Vec<_> = m
+            .services
+            .iter()
+            .map(|service| {
+                let ops: Vec<_> = service
+                    .operations
+                    .iter()
+                    .map(|o| match o.id.as_str() {
+                        "ensure_cloudflared_tunnel" => Operation {
+                            alias_of: alias_of.into(),
+                            effect: effect.into(),
+                            ..o.clone()
+                        },
+                        _ => o.clone(),
+                    })
+                    .collect();
+                ServiceDefinition {
+                    operations: GoSlice(Some(ops)),
+                    ..service.clone()
+                }
+            })
+            .collect();
+        m.services = GoSlice(Some(services));
+        crate::provider::definition::validate_install_manifest(&m, &m.provider)
+    };
+    let e = with_alias("opute.capability.mesh-runtime.status", "mutation").unwrap_err();
+    assert!(e.contains("not a listed operation of service"), "{e}");
+    let e = with_alias("get_cloudflare_tunnel_status", "mutation").unwrap_err();
+    assert!(e.contains("not a listed operation of service"), "{e}");
+    let e = with_alias("opute.capability.tunneling.ensure-host-tunnel", "read").unwrap_err();
+    assert!(e.contains("has effect \"read\", but its aliasOf"), "{e}");
+    with_alias("opute.capability.tunneling.ensure-host-tunnel", "mutation").unwrap();
+}
+
+/// D62: Cloudflare's DNSSEC states in the capability's terms; the DS
+/// record only once the zone is signed.
+#[test]
+fn cloudflare_dnssec_states_map_to_the_capability() {
+    use super::super::dns_security::Signing;
+    let state = |v: J| dns::signing_state(&v);
+    let s = state(json!({"status": "disabled"})).unwrap();
+    assert_eq!((s.signing, s.ds), (Signing::Off, None));
+    let s = state(
+        json!({"status": "pending", "key_tag": 2371, "algorithm": "13", "digest_type": "2",
+                         "digest": "ABCD", "ds": "example.com. 3600 IN DS 2371 13 2 ABCD"}),
+    )
+    .unwrap();
+    assert_eq!(s.signing, Signing::Pending);
+    let ds = s.ds.unwrap();
+    assert_eq!(
+        (ds.key_tag, ds.algorithm, ds.digest_type, ds.digest.as_str()),
+        (2371, 13, 2, "ABCD")
+    );
+    assert_eq!(
+        state(json!({"status": "active", "digest": "AB"}))
+            .unwrap()
+            .signing,
+        Signing::Active
+    );
+    assert_eq!(
+        state(json!({"status": "pending-disabled"}))
+            .unwrap()
+            .signing,
+        Signing::TurningOff
+    );
+    let e = state(json!({"status": "error"})).unwrap_err();
+    assert!(e.contains("\"error\""), "{e}");
+}
+
+/// D62: without the zone and token, DNS security is refused before any call.
+#[test]
+fn dns_security_needs_the_zone_and_token() {
+    let e = dispatch(
+        "",
+        "opute.capability.dns-security.get-signing-status",
+        args_of(json!({"zone": "example.com"})),
+    )
+    .unwrap_err();
+    assert_eq!(
+        e,
+        "DNS security requires CLOUDFLARE_ZONE_ID and CLOUDFLARE_API_TOKEN"
+    );
 }
 
 /// D28 (Q7): null arguments to a host-tunnel operation are refused as no
@@ -222,7 +397,6 @@ fn null_host_tunnel_arguments_are_refused() {
     for operation in [
         "opute.capability.tunneling.ensure-host-tunnel",
         "ensure_cloudflared_tunnel",
-        "create_cloudflare_tunnel",
     ] {
         let args = Args {
             map: Map::new(),

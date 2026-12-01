@@ -16,11 +16,12 @@
 //! ```
 
 pub(crate) mod api;
+mod dns;
 pub(crate) mod mesh;
 mod record;
 
 use super::support::{first_non_empty, string_input, Args, HostAgent, HttpRequest};
-use super::{Call, Server, Tool};
+use super::{dns_security, Call, Server, Tool};
 use crate::goerr::quote;
 use crate::mcpsdk::ToolCallOutcome;
 use crate::provider::definition::{
@@ -68,7 +69,8 @@ pub fn server() -> Server {
         .into_iter()
         .chain(mesh::runtime_operations())
         .chain(mesh::membership_operations())
-        .chain(mesh::public_ingress_operations());
+        .chain(mesh::public_ingress_operations())
+        .chain(dns_security::operations());
     for operation in operations {
         let id = operation.id.clone();
         tools.push(Tool {
@@ -158,6 +160,7 @@ fn manifest() -> InstallManifest {
             capability(MESH_RUNTIME),
             capability(MESH_MEMBERSHIP),
             capability(PUBLIC_INGRESS),
+            capability(dns_security::CAPABILITY),
         ])),
         recipes: GoSlice(Some(vec![
             recipe(
@@ -190,6 +193,14 @@ fn manifest() -> InstallManifest {
                 "sha256:db9d4e1a82d376daeaa1ed2d4448f80e5ad2e6063886395c4de60864a70b840a",
                 "public-host",
             ),
+            // D62: opt-in; activation publishes tunneling and DNS security.
+            // The default activation above keeps publishing tunneling only.
+            recipe(
+                "com.opute.cloudflare.activate-dns-security",
+                "recipes/activate-dns-security.yaml",
+                "sha256:66909c4800ac72a2d161e3071662ed27b958f7c972afd5e0dc22b13c2fe29e4a",
+                "activate-dns-security",
+            ),
         ])),
         services: GoSlice(Some(vec![
             service(
@@ -211,6 +222,11 @@ fn manifest() -> InstallManifest {
                 "opute.capability.public-ingress",
                 PUBLIC_INGRESS,
                 mesh::public_ingress_operations(),
+            ),
+            service(
+                dns_security::SERVICE,
+                dns_security::CAPABILITY,
+                dns_security::operations(),
             ),
         ])),
         teardown: Some(Operation {
@@ -380,8 +396,31 @@ fn cloudflare_operations() -> Vec<Operation> {
         connector_output_schema(),
         &cluster_tunnel,
     ));
+    for op in &mut ops {
+        if let Some((_, neutral)) = TUNNEL_ALIASES.iter().find(|(alias, _)| *alias == op.id) {
+            op.alias_of = format!("opute.capability.tunneling.{neutral}");
+        }
+    }
     ops
 }
+
+/// The former tunneling names, kept callable as hidden, deprecated aliases
+/// of the neutral operations, each with its recorded schema.
+pub(super) const TUNNEL_ALIASES: &[(&str, &str)] = &[
+    ("ensure_cloudflared_tunnel", "ensure-host-tunnel"),
+    ("get_cloudflare_tunnel_status", "probe-host-tunnel"),
+    ("probe_host_exposure", "probe-host-tunnel"),
+    ("remove_local_llm_cloudflared_tunnel", "remove-host-tunnel"),
+    ("remove_host_exposure", "remove-host-tunnel"),
+    (
+        "install_cloudflared_connector",
+        "install-kubernetes-connector",
+    ),
+    (
+        "delete_cloudflared_connector",
+        "delete-kubernetes-connector",
+    ),
+];
 
 fn validation_schema() -> J {
     json!({"type": "object", "required": ["bindings"], "properties": {
@@ -474,6 +513,23 @@ fn connector_output_schema() -> J {
 
 // --- dispatch --------------------------------------------------------------------
 
+/// D62: the zone the tunnel credentials name is the one zone this provider
+/// serves for DNS security.
+fn dns_security_call(operation: &str, args: &Args) -> Outcome {
+    let get = |k: &str| std::env::var(k).unwrap_or_default().trim().to_string();
+    let (zone_id, token) = (get("CLOUDFLARE_ZONE_ID"), get("CLOUDFLARE_API_TOKEN"));
+    if zone_id.is_empty() || token.is_empty() {
+        return Err("DNS security requires CLOUDFLARE_ZONE_ID and CLOUDFLARE_API_TOKEN".into());
+    }
+    let store = dns_security::Store::open("com.opute.cloudflare")?;
+    dns_security::dispatch(
+        &mut dns::Zone { token, zone_id },
+        &store,
+        operation,
+        &args.map,
+    )
+}
+
 /// The one call context every callback uses: the request's resource
 /// delegation.
 struct Ctx {
@@ -484,6 +540,9 @@ fn dispatch(delegation: &str, operation: &str, mut args: Args) -> Outcome {
     let ctx = Ctx {
         delegation: delegation.to_string(),
     };
+    if dns_security::owns(operation) {
+        return dns_security_call(operation, &args);
+    }
     if let Some(outcome) = mesh::dispatch(&ctx, operation, &args) {
         return outcome;
     }
@@ -502,16 +561,15 @@ fn dispatch(delegation: &str, operation: &str, mut args: Args) -> Outcome {
                 json!({"contractVersion": TUNNELING, "ready": true, "bindings": bindings, "placement": placement}),
             )
         }
-        "opute.capability.tunneling.ensure-host-tunnel"
-        | "ensure_cloudflared_tunnel"
-        | "create_cloudflare_tunnel" => ensure_tunnel(&ctx, &mut args),
+        "opute.capability.tunneling.ensure-host-tunnel" | "ensure_cloudflared_tunnel" => {
+            ensure_tunnel(&ctx, &mut args)
+        }
         "opute.capability.tunneling.probe-host-tunnel"
         | "probe_host_exposure"
         | "get_cloudflare_tunnel_status" => probe_tunnel(&ctx, &args),
         "opute.capability.tunneling.remove-host-tunnel"
         | "remove_local_llm_cloudflared_tunnel"
-        | "remove_host_exposure"
-        | "delete_cloudflare_tunnel" => remove_tunnel(&ctx, &args),
+        | "remove_host_exposure" => remove_tunnel(&ctx, &args),
         "opute.capability.tunneling.install-kubernetes-connector"
         | "install_cloudflared_connector" => install_connector(&ctx, &args),
         "opute.capability.tunneling.delete-kubernetes-connector"

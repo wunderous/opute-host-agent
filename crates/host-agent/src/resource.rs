@@ -37,6 +37,7 @@ pub(crate) const KNOWN_TYPES: &[&str] = &[
     "image",
     "profile",
     "cloudflared",
+    "dns-zone",
     "language",
     "embedding",
     "operation",

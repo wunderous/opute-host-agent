@@ -12,16 +12,18 @@
 # Assertion values are not interpolated, and a read of a removed guest is refused rather than answered, so the
 # guest node asserts the guest's absence from list_vms by its literal name. The caller fills in __GUEST_NAME__
 # with the `name` input, as the www-opute-io deploy script fills in its recipe's expected image.
+#
+# D62 (1.1.0): the tunnel nodes use the neutral operation names; the former Cloudflare names are hidden aliases.
 contractVersion: host-recipe.v1
 recipeId: com.opute.host-agent.minimal-site.teardown
-recipeVersion: 1.0.0
+recipeVersion: 1.1.0
 execution:
   coordinator: host-agent
   mode: local
 compatibility:
   requiredTools:
     - opute.capability.tunneling.remove-host-tunnel
-    - get_cloudflare_tunnel_status
+    - opute.capability.tunneling.probe-host-tunnel
     - delete_vm
     - list_vms
     - remove_host_file
@@ -78,7 +80,7 @@ plan:
           placement: kubernetes
           targetUri: 'cluster:local:${vars.inputs.name}'
       validate:
-        tool: get_cloudflare_tunnel_status
+        tool: opute.capability.tunneling.probe-host-tunnel
         args: *tunnel
         assert:
           - {path: /routed, op: eq, value: false}

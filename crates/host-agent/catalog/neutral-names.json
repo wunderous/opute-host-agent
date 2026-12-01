@@ -1,6 +1,6 @@
 {
- "decision": "D19 (extended by D21, D22 and D23)",
- "change": "openspec/changes/neutral-host-tool-names; openspec/changes/neutral-instance-tool-names; openspec/changes/neutral-cluster-tool-names; openspec/changes/neutral-oci-selector-values",
+ "decision": "D19 (extended by D21, D22, D23 and D62)",
+ "change": "openspec/changes/neutral-host-tool-names; openspec/changes/neutral-instance-tool-names; openspec/changes/neutral-cluster-tool-names; openspec/changes/neutral-oci-selector-values; openspec/changes/neutral-provider-capabilities",
  "note": "The one D19 name map. The Rust catalog publishes each value in place of its key, keeps the key as a hidden alias with Go's input schema, and renames the listed input fields; tools/parity reads the same file for the D19.neutral-host-tool-names divergence. The values section (D23) publishes the listed values of the listed fields of the listed tools in inputs and results; Go's values stay accepted.",
  "tools": {
   "install_incus_stack": "install_virtualization_stack",
@@ -20,7 +20,9 @@
   "exec_kubernetes_command": "exec_cluster_command",
   "list_kubernetes_clusters": "list_compute_clusters",
   "install_helm_chart": "install_cluster_package",
-  "render_helm_template": "render_cluster_package"
+  "render_helm_template": "render_cluster_package",
+  "ensure_local_llm_k3s_proxy": "ensure_local_llm_cluster_proxy",
+  "remove_local_llm_k3s_proxy": "remove_local_llm_cluster_proxy"
  },
  "fields": {
   "install_incus_stack": {"incusPackage": "packageName"},

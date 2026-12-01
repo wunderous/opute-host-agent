@@ -9,9 +9,11 @@
 # The cluster pulls the image from the in-cluster registry as localhost:30500 (the registry's NodePort on the
 # node itself), which containerd reaches over plain HTTP with no registry configuration. The host pushes to
 # the same registry at the guest's address.
+#
+# D62 (1.1.0): the tunnel nodes use the neutral operation names; the former Cloudflare names are hidden aliases.
 contractVersion: host-recipe.v1
 recipeId: com.opute.host-agent.minimal-site
-recipeVersion: 1.0.0
+recipeVersion: 1.1.0
 execution:
   coordinator: host-agent
   mode: local
@@ -31,8 +33,8 @@ compatibility:
     - get_cluster_resource_status
     - configure_service_domain
     - get_cluster_resource
-    - ensure_cloudflared_tunnel
-    - get_cloudflare_tunnel_status
+    - opute.capability.tunneling.ensure-host-tunnel
+    - opute.capability.tunneling.probe-host-tunnel
 inputs:
   hostname:
     required: true
@@ -230,7 +232,7 @@ plan:
       dependsOn: [domain]
       timeoutMs: 600000
       action:
-        tool: ensure_cloudflared_tunnel
+        tool: opute.capability.tunneling.ensure-host-tunnel
         args: &tunnel
           bindingId: site
           hostname: '${vars.inputs.hostname}'
@@ -240,7 +242,7 @@ plan:
           targetUri: 'cluster:local:${vars.inputs.name}'
           manageHostConnector: true
       validate:
-        tool: get_cloudflare_tunnel_status
+        tool: opute.capability.tunneling.probe-host-tunnel
         args: *tunnel
         assert:
           - {path: /routed, op: eq, value: true}
