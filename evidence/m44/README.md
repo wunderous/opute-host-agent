@@ -48,6 +48,6 @@ e2e-7's public site at `e2e-c8-<run>.opute.io` on the live account with the reci
 
 - **www.opute.io:** its recipe (`evidence/m34/opute-io-site.recipe.yaml`) points the tunnel at the site's Service
   directly, not through an Ingress, so this release changes nothing there. Moving it onto `configure_service_domain`
-  with `baseline` is a recipe change of its own.
+  with `baseline` is a recipe change of its own; m45 made it ([`evidence/m45`](../m45/README.md)).
 - **The site image:** its nginx still names its version on error pages (`server_tokens`). That lives in
-  `wunderous/host-agents` `site/nginx.conf`.
+  `wunderous/host-agents` `site/nginx.conf`; m45 turned it off.
