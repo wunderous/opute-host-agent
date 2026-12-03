@@ -1071,7 +1071,7 @@ fn install_kubernetes_connector_with(
         json!({"uri": target.to_string(), "manifest": namespace_manifest(&namespace)}),
     )?;
     call(
-        "put_k8s_secret",
+        "put_cluster_secret",
         json!({"uri": target.to_string(), "namespace": namespace, "name": secret_name, "data": {"token": token}}),
     )?;
     call(
@@ -1084,7 +1084,7 @@ fn delete_connector(ctx: &Ctx, args: &Args) -> Outcome {
     let client = connect_host_agent(ctx)?;
     let target = typed_target_uri(&args.string("targetUri", ""), "cluster")?;
     client.call_host(
-        "delete_k8s_resource",
+        "delete_cluster_resource",
         json!({"uri": target.to_string(), "kind": "namespace", "resourceName": first_non_empty(&[&args.string("namespace", ""), "cloudflare-connector"])}),
     )?;
     Ok(

@@ -2395,36 +2395,43 @@ impl Instances {
     /// `validateResetIncusStack`.
     fn validate_reset(&self, args: &ResetArgs) -> R<()> {
         if !args.confirm {
-            return Err("reset_incus_stack requires confirm=true".into());
+            return Err("reset_virtualization_stack requires confirm=true".into());
         }
         if !args.reinstall {
-            return Err("reset_incus_stack requires reinstall=true".into());
+            return Err("reset_virtualization_stack requires reinstall=true".into());
         }
         if self.incus.ownership_mode != "enforce" || self.incus.instance_id.trim().is_empty() {
             return Err(
-                "reset_incus_stack requires enforced Incus ownership with a host-agent instance id"
+                "reset_virtualization_stack requires enforced Incus ownership with a host-agent instance id"
                     .into(),
             );
         }
         if self.shared_host_owner_instance.trim().is_empty() {
-            return Err("reset_incus_stack requires a configured shared host owner".into());
+            return Err(
+                "reset_virtualization_stack requires a configured shared host owner".into(),
+            );
         }
         crate::hostfiles::require_shared_host_owner(
             &self.incus.instance_id,
             &self.shared_host_owner_instance,
-            "reset_incus_stack",
+            "reset_virtualization_stack",
         )?;
         let fingerprint = args.disposable_host_fingerprint.trim();
         let expected = args.expected_host_fingerprint.trim();
         if fingerprint.is_empty() || expected.is_empty() || fingerprint != expected {
-            return Err("reset_incus_stack requires a matching disposable host fingerprint".into());
+            return Err(
+                "reset_virtualization_stack requires a matching disposable host fingerprint".into(),
+            );
         }
         if args.disposable_host_authorization.trim() != format!("dispose:{fingerprint}") {
-            return Err("reset_incus_stack requires explicit disposable-host authorization".into());
+            return Err(
+                "reset_virtualization_stack requires explicit disposable-host authorization".into(),
+            );
         }
         if args.instance_names.is_empty() && args.instance_prefix.trim().is_empty() {
             return Err(
-                "reset_incus_stack requires explicit instanceNames or instancePrefix".into(),
+                "reset_virtualization_stack requires explicit instanceNames or instancePrefix"
+                    .into(),
             );
         }
         Ok(())
@@ -2471,7 +2478,7 @@ impl Instances {
                     }));
                 }
                 None => return Err(
-                    "reset_incus_stack inventory is empty; refusing to infer or broaden targets"
+                    "reset_virtualization_stack inventory is empty; refusing to infer or broaden targets"
                         .into(),
                 ),
                 // Every target may already be deleted: resume from the
@@ -2485,7 +2492,7 @@ impl Instances {
         for candidate in &inventory {
             if candidate.owner != self.incus.instance_id {
                 return Err(format!(
-                    "reset_incus_stack refuses unowned instance {} (owner {})",
+                    "reset_virtualization_stack refuses unowned instance {} (owner {})",
                     quote(&candidate.name),
                     quote(first_non_empty(&[&candidate.owner, "unowned"]))
                 )
@@ -2553,7 +2560,9 @@ impl Instances {
                 interrupted(&mut checkpoint);
                 return Err(e.into());
             }
-            if let Err(e) = self.assert_ownership(&candidate.name, "reset_incus_stack pre-delete") {
+            if let Err(e) =
+                self.assert_ownership(&candidate.name, "reset_virtualization_stack pre-delete")
+            {
                 interrupted(&mut checkpoint);
                 return Err(e);
             }

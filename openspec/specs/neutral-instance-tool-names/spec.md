@@ -16,12 +16,11 @@ or behaviour.
 - **WHEN** a client lists tools
 - **THEN** `reset_virtualization_stack` appears, `reset_incus_stack` does not, and `provision_container` declares `hostGpuLibs` and not `wslGpuLibs`
 
-### Requirement: The former instance name and field remain accepted
-`tools/call` SHALL accept `reset_incus_stack` as a hidden alias with its
-recorded input schema, reaching the same Consumer and recording the called
-name. `provision_container` SHALL accept `wslGpuLibs` with the meaning of
-`hostGpuLibs`. Neither SHALL appear in a published catalog. Removing the aliases is a contract change and needs its own OpenSpec change (owner answer to Q-M36-2).
+### Requirement: The former instance name and field are refused
+`tools/call` SHALL answer `reset_incus_stack` as an unknown tool, and
+`provision_container` SHALL refuse `wslGpuLibs` as an argument its published
+input schema does not declare (owner decision D63).
 
 #### Scenario: A call with the former field
 - **WHEN** a client calls `provision_container` with `wslGpuLibs: true`
-- **THEN** it behaves exactly as the same call with `hostGpuLibs: true`
+- **THEN** the call is refused by input validation, and nothing is provisioned

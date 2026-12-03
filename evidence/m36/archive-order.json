@@ -97,7 +97,8 @@
   "operator-audit-in-journal",
   "reimplement-host-agent-in-rust",
   "ingress-security-headers",
-  "neutral-provider-capabilities"
+  "neutral-provider-capabilities",
+  "one-name-per-effect"
  ],
  "reviewedModifications": {
   "note": "Each MODIFIED delta of a requirement that existed before m36, diffed by hand against that earlier text. A modification not listed here fails the check: an older delta can revert a decision archived after it was written (m36 finding A2, the rollback window).",
@@ -113,6 +114,16 @@
   "cloudflare-connector-token-file": {
    "A Cloudflare connector reads its run token from a private file": [
     "one-cloudflare-connector"
+   ]
+  },
+  "neutral-oci-selector-values": {
+   "OCI selector values follow the neutral value map": [
+    "one-name-per-effect"
+   ]
+  },
+  "neutral-provider-tool-names": {
+   "The local-LLM cluster proxy tools are published under cluster names": [
+    "one-name-per-effect"
    ]
   }
  },

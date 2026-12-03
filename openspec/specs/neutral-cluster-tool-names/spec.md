@@ -27,11 +27,11 @@ admission class, default or behaviour. `list_clusters`,
 - **WHEN** a client calls `list_clusters`, `get_cluster_details`, `get_cluster_runtime_details` or `uninstall_helm_chart`
 - **THEN** the call is answered exactly as a call naming a tool that never existed, and none of them is listed
 
-### Requirement: Former cluster tool names remain hidden aliases
-`tools/call` SHALL accept each former name in this map as a hidden alias
-with its recorded input schema, reaching the same Consumer and recording the
-called name. No alias SHALL appear in a published catalog. Removing the aliases is a contract change and needs its own OpenSpec change (owner answer to Q-M36-2).
+### Requirement: Former cluster tool names are unknown tools
+`tools/call`, plan validation and a provider's host callback SHALL answer
+each former name in this map exactly as a name that never existed (owner
+decision D63).
 
 #### Scenario: A call with a former name
-- **WHEN** a client calls `install_helm_chart` with its recorded arguments
-- **THEN** it behaves exactly as the same call to `install_cluster_package`
+- **WHEN** a client calls `install_helm_chart`
+- **THEN** the call is answered with JSON-RPC error -32602 `unknown tool "install_helm_chart"`

@@ -380,7 +380,8 @@
     "e2e-connectors-2/conn2.kubernetes",
     "e2e-connectors/conn.kubernetes",
     "e2e-dns-security/m46.provider",
-    "e2e-headers/m44.headers"
+    "e2e-headers/m44.headers",
+    "e2e-one-name/m47.one-name"
    ],
    "Each task runs in its own workload unit": [
     "e2e-4/e2e4.restart"
@@ -404,14 +405,16 @@
     "e2e-connectors-2/conn2.kubernetes",
     "e2e-connectors/conn.kubernetes",
     "e2e-dns-security/m46.provider",
-    "e2e-headers/m44.headers"
+    "e2e-headers/m44.headers",
+    "e2e-one-name/m47.one-name"
    ],
    "Revisioned provider-neutral catalog and lifecycle": [
     "e2e-7/e2e7.public-site",
     "e2e-connectors-2/conn2.kubernetes",
     "e2e-connectors/conn.kubernetes",
     "e2e-dns-security/m46.provider",
-    "e2e-headers/m44.headers"
+    "e2e-headers/m44.headers",
+    "e2e-one-name/m47.one-name"
    ],
    "The Host Agent knows no orchestrator": [],
    "Typed target and effect admission": [
@@ -601,11 +604,14 @@
  "neutral-cluster-tool-names": {
   "changes": [
    "neutral-cluster-tool-names",
+   "one-name-per-effect",
    "rust-relative-spec-wording"
   ],
   "requirements": {
    "Cluster tools are published under neutral names": [],
-   "Former cluster tool names remain hidden aliases": []
+   "Former cluster tool names are unknown tools": [
+    "e2e-one-name/m47.one-name"
+   ]
   },
   "tests": [
    "catalog::tests::revisions_match_manifest"
@@ -614,10 +620,14 @@
  "neutral-host-tool-names": {
   "changes": [
    "neutral-host-tool-names",
+   "one-name-per-effect",
    "rust-relative-spec-wording"
   ],
   "requirements": {
-   "Former host tool names remain hidden, deprecated aliases": [],
+   "Former host tool names are unknown tools": [
+    "e2e-one-name/m47.one-name",
+    "e2e-one-name/m47.one-name"
+   ],
    "Host tools are published under provider-neutral names": []
   },
   "tests": [
@@ -628,25 +638,32 @@
  "neutral-instance-tool-names": {
   "changes": [
    "neutral-instance-tool-names",
+   "one-name-per-effect",
    "rust-relative-spec-wording"
   ],
   "requirements": {
    "Instance tools are published under neutral names": [],
-   "The former instance name and field remain accepted": []
+   "The former instance name and field are refused": [
+    "e2e-one-name/m47.one-name"
+   ]
   },
   "tests": [
-   "catalog::tests::d21_aliases_route_to_neutral_names",
    "catalog::tests::revisions_match_manifest"
   ]
  },
  "neutral-oci-selector-values": {
   "changes": [
    "neutral-oci-selector-values",
+   "one-name-per-effect",
    "rust-relative-spec-wording"
   ],
   "requirements": {
-   "Former OCI selector values remain accepted": [],
-   "OCI selector values follow the neutral value map": []
+   "Former OCI selector values are refused": [
+    "e2e-one-name/m47.one-name"
+   ],
+   "OCI selector values follow the neutral value map": [
+    "e2e-one-name/m47.one-name"
+   ]
   },
   "tests": [
    "catalog::tests::revisions_match_manifest"
@@ -654,7 +671,8 @@
  },
  "neutral-provider-tool-names": {
   "changes": [
-   "neutral-provider-capabilities"
+   "neutral-provider-capabilities",
+   "one-name-per-effect"
   ],
   "requirements": {
    "The local-LLM cluster proxy tools are published under cluster names": [],
@@ -667,6 +685,18 @@
    "seam::recorded_tools_answer_as_recorded",
    "seam::seam_verifier"
   ]
+ },
+ "neutral-resource-types": {
+  "changes": [
+   "one-name-per-effect"
+  ],
+  "requirements": {
+   "No resource type names a vendor's tool": [
+    "e2e-one-name/m47.one-name",
+    "e2e-one-name/m47.one-name"
+   ]
+  },
+  "tests": []
  },
  "oauth-issuance": {
   "changes": [
@@ -900,7 +930,8 @@
     "e2e-connectors-2/conn2.kubernetes",
     "e2e-connectors/conn.kubernetes",
     "e2e-dns-security/m46.provider",
-    "e2e-headers/m44.headers"
+    "e2e-headers/m44.headers",
+    "e2e-one-name/m47.one-name"
    ]
   },
   "tests": [
@@ -986,7 +1017,8 @@
     "e2e-connectors-2/conn2.kubernetes",
     "e2e-connectors/conn.kubernetes",
     "e2e-dns-security/m46.provider",
-    "e2e-headers/m44.headers"
+    "e2e-headers/m44.headers",
+    "e2e-one-name/m47.one-name"
    ]
   },
   "tests": []
@@ -1218,7 +1250,8 @@
     "e2e-connectors-2/conn2.kubernetes",
     "e2e-connectors/conn.kubernetes",
     "e2e-dns-security/m46.provider",
-    "e2e-headers/m44.headers"
+    "e2e-headers/m44.headers",
+    "e2e-one-name/m47.one-name"
    ]
   },
   "tests": []
