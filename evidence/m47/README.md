@@ -63,3 +63,18 @@ None of r1–r4 found a product defect.
 
 An agent restarted while its providers are down does not reconnect them later. On a host where the units start in
 the other order, provider tools stay unpublished until the agent restarts again.
+
+## Release and the production sites (2026-12-03)
+
+- **GitHub release v0.7.0.** The nine verified files of `rust-0.7.0-rc2`, targeting `befa735bd`. A fresh download
+  checks against `SHA256SUMS`.
+- **wunderous/host-agents#62.** Merged as `ac4160ce`: `release/v0.7.0.json`, the launcher at 0.7.0, the 0.7.0 catalog
+  as a preview, and docs naming `list_compute_clusters` and `get_cluster_resource`. Tag `v0.7.0` is on that commit.
+  Publish run 47052943414 put npm `latest` at 0.7.0, and its read-only canary passed all seven checks.
+- **MCP Registry.** Run 47053282865 lists 0.7.0 as latest.
+- **wunderous/host-agents#63.** Merged as `caf73ef5`: the site is promoted to the verified 0.7.0 catalog. "Publish
+  site image" run 47053534084 succeeded.
+- **Site VM.** Rebuilt on 0.7.0 with `site-restore.py --sha caf73ef5…`. The sites were down from 06:54:36Z to
+  07:00:37Z, 348 s in all. The 0.6.0 VM is kept in `.parity/retired/site-vm-0.6.0`.
+  - www.opute.io, opute.io and minimal.opute.io answer 200, and the docs serve the 0.7.0 catalog.
+  - The opute.io CAA records (letsencrypt.org, pki.goog, ssl.com) and the apex mail records are unchanged.
