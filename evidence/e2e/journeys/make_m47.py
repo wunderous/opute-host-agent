@@ -82,15 +82,22 @@ def user_units(action: str) -> str:
 
 
 def upgrade() -> str:
-    """The in-place upgrade: stop, replace the agent's and the providers' binaries, start on the same state."""
+    """The in-place upgrade: stop, replace the agent's and the providers' binaries, start on the same state.
+
+    m47-r2 started the agent before the providers: it skipped their restore ("provider generation restore
+    skipped", connection refused) and published none of their tools, as any release does."""
     providers = " && ".join(f"install -m 0755 {STAGE}/opute-provider-{p}-linux-x64 "
                             f"{REL}/opute-provider-{p}-linux-x64" for p in PROVIDER_IDS)
     return (f"{user_units('stop')} && systemctl stop opute-bootstrap-mcp.service && "
             f"gzip -dc {STAGE}/host-agent-linux-x64.gz > /tmp/oha && "
             f"install -o opute -g opute -m 0755 /tmp/oha {AGENT_BIN} && rm /tmp/oha && {providers} && "
+            # the agent reconnects its active providers only as it starts, so they start first
+            f"{user_units('start')} && "
+            "for p in 4320 4330; do for i in $(seq 60); do ss -ltnH \"sport = :$p\" | grep -q . && break; "
+            "sleep 0.5; done; done && "
             "systemctl start opute-bootstrap-mcp.service && "
             "for i in $(seq 120); do curl -fsS -o /dev/null http://127.0.0.1:3014/health && break; sleep 0.5; done && "
-            f"{user_units('start')} && {AGENT_BIN} --version")
+            f"{AGENT_BIN} --version")
 
 
 def upgrade_steps(args: dict) -> list[dict]:
