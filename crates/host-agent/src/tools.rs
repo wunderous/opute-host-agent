@@ -228,8 +228,7 @@ pub fn call(
             J::Object(map) => Some(map),
             _ => None,
         });
-    // A provider callback may name a host tool by its D19 alias.
-    let host_tools = catalog::callable_host_tool_names();
+    let host_tools = catalog::host_tool_names();
     let scope = crate::provider::delegation::CallbackScope {
         agent: &server.agent_id,
         tasks: &server.tasks,
@@ -546,8 +545,7 @@ fn create_async_task(
     let owner = match callback {
         None => None,
         Some(ctx) => {
-            // A provider callback may name a host tool by its D19 alias.
-            let host_tools = catalog::callable_host_tool_names();
+            let host_tools = catalog::host_tool_names();
             let catalog_snapshot = server.catalog.snapshot();
             let scope = crate::provider::delegation::CallbackScope {
                 agent: &server.agent_id,
@@ -1412,10 +1410,16 @@ pub(crate) fn invoke(
         .as_object()
         .cloned()
         .unwrap_or_default();
-    // D23: a mapped Go value is validated as its published value.
-    let published = catalog::published_value_arguments(name, args);
-    let checked =
-        crate::schema::arguments_for_validation(&input, published.as_ref().unwrap_or(args));
+    // D63: a former field is refused, not renamed.
+    if let Some(field) = catalog::former_field(name, args) {
+        let message = format!(
+            "invalid capability arguments: {} is not an argument of {}",
+            crate::goerr::quote(field),
+            crate::goerr::quote(name)
+        );
+        return capability_error("capability", "invalid_arguments", &message);
+    }
+    let checked = crate::schema::arguments_for_validation(&input, args);
     if let Err(e) = crate::schema::validate(&input, &J::Object(checked)) {
         let message = format!("invalid capability arguments: {e}");
         return capability_error("capability", "invalid_arguments", &message);

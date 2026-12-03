@@ -51,10 +51,11 @@ impl Definition {
 struct Source {
     provider_id: String,
     /// Go's own definitions, under Go's names: the host catalog's, then
-    /// those standalone adds. The D19 alias descriptors come from these;
-    /// the revision test proves each pinned Go revision from them.
+    /// those standalone adds. The revision test proves each pinned Go
+    /// revision from them.
     #[cfg_attr(not(test), allow(dead_code))]
     go_host: Vec<Definition>,
+    #[cfg_attr(not(test), allow(dead_code))]
     go_definitions: Vec<Definition>,
     host: Vec<Definition>,
     standalone: Vec<Definition>,
@@ -237,37 +238,20 @@ pub fn neutral_name(go: &str) -> Option<&'static str> {
         .map(|(_, to)| to.as_str())
 }
 
-/// Every Go name kept as a hidden alias.
-pub fn alias_names() -> Vec<String> {
-    name_map().tools.iter().map(|(go, _)| go.clone()).collect()
-}
-
-/// An alias call's arguments as the published tool takes them: each
-/// renamed field moves to its new name, replacing any value already there
-/// (Go's handler reads only the old field).
-pub fn alias_arguments(alias: &str, args: &Map<String, J>) -> Map<String, J> {
-    let mut out = args.clone();
-    for (from, to) in name_map().fields.get(alias).into_iter().flatten() {
-        out.remove(to);
-        if let Some(v) = out.remove(from) {
-            out.insert(to.clone(), v);
-        }
-    }
-    out
-}
-
-/// A call to a tool that keeps its Go name but renames a field (D21):
-/// Go's field is still accepted and moves to the published name, unless the
-/// caller already sent the published one.
-pub fn renamed_field_arguments(name: &str, args: &Map<String, J>) -> Option<Map<String, J>> {
-    let fields = name_map().fields.get(name)?;
-    let mut out = args.clone();
-    for (from, to) in fields {
-        if let Some(v) = out.remove(from) {
-            out.entry(to.clone()).or_insert(v);
-        }
-    }
-    Some(out)
+/// D63: the former field a call to `name` sends, if any. Former fields are
+/// refused, not renamed.
+pub fn former_field(name: &str, args: &Map<String, J>) -> Option<&'static str> {
+    let map = name_map();
+    let go = map
+        .tools
+        .iter()
+        .find(|(_, published)| published == name)
+        .map_or(name, |(go, _)| go.as_str());
+    map.fields
+        .get(go)?
+        .iter()
+        .find(|(from, _)| args.contains_key(from))
+        .map(|(from, _)| from.as_str())
 }
 
 /// D23: `args` with each mapped field's Go value replaced, by `to_published`
@@ -293,12 +277,6 @@ fn mapped_values(name: &str, args: &Map<String, J>, to_published: bool) -> Optio
         }
     }
     Some(out)
-}
-
-/// D23: arguments as the published schema validates them: a mapped Go value
-/// is checked as its published value.
-pub fn published_value_arguments(name: &str, args: &Map<String, J>) -> Option<Map<String, J>> {
-    mapped_values(name, args, true)
 }
 
 /// D23: arguments as the Consumer reads them: a published value reaches the
@@ -462,20 +440,6 @@ fn mark_write_only(name: &str, schema: &mut J) {
             property.insert("writeOnly".into(), J::Bool(true));
         }
     }
-}
-
-/// Go's descriptors for the aliased tools, under Go's names, as Go's own
-/// catalog builds them (first definition per name wins).
-fn alias_descriptors() -> &'static Vec<Descriptor> {
-    static ALIASES: OnceLock<Vec<Descriptor>> = OnceLock::new();
-    ALIASES.get_or_init(|| {
-        let src = source();
-        build(&src.provider_id, &canonicalize(&src.go_definitions))
-            .tools
-            .into_iter()
-            .filter(|d| neutral_name(&d.name).is_some())
-            .collect()
-    })
 }
 
 // --- canonical bindings (CanonicalizeToolDefinitions) ------------------------------
@@ -1072,16 +1036,10 @@ pub struct Snapshot {
 }
 
 impl Snapshot {
-    /// The descriptor a call by `name` uses: a published tool, or, for a D19
-    /// alias of a tool this snapshot publishes, Go's own descriptor under
-    /// the Go name, which is never listed.
+    /// The published tool a call by `name` uses. A former D19 name is not
+    /// one (D63).
     pub fn find(&self, name: &str) -> Option<&Descriptor> {
-        if let Some(d) = self.tools.iter().find(|d| d.name == name) {
-            return Some(d);
-        }
-        let neutral = neutral_name(name)?;
-        self.tools.iter().find(|d| d.name == neutral)?;
-        alias_descriptors().iter().find(|d| d.name == name)
+        self.tools.iter().find(|d| d.name == name)
     }
 
     /// `json.Marshal(CapabilityCatalogSnapshot)`.
@@ -1642,17 +1600,6 @@ pub fn host_tool_names() -> Vec<String> {
     source().host.iter().map(|d| d.name.clone()).collect()
 }
 
-/// The host tool names a provider callback may call: the published names
-/// and their D19 aliases.
-pub fn callable_host_tool_names() -> Vec<String> {
-    let published = host_tool_names();
-    let aliases: Vec<String> = alias_names()
-        .into_iter()
-        .filter(|go| neutral_name(go).is_some_and(|n| published.iter().any(|h| h == n)))
-        .collect();
-    published.into_iter().chain(aliases).collect()
-}
-
 /// `WireToolName`.
 pub fn wire_name(prefix: &str, name: &str) -> String {
     let (prefix, name) = (prefix.trim(), name.trim());
@@ -1875,28 +1822,16 @@ mod tests {
         );
     }
 
-    /// D19: neutral names published in every mode, Go names only as
-    /// hidden aliases carrying Go's own descriptor.
+    /// D19: neutral names published in every mode; D63: a former name
+    /// resolves to nothing, so it is an unknown tool.
     #[test]
     fn neutral_names_replace_go_names() {
-        {
-            let cat = served();
-            for go in alias_names() {
-                assert!(cat.tools.iter().all(|d| d.name != go), "{go} is listed");
-                let Some(neutral) = neutral_name(&go) else {
-                    unreachable!()
-                };
-                match cat.tools.iter().find(|d| d.name == neutral) {
-                    Some(published) => {
-                        let alias = cat.find(&go).expect("alias resolves");
-                        assert_eq!(alias.name, go);
-                        assert_eq!(alias.effect, published.effect);
-                    }
-                    None => assert!(cat.find(&go).is_none(), "{go} without {neutral}"),
-                }
-            }
-        }
         let cat = served();
+        let former: Vec<&str> = name_map().tools.iter().map(|(go, _)| go.as_str()).collect();
+        assert_eq!(former.len(), 20);
+        for go in former {
+            assert!(cat.find(go).is_none(), "{go} still resolves");
+        }
         let install = cat.find("install_virtualization_stack").unwrap();
         assert!(install.input_schema["properties"]
             .get("packageName")
@@ -1904,10 +1839,6 @@ mod tests {
         assert!(install.input_schema["properties"]
             .get("incusPackage")
             .is_none());
-        let alias = cat.find("install_incus_stack").unwrap();
-        assert!(alias.input_schema["properties"]
-            .get("incusPackage")
-            .is_some());
         let compact = cat.find("compact_host_vm_disk").unwrap();
         assert!(compact.description.contains("shutdown_host_vm_subsystem"));
         assert!(!compact.description.contains("shutdown_wsl"));
@@ -2014,14 +1945,18 @@ mod tests {
             enum_of("inspect_container_storage", "runtime"),
             json!(["auto", "container-engine"])
         );
-        // The Go value validates as the published one and reaches the
-        // Consumer as Go's.
-        let go = json!({"builder": "podman", "image": "x"});
-        let published =
-            published_value_arguments("build_and_push_oci_image", go.as_object().unwrap()).unwrap();
-        assert_eq!(published["builder"], "container-engine");
+        // D63: a former value is outside the enum; the Consumer still reads
+        // the domain's own value.
         assert_eq!(
-            go_value_arguments("build_and_push_oci_image", &published).unwrap()["builder"],
+            enum_of("reconcile_serving_assignment", "runtime"),
+            json!(["process", "container-engine", "kubernetes"])
+        );
+        assert_eq!(
+            go_value_arguments(
+                "build_and_push_oci_image",
+                json!({"builder": "container-engine"}).as_object().unwrap()
+            )
+            .unwrap()["builder"],
             "podman"
         );
         assert_eq!(
@@ -2032,7 +1967,7 @@ mod tests {
             .unwrap()["builder"],
             "auto"
         );
-        assert!(published_value_arguments("get_host_info", &Map::new()).is_none());
+        assert!(go_value_arguments("get_host_info", &Map::new()).is_none());
         // Results publish mapped values at any depth; others stay.
         let mut result = json!({"builder": "buildkit", "runtime": "podman",
             "before": {"runtime": "podman", "storageDriver": "overlay"}, "other": "podman"});
@@ -2047,51 +1982,53 @@ mod tests {
         assert_eq!(docker["builder"], "docker");
     }
 
+    /// D63: a provider callback may call only published host tools.
     #[test]
-    fn alias_arguments_move_renamed_fields() {
-        let args = json!({"incusPackage": "incus", "packageName": "ignored", "x": 1});
-        let moved = alias_arguments("install_incus_stack", args.as_object().unwrap());
-        assert_eq!(J::Object(moved), json!({"packageName": "incus", "x": 1}));
-        let kept = alias_arguments("shutdown_wsl", args.as_object().unwrap());
-        assert_eq!(J::Object(kept), args);
+    fn callbacks_name_published_host_tools() {
+        let host = host_tool_names();
+        assert!(host.iter().any(|n| n == "put_cluster_secret"));
+        assert!(!host.iter().any(|n| n == "put_k8s_secret"));
+    }
+
+    #[test]
+    fn descriptions_name_published_tools() {
         assert_eq!(
             rename_text("shutdown_wsl, not xshutdown_wsl"),
             "shutdown_host_vm_subsystem, not xshutdown_wsl"
         );
     }
 
-    /// D21: Go's reset name reaches the neutral tool, Go's GPU field moves to
-    /// the published one, and the published catalog lists neither.
+    /// D63: the D21 reset name is not callable, and a former field is
+    /// reported, by the published or the kept tool name, so it is refused.
     #[test]
-    fn d21_aliases_route_to_neutral_names() {
-        assert_eq!(
-            neutral_name("reset_incus_stack"),
-            Some("reset_virtualization_stack")
-        );
-        assert!(alias_names().iter().any(|n| n == "reset_incus_stack"));
-        let args = json!({"containerName": "box1", "wslGpuLibs": true});
-        let moved =
-            renamed_field_arguments("provision_container", args.as_object().unwrap()).unwrap();
-        assert_eq!(
-            J::Object(moved),
-            json!({"containerName": "box1", "hostGpuLibs": true})
-        );
-        let both = json!({"wslGpuLibs": false, "hostGpuLibs": true});
-        let kept =
-            renamed_field_arguments("provision_container", both.as_object().unwrap()).unwrap();
-        assert_eq!(J::Object(kept), json!({"hostGpuLibs": true}));
+    fn d21_former_name_and_field_are_refused() {
         let cat = served();
-        let listed = |name: &str| cat.tools.iter().any(|d| d.name == name);
-        assert!(!listed("reset_incus_stack") && listed("reset_virtualization_stack"));
-        // Still callable: find resolves the hidden alias.
-        assert!(cat.find("reset_incus_stack").is_some());
+        assert!(cat.find("reset_incus_stack").is_none());
+        assert!(cat.find("reset_virtualization_stack").is_some());
+        let args = |v: J| v.as_object().unwrap().clone();
+        assert_eq!(
+            former_field("provision_container", &args(json!({"wslGpuLibs": true}))),
+            Some("wslGpuLibs")
+        );
+        assert_eq!(
+            former_field("provision_container", &args(json!({"hostGpuLibs": true}))),
+            None
+        );
+        assert_eq!(
+            former_field(
+                "install_virtualization_stack",
+                &args(json!({"incusPackage": "incus"}))
+            ),
+            Some("incusPackage")
+        );
+        assert_eq!(
+            former_field("get_host_info", &args(json!({"incusPackage": 1}))),
+            None
+        );
         let provision = cat.find("provision_container").unwrap();
         assert!(provision.input_schema["properties"]
             .get("wslGpuLibs")
             .is_none());
-        assert!(provision.input_schema["properties"]
-            .get("hostGpuLibs")
-            .is_some());
     }
 
     #[test]

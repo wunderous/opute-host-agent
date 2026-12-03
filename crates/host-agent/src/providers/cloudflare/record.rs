@@ -269,7 +269,7 @@ fn connector_steps(record: &Record) -> Vec<(&'static str, J, bool)> {
             target_uri,
             namespace,
         } => steps.push((
-            "delete_k8s_resource",
+            "delete_cluster_resource",
             json!({"uri": target_uri, "kind": "namespace", "resourceName": namespace}),
             false,
         )),

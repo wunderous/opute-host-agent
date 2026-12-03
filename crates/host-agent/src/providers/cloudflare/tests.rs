@@ -555,7 +555,7 @@ fn teardown_removes_connectors_before_the_tunnel() {
                 target_uri: "cluster:local:k".into(),
                 namespace: "ns".into(),
             },
-            "delete_k8s_resource",
+            "delete_cluster_resource",
         ),
     ] {
         let (calls, result) = run_teardown(&record_of(connector), &|_| None, None);

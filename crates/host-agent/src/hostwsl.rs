@@ -15,8 +15,8 @@ use crate::hostobs::{detect_capabilities, windows_interop_command, RawResult};
 use crate::plan::runner::RunCtx;
 
 const VHDX_LOCKED: &str =
-    "sibling WSL VM still attached — compact needs shutdown_wsl (kills this agent)";
-const LIVE_DISTRO: &str = "cannot compact the live distro that hosts this agent; run compact_wsl_disk from a sibling distro after shutdown_wsl";
+    "sibling WSL VM still attached — compact needs shutdown_host_vm_subsystem (kills this agent)";
+const LIVE_DISTRO: &str = "cannot compact the live distro that hosts this agent; run compact_host_vm_disk from a sibling distro after shutdown_host_vm_subsystem";
 
 fn capability(env: &Env, name: &str) -> bool {
     detect_capabilities(env)
@@ -388,7 +388,7 @@ pub fn compact_disk(
     report.insert("sparse".into(), J::Bool(false));
     // `compactPreconditions`.
     if !crate::gojson::equal_fold(state.trim(), "Stopped") {
-        let message = format!("distro is {state}; compact requires Stopped. terminate_wsl_distribution is not enough if a sibling WSL VM still holds the VHDX — compact needs shutdown_wsl (kills this agent)");
+        let message = format!("distro is {state}; compact requires Stopped. terminate_host_vm_distribution is not enough if a sibling WSL VM still holds the VHDX — compact needs shutdown_host_vm_subsystem (kills this agent)");
         return Ok(Compact::Closed(compact_closed(report, &message)));
     }
     if locked {

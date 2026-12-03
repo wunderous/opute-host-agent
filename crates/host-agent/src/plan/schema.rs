@@ -476,12 +476,17 @@ fn schemas_compatible(producer: &Map<String, Value>, consumer: &Map<String, Valu
     consumer_type.split('|').any(|c| c == producer_type)
 }
 
-/// A node's arguments as its capability schema validates them: a D23-mapped
-/// Go value is checked as its published value, as a call's is.
-pub fn validation_arguments(tool: &str, args: &Map<String, Value>) -> Value {
-    Value::Object(
-        crate::catalog::published_value_arguments(tool, args).unwrap_or_else(|| args.clone()),
-    )
+/// A node's arguments against its capability schema. D63: a former field is
+/// refused, as a call's is.
+pub fn validate_arguments(
+    tool: &str,
+    schema: &Map<String, Value>,
+    args: &Map<String, Value>,
+) -> Result<(), String> {
+    if let Some(field) = crate::catalog::former_field(tool, args) {
+        return Err(format!("\"{field}\" is not an argument of \"{tool}\""));
+    }
+    validate_json(schema, &Value::Object(args.clone()))
 }
 
 /// `plan.ValidateJSON`, shared with the ordinary capability boundary.
@@ -702,11 +707,9 @@ pub fn validate(
             reject_plan_run_tool(&node.id, &action.tool)?;
             validate_interpolations(&Value::Object(action.args.clone()), doc, node, &ancestors)
                 .map_err(|e| format!("node \"{}\" action references: {e}", node.id))?;
-            validate_json(
-                &capability.input_schema,
-                &validation_arguments(&action.tool, &action.args),
-            )
-            .map_err(|e| format!("node \"{}\" action {} arguments: {e}", node.id, action.tool))?;
+            validate_arguments(&action.tool, &capability.input_schema, &action.args).map_err(
+                |e| format!("node \"{}\" action {} arguments: {e}", node.id, action.tool),
+            )?;
             if capability.effect != "read" && node.validate.is_none() {
                 return Err(format!(
                     "mutating node \"{}\" requires a readiness validate block",
@@ -749,16 +752,13 @@ pub fn validate(
                 &ancestors,
             )
             .map_err(|e| format!("node \"{}\" validation references: {e}", node.id))?;
-            validate_json(
-                &capability.input_schema,
-                &validation_arguments(&validation.tool, &validation.args),
-            )
-            .map_err(|e| {
-                format!(
-                    "node \"{}\" validation {} arguments: {e}",
-                    node.id, validation.tool
-                )
-            })?;
+            validate_arguments(&validation.tool, &capability.input_schema, &validation.args)
+                .map_err(|e| {
+                    format!(
+                        "node \"{}\" validation {} arguments: {e}",
+                        node.id, validation.tool
+                    )
+                })?;
             walk_reference_types(
                 &Value::Object(validation.args.clone()),
                 capabilities.get(&validation.tool).map(|c| &c.input_schema),
@@ -783,15 +783,16 @@ pub fn validate(
                 ));
             }
             validate_interpolations(
-                &validation_arguments(&recover.action.tool, &recover.action.args),
+                &Value::Object(recover.action.args.clone()),
                 doc,
                 node,
                 &ancestors,
             )
             .map_err(|e| format!("node \"{}\" recovery references: {e}", node.id))?;
-            validate_json(
+            validate_arguments(
+                &recover.action.tool,
                 &capability.input_schema,
-                &validation_arguments(&recover.action.tool, &recover.action.args),
+                &recover.action.args,
             )
             .map_err(|e| {
                 format!(
@@ -800,7 +801,7 @@ pub fn validate(
                 )
             })?;
             walk_reference_types(
-                &validation_arguments(&recover.action.tool, &recover.action.args),
+                &Value::Object(recover.action.args.clone()),
                 capabilities
                     .get(&recover.action.tool)
                     .map(|c| &c.input_schema),
@@ -825,16 +826,13 @@ pub fn validate(
                 &ancestors,
             )
             .map_err(|e| format!("node \"{}\" compensation references: {e}", node.id))?;
-            validate_json(
-                &capability.input_schema,
-                &validation_arguments(&compensate.tool, &compensate.args),
-            )
-            .map_err(|e| {
-                format!(
-                    "node \"{}\" compensation {} arguments: {e}",
-                    node.id, compensate.tool
-                )
-            })?;
+            validate_arguments(&compensate.tool, &capability.input_schema, &compensate.args)
+                .map_err(|e| {
+                    format!(
+                        "node \"{}\" compensation {} arguments: {e}",
+                        node.id, compensate.tool
+                    )
+                })?;
             walk_reference_types(
                 &Value::Object(compensate.args.clone()),
                 capabilities.get(&compensate.tool).map(|c| &c.input_schema),

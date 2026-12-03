@@ -383,7 +383,7 @@ pub fn install_incus_stack(
     require_shared_host_owner(
         owner.instance_id,
         owner.owner_instance,
-        "install_incus_stack",
+        "install_virtualization_stack",
     )?;
     let default = |value: &str, fallback: &str| {
         let value = value.trim();
@@ -537,10 +537,10 @@ pub fn uninstall_incus_stack(
     require_shared_host_owner(
         owner.instance_id,
         owner.owner_instance,
-        "uninstall_incus_stack",
+        "uninstall_virtualization_stack",
     )?;
     if !confirm {
-        return Err("uninstall_incus_stack requires confirm=true; it purges the virtualization stack from this host".into());
+        return Err("uninstall_virtualization_stack requires confirm=true; it purges the virtualization stack from this host".into());
     }
     let mut result = json!({"removeState": remove_state, "keptRepository": keep_repository});
     if look_path(env, "incus").is_none() {

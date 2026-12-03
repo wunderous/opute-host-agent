@@ -347,7 +347,7 @@ pub fn inspect_host_service_supervisor(env: &Env, scope: &str) -> Result<J, Stri
 
 /// `Service.EnsureDocker`: unsupported on an Incus host.
 pub fn ensure_docker() -> Result<J, String> {
-    Err("ensure_docker is not supported on Incus Linux host agents".into())
+    Err("ensure_container_engine is not supported on Incus Linux host agents".into())
 }
 
 // --- bridge ------------------------------------------------------------------------

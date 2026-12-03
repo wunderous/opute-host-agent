@@ -36,7 +36,6 @@ pub(crate) const KNOWN_TYPES: &[&str] = &[
     "storage",
     "image",
     "profile",
-    "cloudflared",
     "dns-zone",
     "language",
     "embedding",
@@ -1302,6 +1301,16 @@ impl Coordinator {
 mod tests {
     use super::*;
 
+    /// D63: a tunnel has one resource type; the vendor-named one is unknown.
+    #[test]
+    fn cloudflared_is_not_a_resource_type() {
+        assert_eq!(
+            Uri::parse("cloudflared:t1:c1").unwrap_err(),
+            "unknown resource type: \"cloudflared\""
+        );
+        assert!(Uri::parse("tunnel:t1:c1").is_ok());
+    }
+
     fn held(classes: &[&str]) -> Vec<AdmissionRequest> {
         classes
             .iter()
@@ -1399,7 +1408,7 @@ mod tests {
     fn lease(id: &str, task: &str, expires: &str) -> (String, J) {
         let request = AdmissionRequest {
             class: "normal".into(),
-            operation: "probe_incus_gpu".into(),
+            operation: "probe_virtualization_gpu".into(),
             agent_id: "agent".into(),
             task_id: task.into(),
             ..Default::default()

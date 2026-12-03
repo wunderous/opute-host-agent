@@ -1,7 +1,7 @@
 {
- "decision": "D19 (extended by D21, D22, D23 and D62)",
- "change": "openspec/changes/neutral-host-tool-names; openspec/changes/neutral-instance-tool-names; openspec/changes/neutral-cluster-tool-names; openspec/changes/neutral-oci-selector-values; openspec/changes/neutral-provider-capabilities",
- "note": "The one D19 name map. The Rust catalog publishes each value in place of its key, keeps the key as a hidden alias with Go's input schema, and renames the listed input fields; tools/parity reads the same file for the D19.neutral-host-tool-names divergence. The values section (D23) publishes the listed values of the listed fields of the listed tools in inputs and results; Go's values stay accepted.",
+ "decision": "D19 (extended by D21, D22, D23, D62 and D63)",
+ "change": "openspec/changes/neutral-host-tool-names; openspec/changes/neutral-instance-tool-names; openspec/changes/neutral-cluster-tool-names; openspec/changes/neutral-oci-selector-values; openspec/changes/neutral-provider-capabilities; openspec/changes/one-name-per-effect",
+ "note": "The one D19 name map. The Rust catalog publishes each value in place of its key and renames the listed input fields. Since D63 no key is an alias: a former tool name is an unknown tool and a former field is refused. tools/parity reads the same file for the D19.neutral-host-tool-names divergence. The values section (D23) publishes the listed values of the listed fields of the listed tools in inputs and results; since D63 a former value is outside the published enum, while the Consumer still reads the domain's own value.",
  "tools": {
   "install_incus_stack": "install_virtualization_stack",
   "uninstall_incus_stack": "uninstall_virtualization_stack",
@@ -34,7 +34,8 @@
    "build_and_push_oci_image": ["builder"],
    "configure_oci_storage": ["runtime"],
    "inspect_container_storage": ["runtime"],
-   "cleanup_container_storage": ["runtime"]
+   "cleanup_container_storage": ["runtime"],
+   "reconcile_serving_assignment": ["runtime"]
   },
   "resultFields": ["builder", "runtime"],
   "map": {

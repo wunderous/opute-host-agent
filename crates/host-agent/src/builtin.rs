@@ -1901,13 +1901,11 @@ fn catalog_service() -> Service {
 
 /// The mounted built-in service that implements `name`, if any.
 pub fn resolve(server: &Server, name: &str) -> Option<Arc<crate::provider::mounts::Service>> {
-    // A D19 alias reaches the published operation's Consumer.
-    let operation = catalog::neutral_name(name).unwrap_or(name);
     server
         .providers
         .activation
         .mounts
-        .resolve_operation(&provider_id(), GENERATION, operation)
+        .resolve_operation(&provider_id(), GENERATION, name)
 }
 
 /// Invoke `name` through the service context. `None` when no mounted
@@ -1917,53 +1915,26 @@ pub fn invoke(server: &Server, name: &str, invocation: &Invocation) -> Option<Re
     let Implementation::Builtin(provider) = &service.implementation else {
         return None;
     };
-    let Some(operation) = catalog::neutral_name(name) else {
-        // D23: a mapped tool's Consumer reads Go's values and its result
-        // publishes the mapped values.
-        if let Some(args) = catalog::go_value_arguments(name, invocation.args) {
-            let call = Invocation {
-                ctx: invocation.ctx,
-                args: &args,
-                binding: invocation.binding,
-                snapshot: invocation.snapshot,
-                claimed: invocation.claimed,
-            };
-            return provider.call(name, &call).map(|outcome| {
-                outcome.map(|mut result| {
-                    if let Some(structured) = result.get_mut("structuredContent") {
-                        catalog::publish_result_values(name, structured);
-                    }
-                    result
-                })
-            });
-        }
-        let Some(args) = catalog::renamed_field_arguments(name, invocation.args) else {
-            return provider.call(name, invocation);
-        };
-        return provider.call(
-            name,
-            &Invocation {
-                ctx: invocation.ctx,
-                args: &args,
-                binding: invocation.binding,
-                snapshot: invocation.snapshot,
-                claimed: invocation.claimed,
-            },
-        );
+    // D23: a mapped tool's Consumer reads the domain's values and its result
+    // publishes the mapped values.
+    let Some(args) = catalog::go_value_arguments(name, invocation.args) else {
+        return provider.call(name, invocation);
     };
-    // An alias call validated against Go's schema; its renamed fields move
-    // to the published names before the Consumer reads them.
-    let args = catalog::alias_arguments(name, invocation.args);
-    provider.call(
-        operation,
-        &Invocation {
-            ctx: invocation.ctx,
-            args: &args,
-            binding: invocation.binding,
-            snapshot: invocation.snapshot,
-            claimed: invocation.claimed,
-        },
-    )
+    let call = Invocation {
+        ctx: invocation.ctx,
+        args: &args,
+        binding: invocation.binding,
+        snapshot: invocation.snapshot,
+        claimed: invocation.claimed,
+    };
+    provider.call(name, &call).map(|outcome| {
+        outcome.map(|mut result| {
+            if let Some(structured) = result.get_mut("structuredContent") {
+                catalog::publish_result_values(name, structured);
+            }
+            result
+        })
+    })
 }
 
 // --- M8c: the kubernetes and cluster domains ----------------------------------------

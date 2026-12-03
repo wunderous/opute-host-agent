@@ -249,11 +249,9 @@ pub fn tool_arguments(data: &[u8]) {
         .as_object()
         .cloned()
         .unwrap_or_default();
-    let published = crate::catalog::published_value_arguments(&descriptor.name, &args);
-    let checked =
-        crate::schema::arguments_for_validation(&input, published.as_ref().unwrap_or(&args));
+    let _ = crate::catalog::former_field(&descriptor.name, &args);
+    let checked = crate::schema::arguments_for_validation(&input, &args);
     let _ = crate::schema::validate(&input, &J::Object(checked));
-    let _ = crate::catalog::renamed_field_arguments(&descriptor.name, &args);
 }
 
 /// A plan document, decoded and statically validated against the catalog.

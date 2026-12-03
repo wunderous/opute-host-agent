@@ -372,3 +372,76 @@ fn withdrawn_tools_are_unknown() {
         );
     }
 }
+
+/// D63: no former D19/D21/D22 name is listed, and a call naming one is
+/// answered exactly as a call naming a tool that never existed; a former
+/// field or value is refused before any Consumer runs.
+#[test]
+fn former_names_fields_and_values_are_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let server = server(dir.path());
+    let listed: Vec<String> = server
+        .catalog
+        .snapshot()
+        .tools
+        .iter()
+        .map(|d| d.name.clone())
+        .collect();
+    let call = |name: &str, args: J| {
+        crate::tools::invoke(
+            &server,
+            &RunCtx::background(),
+            name,
+            args.as_object().unwrap(),
+            &Binding::default(),
+        )
+    };
+    let unknown = call("e2e_never_a_tool", json!({})).to_string();
+    let map: J = serde_json::from_str(include_str!("../catalog/neutral-names.json")).unwrap();
+    let former = map["tools"].as_object().unwrap();
+    assert_eq!(former.len(), 20);
+    for (go, published) in former {
+        assert!(!listed.iter().any(|n| n == go), "{go} is listed");
+        // `ensure_local_cluster_runtime` is mapped but no build serves it.
+        let published = published.as_str().unwrap();
+        assert!(
+            published == "ensure_local_cluster_runtime" || listed.iter().any(|n| n == published)
+        );
+        assert_eq!(
+            call(go, json!({}))
+                .to_string()
+                .replace(go.as_str(), "e2e_never_a_tool"),
+            unknown,
+            "{go} is not answered as an unknown tool"
+        );
+    }
+    for (tool, args, refused) in [
+        (
+            "provision_container",
+            json!({"containerName": "c1", "wslGpuLibs": true}),
+            "wslGpuLibs",
+        ),
+        (
+            "install_virtualization_stack",
+            json!({"incusPackage": "incus"}),
+            "incusPackage",
+        ),
+        (
+            "ensure_oci_builder",
+            json!({"builder": "podman"}),
+            "builder",
+        ),
+        (
+            "inspect_container_storage",
+            json!({"runtime": "podman"}),
+            "runtime",
+        ),
+    ] {
+        let result = call(tool, args);
+        assert_eq!(
+            result["structuredContent"]["code"], "invalid_arguments",
+            "{tool}: {result}"
+        );
+        assert!(result.to_string().contains(refused), "{tool}: {result}");
+    }
+}
