@@ -36,6 +36,7 @@ from make_e2e3a import call, direct, res, task
 
 GATES = ["e2e-one-name"]
 VERSION = "0.6.0"
+REL = f"/opt/opute-e2e/releases/rust/v{VERSION}"
 TARGET = os.environ.get("E2E_ONE_NAME_TARGET", "0.7.0")
 CANDIDATE = os.environ.get("E2E_ONE_NAME_CANDIDATE", "${PARITY}/e2e/release/rust-0.7.0-rc1")
 CH = "openspec/specs/"
@@ -83,7 +84,7 @@ def user_units(action: str) -> str:
 def upgrade() -> str:
     """The in-place upgrade: stop, replace the agent's and the providers' binaries, start on the same state."""
     providers = " && ".join(f"install -m 0755 {STAGE}/opute-provider-{p}-linux-x64 "
-                            f"{e7.REL}/opute-provider-{p}-linux-x64" for p in PROVIDER_IDS)
+                            f"{REL}/opute-provider-{p}-linux-x64" for p in PROVIDER_IDS)
     return (f"{user_units('stop')} && systemctl stop opute-bootstrap-mcp.service && "
             f"gzip -dc {STAGE}/host-agent-linux-x64.gz > /tmp/oha && "
             f"install -o opute -g opute -m 0755 /tmp/oha {AGENT_BIN} && rm /tmp/oha && {providers} && "
@@ -172,7 +173,7 @@ def requirements() -> list[dict]:
 
 
 def journey() -> dict:
-    patched = {"REL": f"/opt/opute-e2e/releases/rust/v{VERSION}", "HOST": HOST, "TUNNEL": m38.tunnel_name(N),
+    patched = {"REL": REL, "HOST": HOST, "TUNNEL": m38.tunnel_name(N),
                "DOH": e7.DOH.replace(e7.HOST, HOST),
                "TUNNEL_ARGS": {**e7.TUNNEL_ARGS, "hostname": HOST, "tunnelName": m38.tunnel_name(N)},
                "PROVIDERS": [p if p["id"] != "cloudflare" else
