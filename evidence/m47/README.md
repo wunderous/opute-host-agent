@@ -28,10 +28,10 @@ Q1–Q4 as recommended. Released as 0.7.0.
   `seam::former_names_fields_and_values_are_refused`; `plan_mcp::tests::plans_refuse_former_names_and_fields`; and
   `resource::tests::cloudflared_is_not_a_resource_type`.
 - **Repo checks.** `make fuzz`, `rust-check`, `rust-suites`, `e2e-test` and `spec-validate` pass.
-- **Gate `e2e-one-name`, run `m47-r4`.** The candidate is `rust-0.7.0-rc1`, built from `53c127410`. The journey
+- **Gate `e2e-one-name`, run `m47-r5`.** The candidate is `rust-0.7.0-rc2`, built from `befa735bd`. The journey
   `m47.one-name` ran in 6 minutes:
   - The dev VM was built from the published 0.6.0 release set (`rust-0.6.0-rc2`). e2e-7's public site came up at
-    `e2e-c10-m47-r4.opute.io` on 0.6.0, and its tunnel probed `routed: true`.
+    `e2e-c10-m47-r5.opute.io` on 0.6.0, and its tunnel probed `routed: true`.
   - The host was then upgraded in place. The agent and both providers stopped, the candidate's binaries replaced
     theirs, and the providers started before the agent (see run r2 below). On the same state, the agent reports
     `0.7.0` and the 0.6.0 tunnel still probes `routed: true`.
@@ -45,7 +45,7 @@ Q1–Q4 as recommended. Released as 0.7.0.
 
 ### Runs retired under `.parity/retired/m47`
 
-None of r1–r3 found a product defect.
+None of r1–r4 found a product defect.
 
 - **r1.** The upgrade step wrote the provider binaries to e2e-7's default release path (v0.5.0) and stopped with the
   agent down. Its tunnel and DNS record were left in the account, and I deleted them through the Cloudflare API from
@@ -55,6 +55,9 @@ None of r1–r3 found a product defect.
   tools. Every release behaves this way. Its leftovers were deleted the same way.
 - **r3.** Every product assertion passed. The journey's version pattern and its undeclared upgrade effects failed the
   run.
+- **r4.** Passed on `rust-0.7.0-rc1` (`53c127410`). CI's supply-chain check then found `pin-project-lite` 0.2.17
+  yanked upstream, so `befa735bd` moves it to 0.2.19 and rc2 is built from that commit. r5 reran the gate on rc2,
+  since a release is built from the commit it tags.
 
 ## Follow-up seen in passing
 
