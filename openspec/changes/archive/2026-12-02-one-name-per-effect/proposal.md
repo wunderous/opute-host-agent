@@ -65,4 +65,11 @@ operation descriptions stay too (D14).
 
 ## Implementation notes
 
-Filled in by m47.
+- **Commits.** `53c127410` builds `rust-0.7.0-rc1`; the later commits change only tests, specs and evidence.
+- **Gate.** `e2e-one-name` passes on run `m47-r4` (journey `m47.one-name`). The site comes up on 0.6.0, the host is
+  upgraded in place to the candidate, and the tunnel still probes routed. Every former name, field and value is
+  refused, and the rest of e2e-7 runs on the candidate. See [`evidence/m47/README.md`](../../../../evidence/m47/README.md).
+- **Refusing fields.** The published schemas do not set `additionalProperties: false`, so a former field is refused
+  by name (`catalog::former_field`) before schema validation, in calls and in plans.
+- **An unserved name.** `ensure_local_cluster_runtime`, formerly `ensure_k3d`, is mapped but no build serves
+  it.

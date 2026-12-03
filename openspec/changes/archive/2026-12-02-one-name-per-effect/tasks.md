@@ -14,11 +14,11 @@
 
 ## 3. Evidence
 
-- [ ] 3.1 `make fuzz`, `rust-check`, `rust-suites`, `e2e-test`, `spec-validate`.
-- [ ] 3.2 Build `rust-0.7.0-rcN` and run journey `m47.one-name` on the dev VM (gate `e2e-one-name`):
+- [x] 3.1 `make fuzz`, `rust-check`, `rust-suites`, `e2e-test`, `spec-validate`.
+- [x] 3.2 Build `rust-0.7.0-rc1` and run journey `m47.one-name` on the dev VM (gate `e2e-one-name`, run `m47-r4`):
   - `tools/list` holds no former name and no former value;
   - each former tool, field and value is refused;
   - 0.6.0 state holding a tunnel at an `e2e-c*` name upgrades to the candidate, and its tunnel still probes routed.
-- [ ] 3.3 Rerun e2e-7 on the candidate.
+- [x] 3.3 Rerun e2e-7 on the candidate: `m47.one-name` runs e2e-7's site flow and its requirements on the candidate after the upgrade (run `m47-r4`).
 
 The change is archived, and 0.7.0 is published, in the PR that checks the last task.
