@@ -42,6 +42,24 @@ account, with the dev VM rebuilt from each candidate after `make fuzz`.
   - **Signing** on opute.io: already `pending` at Cloudflare before m46 (the parent has no DS record), so
     `ensure-signing` changed nothing and reported the DS record and the registrar step. The turn-on path itself
     (`PATCH /dnssec`) ran only against the fake API in unit tests.
+## Release and the production sites (2026-12-01/02)
+
+- **0.6.0 published** from `rust-0.6.0-rc2` (`ded5da1d0`):
+  - GitHub release v0.6.0 with the nine verified files;
+  - host-agents#60 (the pin; merge `25e62b8`, tag v0.6.0, Publish run 46804451836): npm `latest` is 0.6.0;
+  - MCP Registry run 46804815482: 0.6.0 is `isLatest`;
+  - site promotion host-agents#61 (merge `692f79d`) from that Publish run's canary evidence.
+- **Site VM on 0.6.0.** The 0.5.9 site VM is set aside in `.parity/retired/site-vm-0.5.9`. `site-restore.py --sha
+  692f79d…` rebuilt it from the rc2 files and brought minimal.opute.io, www.opute.io and opute.io back in 554 s.
+  They were down from 03:47:10Z to 03:56:37Z. The docs site serves the 0.6.0 catalog with its security headers, and
+  the apex mail records are unchanged.
+- **CAA on opute.io**, set through the site VM's agent with `ensure-caa-records` (`changed: true`): `issue`
+  `letsencrypt.org`, `pki.goog` and `ssl.com`, the CAs Cloudflare's Universal SSL uses. The current certificates are
+  from Google Trust Services. There is no `iodef`, since the security contact is a GitHub advisory page, not a
+  reporting endpoint. 1.1.1.1 and 8.8.8.8 answer the three records, plus the `comodoca.com` and `digicert.com`
+  `issue` records and the `issuewild` records Cloudflare adds at its edge for Universal SSL. Those added records are
+  not in the zone's DNS records, so the agent's ownership check does not see them as foreign.
+
 ## For the owner
 
 The DS record to add at opute.io's registrar, as the agent reports it:
