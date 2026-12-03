@@ -192,7 +192,14 @@
    "files//var/lib/apt/lists/security.ubuntu.com_ubuntu_dists_noble-security*",
    "files//var/lib/apt/lists/pkgs.zabbly.com_incus_stable_dists_noble*",
    "files//var/lib/dpkg/status*",
-   "processes//system.slice/packagekit.service packagekitd"
+   "processes//system.slice/packagekit.service packagekitd",
+   "files//opt/opute-e2e/m47",
+   "files//opt/opute-e2e/m47/host-agent-linux-x64.gz",
+   "files//opt/opute-e2e/m47/opute-provider-k3s-linux-x64",
+   "files//opt/opute-e2e/m47/opute-provider-cloudflare-linux-x64",
+   "files//home/opute/.local/share/opute/opute-host-agent/sha256",
+   "files//opt/opute-e2e/releases/rust/v0.6.0/opute-provider-k3s-linux-x64/sha256",
+   "files//opt/opute-e2e/releases/rust/v0.6.0/opute-provider-cloudflare-linux-x64/sha256"
   ],
   "optional": {
    "files//tmp/podman-run-1001*": "Podman uses a /tmp runtime directory only without XDG_RUNTIME_DIR",
@@ -281,7 +288,14 @@
    "files//var/lib/apt/lists/security.ubuntu.com_ubuntu_dists_noble-security*",
    "files//var/lib/apt/lists/pkgs.zabbly.com_incus_stable_dists_noble*",
    "files//var/lib/dpkg/status*",
-   "processes//system.slice/packagekit.service packagekitd"
+   "processes//system.slice/packagekit.service packagekitd",
+   "files//opt/opute-e2e/m47",
+   "files//opt/opute-e2e/m47/host-agent-linux-x64.gz",
+   "files//opt/opute-e2e/m47/opute-provider-k3s-linux-x64",
+   "files//opt/opute-e2e/m47/opute-provider-cloudflare-linux-x64",
+   "files//home/opute/.local/share/opute/opute-host-agent/sha256",
+   "files//opt/opute-e2e/releases/rust/v0.6.0/opute-provider-k3s-linux-x64/sha256",
+   "files//opt/opute-e2e/releases/rust/v0.6.0/opute-provider-cloudflare-linux-x64/sha256"
   ]
  },
  "gate": "e2e-one-name",
@@ -834,7 +848,7 @@
      "step": "before"
     },
     {
-     "matches": "\n0\\.7\\.0\n$",
+     "matches": "^0\\.7\\.0\n$",
      "path": "stdout",
      "step": "upgrade"
     },

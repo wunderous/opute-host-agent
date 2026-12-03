@@ -58,6 +58,10 @@ PROVIDER_IDS = ["k3s", "cloudflare"]
 CANDIDATE_FILES = {"candidate": inp(CANDIDATE + "/host-agent-linux-x64.gz"),
                    "providerK3s": inp(CANDIDATE + "/opute-provider-k3s-linux-x64"),
                    "providerCloudflare": inp(CANDIDATE + "/opute-provider-cloudflare-linux-x64")}
+# the upgrade's own effects: the staged candidate files and the binaries it replaced stay, as on an upgraded host
+UPGRADED = [f"files/{STAGE}", *[f"files/{STAGE}/{name}" for name in ("host-agent-linux-x64.gz",
+            "opute-provider-k3s-linux-x64", "opute-provider-cloudflare-linux-x64")], f"files/{AGENT_BIN}/sha256",
+            *[f"files/{REL}/opute-provider-{p}-linux-x64/sha256" for p in PROVIDER_IDS]]
 COPIES = {"candidate": "host-agent-linux-x64.gz", "providerK3s": "opute-provider-k3s-linux-x64",
           "providerCloudflare": "opute-provider-cloudflare-linux-x64"}
 
@@ -137,7 +141,7 @@ def requirements() -> list[dict]:
     return [
         req(TYPES_SPEC, "No resource type names a vendor's tool",
             direct("before", "structuredContent.routed", equals=True),
-            a("upgrade", "stdout", matches="\n" + TARGET.replace(".", "\\.") + "\n$"),
+            a("upgrade", "stdout", matches="^" + TARGET.replace(".", "\\.") + "\n$"),
             a("providersBack", "json.listed", equals=True),
             direct("after", "isError", **{"in": [False, "<absent>"]}),
             direct("after", "structuredContent.routed", equals=True),
@@ -224,7 +228,8 @@ def journey() -> dict:
         "is upgraded in place to the 0.7.0 candidate and the tunnel still probes routed; the catalog lists no former "
         "name or value, each former name is an unknown tool, each former field and value is refused, and the rest of "
         "e2e-7 runs on the candidate through the teardown recipe.",
-        inputs, reqs, steps, cleanup, allow=e7.EFFECTS + e7.PERSIST, persist=e7.PERSIST, minutes=30, gate=GATES[0],
+        inputs, reqs, steps, cleanup, allow=e7.EFFECTS + e7.PERSIST + UPGRADED,
+        persist=e7.PERSIST + UPGRADED, minutes=30, gate=GATES[0],
         optional={**e7.OPTIONAL,
                   "system/units/packagekit.service": "PackageKit's unit appears only when apt's hook starts it"})
 
