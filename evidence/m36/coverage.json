@@ -359,6 +359,7 @@
    ],
    "Cutover requires specification-based evidence": [],
    "Durable and redacted observations": [
+    "-/m47.one-name",
     "e2e-1/e2e1.migrate-upgrade",
     "e2e-1/e2e1.restart",
     "e2e-1/e2e1.restart",
@@ -397,6 +398,7 @@
     "e2e-cutover-058/m42.cutover"
    ],
    "One typed plan and recipe execution path": [
+    "-/m47.one-name",
     "e2e-1/e2e1.tutorial-clients",
     "e2e-2/e2e2.plans",
     "e2e-2/e2e2.plans",
@@ -407,6 +409,7 @@
     "e2e-headers/m44.headers"
    ],
    "Revisioned provider-neutral catalog and lifecycle": [
+    "-/m47.one-name",
     "e2e-7/e2e7.public-site",
     "e2e-connectors-2/conn2.kubernetes",
     "e2e-connectors/conn.kubernetes",
@@ -601,11 +604,14 @@
  "neutral-cluster-tool-names": {
   "changes": [
    "neutral-cluster-tool-names",
+   "one-name-per-effect",
    "rust-relative-spec-wording"
   ],
   "requirements": {
    "Cluster tools are published under neutral names": [],
-   "Former cluster tool names remain hidden aliases": []
+   "Former cluster tool names are unknown tools": [
+    "-/m47.one-name"
+   ]
   },
   "tests": [
    "catalog::tests::revisions_match_manifest"
@@ -614,10 +620,14 @@
  "neutral-host-tool-names": {
   "changes": [
    "neutral-host-tool-names",
+   "one-name-per-effect",
    "rust-relative-spec-wording"
   ],
   "requirements": {
-   "Former host tool names remain hidden, deprecated aliases": [],
+   "Former host tool names are unknown tools": [
+    "-/m47.one-name",
+    "-/m47.one-name"
+   ],
    "Host tools are published under provider-neutral names": []
   },
   "tests": [
@@ -628,11 +638,14 @@
  "neutral-instance-tool-names": {
   "changes": [
    "neutral-instance-tool-names",
+   "one-name-per-effect",
    "rust-relative-spec-wording"
   ],
   "requirements": {
    "Instance tools are published under neutral names": [],
-   "The former instance name and field remain accepted": []
+   "The former instance name and field are refused": [
+    "-/m47.one-name"
+   ]
   },
   "tests": [
    "catalog::tests::revisions_match_manifest"
@@ -641,11 +654,16 @@
  "neutral-oci-selector-values": {
   "changes": [
    "neutral-oci-selector-values",
+   "one-name-per-effect",
    "rust-relative-spec-wording"
   ],
   "requirements": {
-   "Former OCI selector values remain accepted": [],
-   "OCI selector values follow the neutral value map": []
+   "Former OCI selector values are refused": [
+    "-/m47.one-name"
+   ],
+   "OCI selector values follow the neutral value map": [
+    "-/m47.one-name"
+   ]
   },
   "tests": [
    "catalog::tests::revisions_match_manifest"
@@ -653,7 +671,8 @@
  },
  "neutral-provider-tool-names": {
   "changes": [
-   "neutral-provider-capabilities"
+   "neutral-provider-capabilities",
+   "one-name-per-effect"
   ],
   "requirements": {
    "The local-LLM cluster proxy tools are published under cluster names": [],
@@ -666,6 +685,18 @@
    "seam::recorded_tools_answer_as_recorded",
    "seam::seam_verifier"
   ]
+ },
+ "neutral-resource-types": {
+  "changes": [
+   "one-name-per-effect"
+  ],
+  "requirements": {
+   "No resource type names a vendor's tool": [
+    "-/m47.one-name",
+    "-/m47.one-name"
+   ]
+  },
+  "tests": []
  },
  "oauth-issuance": {
   "changes": [
@@ -895,6 +926,7 @@
   ],
   "requirements": {
    "Provider executables listen on loopback only": [
+    "-/m47.one-name",
     "e2e-7/e2e7.public-site",
     "e2e-connectors-2/conn2.kubernetes",
     "e2e-connectors/conn.kubernetes",
@@ -981,6 +1013,7 @@
   ],
   "requirements": {
    "A plan node never starts a plan run of its own": [
+    "-/m47.one-name",
     "e2e-7/e2e7.public-site",
     "e2e-connectors-2/conn2.kubernetes",
     "e2e-connectors/conn.kubernetes",
@@ -1213,6 +1246,7 @@
   ],
   "requirements": {
    "A validation-only node always evaluates its validation": [
+    "-/m47.one-name",
     "e2e-7/e2e7.public-site",
     "e2e-connectors-2/conn2.kubernetes",
     "e2e-connectors/conn.kubernetes",

@@ -16,19 +16,18 @@ The Host Agent SHALL publish the eight mapped host-domain tools under their neut
 - **WHEN** a client reads the `compact_host_vm_disk` descriptor
 - **THEN** its description refers to `shutdown_host_vm_subsystem`, not `shutdown_wsl`
 
-### Requirement: Former host tool names remain hidden, deprecated aliases
-Each former name in the map SHALL be accepted by `tools/call` as an alias of
-its neutral tool. An alias SHALL take its recorded input schema, reach the
-same Consumer, and return the same result and errors. Its operation and
-audit rows SHALL record the name that was called. An alias SHALL NOT appear
-in `tools/list` or `get_capability_catalog`. Removing the aliases is a
-contract change and needs its own OpenSpec change (owner answer to
-Q-M36-2).
+### Requirement: Former host tool names are unknown tools
+Each former name in the map, and `install_virtualization_stack`'s former
+field `incusPackage`, SHALL be refused (owner decision D63). A call, a plan
+node or a provider host callback naming a former tool SHALL be answered
+exactly as one naming a tool that never existed. A call sending
+`incusPackage` SHALL be refused by the published input schema. Error text
+SHALL name the published tool.
 
 #### Scenario: A call by the former name
-- **WHEN** a client calls `install_incus_stack` with `incusPackage`
-- **THEN** the call is admitted and executed exactly as `install_virtualization_stack` with `packageName`, and its operation row names `install_incus_stack`
+- **WHEN** a client calls `install_incus_stack`
+- **THEN** the call is answered with JSON-RPC error -32602 `unknown tool "install_incus_stack"`, and no operation row is written
 
-#### Scenario: An unknown name stays unknown
-- **WHEN** a client calls a name that is neither a published tool nor a mapped alias
-- **THEN** the agent answers with its unknown-tool error
+#### Scenario: A plan node naming a former tool
+- **WHEN** a client submits a plan whose node calls `shutdown_wsl`
+- **THEN** the plan is refused at validation as naming an unknown tool, before any node runs

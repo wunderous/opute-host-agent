@@ -28,11 +28,11 @@ operation SHALL change.
 
 ### Requirement: The local-LLM cluster proxy tools are published under cluster names
 The Host Agent SHALL publish `ensure_local_llm_cluster_proxy` and
-`remove_local_llm_cluster_proxy`, and SHALL keep `ensure_local_llm_k3s_proxy`
-and `remove_local_llm_k3s_proxy` as hidden D19 aliases of them. The rename
-SHALL change no field, output key, effect, admission class, default or
-behaviour.
+`remove_local_llm_cluster_proxy`. `ensure_local_llm_k3s_proxy` and
+`remove_local_llm_k3s_proxy` SHALL be unknown tools (owner decision D63).
+The rename SHALL change no field, output key, effect, admission class,
+default or behaviour.
 
 #### Scenario: A call by the K3s name
-- **WHEN** a client calls `remove_local_llm_k3s_proxy` with its recorded arguments
-- **THEN** it behaves exactly as the same call to `remove_local_llm_cluster_proxy`, which is the name `tools/list` shows
+- **WHEN** a client calls `remove_local_llm_k3s_proxy`
+- **THEN** the call is answered with JSON-RPC error -32602 `unknown tool`, and `tools/list` shows `remove_local_llm_cluster_proxy`
