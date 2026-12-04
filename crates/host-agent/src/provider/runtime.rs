@@ -26,6 +26,35 @@ pub struct Runtime {
     server: OnceLock<Weak<Server>>,
     io: OnceLock<tokio::runtime::Handle>,
     restored: Mutex<Vec<crate::store::ProviderGenerationRecord>>,
+    retrying: Mutex<Option<tokio::task::JoinHandle<()>>>,
+}
+/// Restore stages a provider that is not answering yet fails at; a later
+/// attempt can pass them (D64). Every other stage fails the same way again.
+const RETRYABLE: [&str; 2] = ["provider_connect", "manifest_fetch"];
+const RETRY_FIRST: std::time::Duration = std::time::Duration::from_secs(1);
+const RETRY_MAX: std::time::Duration = std::time::Duration::from_secs(30);
+const RETRY_ATTEMPT: std::time::Duration = std::time::Duration::from_secs(10);
+fn log_restore(
+    record: &crate::store::ProviderGenerationRecord,
+    stage: &str,
+    error: &str,
+    retry: bool,
+) {
+    let message = if retry {
+        "provider generation restore pending; retrying until the provider answers"
+    } else {
+        "provider generation restore skipped"
+    };
+    crate::app::log_warn(
+        &mut std::io::stderr(),
+        message,
+        &[
+            ("provider_id", &record.provider_id),
+            ("generation_id", &record.generation_id),
+            ("stage", stage),
+            ("error", error),
+        ],
+    );
 }
 impl Runtime {
     pub fn new(
@@ -61,6 +90,7 @@ impl Runtime {
                 server: OnceLock::new(),
                 io: OnceLock::new(),
                 restored: Mutex::new(Vec::new()),
+                retrying: Mutex::new(None),
             }
         }))
     }
@@ -108,26 +138,72 @@ impl Runtime {
     }
     /// `restoreProviderGenerations`, second half: reconnect each durable
     /// active generation before the listener accepts, in durable order. A
-    /// generation that cannot reconnect stays active and is logged.
-    pub async fn reconnect_restored(&self) {
+    /// generation that cannot reconnect stays active and is logged. Those
+    /// whose provider is not answering yet are returned for
+    /// [`Self::retry_restored`] (D64).
+    pub async fn reconnect_restored(&self) -> Vec<crate::store::ProviderGenerationRecord> {
         let records = std::mem::take(&mut *self.restored.lock().unwrap());
         let ctx = RunCtx::background();
+        let mut pending = Vec::new();
         for record in records {
             if record.status != "active" || record.descriptor_json.is_empty() {
                 continue;
             }
             if let Err((stage, error)) = self.activation.reconnect(&ctx, &record).await {
-                crate::app::log_warn(
-                    &mut std::io::stderr(),
-                    "provider generation restore skipped",
-                    &[
-                        ("provider_id", &record.provider_id),
-                        ("generation_id", &record.generation_id),
-                        ("stage", stage),
-                        ("error", &error),
-                    ],
-                );
+                let retry = RETRYABLE.contains(&stage);
+                log_restore(&record, stage, &error, retry);
+                if retry {
+                    pending.push(record);
+                }
             }
+        }
+        pending
+    }
+    /// Keeps reconnecting `pending` in the background until each provider
+    /// answers, stops being active, or the runtime closes (D64). Waits
+    /// double from one second to thirty.
+    pub fn retry_restored(&self, pending: Vec<crate::store::ProviderGenerationRecord>) {
+        self.retry_restored_every(pending, RETRY_FIRST, RETRY_MAX);
+    }
+    fn retry_restored_every(
+        &self,
+        mut pending: Vec<crate::store::ProviderGenerationRecord>,
+        first: std::time::Duration,
+        max: std::time::Duration,
+    ) {
+        let Some(io) = self.io.get() else { return };
+        if pending.is_empty() {
+            return;
+        }
+        let owner = self.this.clone();
+        let task = io.spawn(async move {
+            let mut wait = first;
+            while !pending.is_empty() {
+                tokio::time::sleep(wait).await;
+                wait = (wait * 2).min(max);
+                let Some(owner) = owner.upgrade() else { return };
+                let mut still = Vec::new();
+                for record in pending {
+                    let (ctx, _cancel) = RunCtx::background().with_timeout(RETRY_ATTEMPT);
+                    match owner.activation.reconnect_if_active(&ctx, &record).await {
+                        Ok(true) => crate::app::log_info(
+                            &mut std::io::stderr(),
+                            "provider generation restored",
+                            &[
+                                ("provider_id", &record.provider_id),
+                                ("generation_id", &record.generation_id),
+                            ],
+                        ),
+                        Ok(false) => {}
+                        Err((stage, _)) if RETRYABLE.contains(&stage) => still.push(record),
+                        Err((stage, error)) => log_restore(&record, stage, &error, false),
+                    }
+                }
+                pending = still;
+            }
+        });
+        if let Some(previous) = self.retrying.lock().unwrap().replace(task) {
+            previous.abort();
         }
     }
     /// Dispose while the serving runtime still drives accepted provider I/O.
@@ -135,6 +211,13 @@ impl Runtime {
     pub async fn close(self: &Arc<Self>) {
         let owner = self.clone();
         tokio::spawn(async move {
+            {
+                // A late restore stops between attempts, never mid-mount.
+                let _quiet = owner.activation.quiesce().await;
+                if let Some(retrying) = owner.retrying.lock().unwrap().take() {
+                    retrying.abort();
+                }
+            }
             owner.activation.mounts.close().await;
             let candidates = owner.activation.candidates.take_adapters();
             owner.activation.clear_metadata();
@@ -1360,6 +1443,142 @@ mod tests {
         .unwrap();
         assert_eq!(late["isError"], true);
         provider.join().unwrap();
+    }
+    /// A state directory holding one active host-platform generation whose
+    /// provider would answer at a loopback port nothing listens on yet.
+    fn late_provider_server() -> (
+        tempfile::TempDir,
+        Arc<crate::transport::Server>,
+        std::net::SocketAddr,
+    ) {
+        let directory = tempfile::tempdir().unwrap();
+        let address = std::net::TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap();
+        let endpoint = format!("http://{address}/mcp");
+        let descriptor = json!({
+            "schema": "opute-provider-plugin.v1",
+            "pluginId": "com.opute.hostos",
+            "version": "1.0.0",
+            "capabilities": [{"id": "opute.capability.host-platform.v1", "version": 1}],
+            "server": {"transport": "streamable_http", "endpoint": endpoint},
+        });
+        let state = StateStore::open(directory.path()).unwrap();
+        state
+            .save_provider_generation(&crate::store::ProviderGenerationRecord {
+                generation_id: "com.opute.hostos-1".into(),
+                provider_id: "com.opute.hostos".into(),
+                provider_version: "1.0.0".into(),
+                manifest_hash: "hash-1".into(),
+                endpoint,
+                descriptor_json: descriptor.to_string(),
+                catalog_revision: "revision-1".into(),
+                status: "active".into(),
+                created_at: "2026-12-03T00:00:00Z".into(),
+                active_at: "2026-12-03T00:00:01Z".into(),
+                ..Default::default()
+            })
+            .unwrap();
+        let environment =
+            crate::config::Env::from_pairs([("OPUTE_REMOTE_AGENT_ID", "parity.runtime.owner")]);
+        let config = crate::config::Config::load(&environment);
+        let state = Arc::new(Mutex::new(state));
+        let auth = crate::store::AuthzStore::open(directory.path(), &[]).unwrap();
+        let server = crate::app::http_server(&config, auth, state).unwrap();
+        server.providers.bind(&server);
+        (directory, server, address)
+    }
+
+    /// D64: a provider that starts after the agent is reconnected once it
+    /// answers. Every release before 0.7.1 left its tools unpublished until
+    /// the agent restarted again.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_provider_that_starts_after_the_agent_is_restored() {
+        use std::time::Duration;
+        let (_directory, server, address) = late_provider_server();
+        let owner = &server.providers.activation;
+        let mounted = || {
+            owner
+                .mounts
+                .generation_adapter("com.opute.hostos", "com.opute.hostos-1")
+                .is_some()
+        };
+        let pending = server.providers.reconnect_restored().await;
+        assert_eq!(pending.len(), 1, "a refused connection is retried");
+        assert!(!mounted());
+        server.providers.retry_restored_every(
+            pending,
+            Duration::from_millis(20),
+            Duration::from_millis(50),
+        );
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert!(!mounted(), "nothing answers yet");
+        let listener = std::net::TcpListener::bind(address).unwrap();
+        listener.set_nonblocking(true).unwrap();
+        std::thread::spawn(move || {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_io()
+                .enable_time()
+                .build()
+                .unwrap()
+                .block_on(crate::providers::accept(
+                    listener,
+                    Arc::new(crate::providers::hostos::server()),
+                ))
+        });
+        let deadline = std::time::Instant::now() + Duration::from_secs(10);
+        while !mounted() {
+            assert!(std::time::Instant::now() < deadline, "never restored");
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        assert_eq!(
+            owner.lifecycle.active("com.opute.hostos").unwrap().id,
+            "com.opute.hostos-1"
+        );
+        assert!(server
+            .catalog
+            .capability("opute.capability.host-platform.detect")
+            .is_some());
+        let finished = || {
+            let retrying = server.providers.retrying.lock().unwrap();
+            retrying.as_ref().unwrap().is_finished()
+        };
+        while !finished() {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "the retry never ended"
+            );
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        server.providers.close().await;
+    }
+
+    /// D64: a provider that never answers is retried until the agent stops,
+    /// and stopping ends the retry.
+    #[tokio::test(flavor = "current_thread")]
+    async fn closing_ends_a_pending_restore() {
+        use std::time::Duration;
+        let (_directory, server, _address) = late_provider_server();
+        let pending = server.providers.reconnect_restored().await;
+        server.providers.retry_restored_every(
+            pending,
+            Duration::from_millis(10),
+            Duration::from_millis(10),
+        );
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert!(!server
+            .providers
+            .retrying
+            .lock()
+            .unwrap()
+            .as_ref()
+            .unwrap()
+            .is_finished());
+        tokio::time::timeout(Duration::from_secs(5), server.providers.close())
+            .await
+            .unwrap();
+        assert!(server.providers.retrying.lock().unwrap().is_none());
     }
     #[tokio::test]
     #[ignore = "requires the owning provider runtime differential driver"]

@@ -123,6 +123,9 @@ group yet, the install adds it, but the running agent can't use the new group
 until it restarts, and its error says so. Log out and back in, restart the
 agent as above, and ask again.
 
+If a step is refused, [Troubleshooting](docs/troubleshooting.md) has each
+common refusal's message and the command that fixes it.
+
 ## Example: a website from one recipe
 
 [`evidence/m20/minimal-site.recipe.yaml`](evidence/m20/minimal-site.recipe.yaml)
@@ -166,7 +169,8 @@ Configuration is environment-based. See the
 - [Concepts](https://www.opute.io/docs/concepts/)
 - [Recipes and plans](https://www.opute.io/docs/recipes/)
 - [Resources and safety](https://www.opute.io/docs/resources/)
-- [Troubleshooting](https://www.opute.io/docs/troubleshooting/)
+- [Troubleshooting](https://www.opute.io/docs/troubleshooting/), and the
+  [common refusals](docs/troubleshooting.md) with their fixes
 - [How this project is built](docs/engineering.md): the specification,
   decisions, evidence and release gates kept in this repository
 

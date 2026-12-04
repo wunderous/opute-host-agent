@@ -54,6 +54,9 @@ pub struct Activation {
     pub state: Option<Arc<Mutex<StateStore>>>,
     hooks: Hooks,
     validation: Mutex<BTreeMap<String, String>>,
+    /// Serializes activation with a late restore (D64), so a restore never
+    /// mounts a generation that an activation has just replaced.
+    transitions: tokio::sync::Mutex<()>,
 }
 impl Activation {
     pub fn new(
@@ -72,6 +75,7 @@ impl Activation {
             state,
             hooks,
             validation: Mutex::new(BTreeMap::new()),
+            transitions: tokio::sync::Mutex::new(()),
         })
     }
     pub fn clear_metadata(&self) {
@@ -206,9 +210,12 @@ impl Activation {
     /// never strands publication between its durable and mount stages.
     pub async fn activate(self: &Arc<Self>, metadata: Map<String, Value>) -> Result<(), String> {
         let owner = self.clone();
-        tokio::spawn(async move { owner.activate_owned(&metadata).await })
-            .await
-            .expect("provider activation owner panicked")
+        tokio::spawn(async move {
+            let _transition = owner.transitions.lock().await;
+            owner.activate_owned(&metadata).await
+        })
+        .await
+        .expect("provider activation owner panicked")
     }
     async fn activate_owned(&self, metadata: &Map<String, Value>) -> Result<(), String> {
         if metadata.get("activate").and_then(Value::as_bool) != Some(true) {
@@ -439,6 +446,33 @@ impl Activation {
     /// manifest, mount and publish it, then refresh and persist the
     /// generation. A failed stage leaves the generation active and retryable;
     /// the error names the stage Go logs.
+    /// A late restore (D64): reconnect `record` only while it is still its
+    /// provider's active generation and nothing is mounted for it. `Ok(false)`
+    /// means there is nothing left to restore.
+    pub async fn reconnect_if_active(
+        &self,
+        ctx: &crate::plan::runner::RunCtx,
+        record: &ProviderGenerationRecord,
+    ) -> Result<bool, (&'static str, String)> {
+        let _transition = self.transitions.lock().await;
+        let active = self
+            .lifecycle
+            .active(&record.provider_id)
+            .is_some_and(|g| g.id == record.generation_id);
+        if !active
+            || self
+                .mounts
+                .generation_adapter(&record.provider_id, &record.generation_id)
+                .is_some()
+        {
+            return Ok(false);
+        }
+        self.reconnect(ctx, record).await.map(|()| true)
+    }
+    /// Waits for an activation or late restore in progress to finish.
+    pub(crate) async fn quiesce(&self) -> tokio::sync::MutexGuard<'_, ()> {
+        self.transitions.lock().await
+    }
     pub async fn reconnect(
         &self,
         ctx: &crate::plan::runner::RunCtx,

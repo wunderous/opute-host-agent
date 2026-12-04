@@ -420,6 +420,7 @@ pub fn with_local_server<T: Send + 'static>(
                 .map_err(|e| go_err!("start runtime: {e}"))?;
             rt.block_on(async move {
                 local.providers.bind(&local);
+                // A one-shot call does not wait for a provider that is down.
                 local.providers.reconnect_restored().await;
                 tokio::task::spawn_blocking(move || work(&local))
                     .await
@@ -721,7 +722,8 @@ async fn accept_loop(
     server: std::sync::Arc<crate::transport::Server>,
 ) -> Result<()> {
     server.providers.bind(&server);
-    server.providers.reconnect_restored().await;
+    let pending = server.providers.reconnect_restored().await;
+    server.providers.retry_restored(pending);
     let listener = tokio::net::TcpListener::from_std(go_listen(addrs, addr)?)
         .map_err(|e| go_err!("listen tcp {addr}: {e}"))?;
     let mut sigint = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::interrupt())

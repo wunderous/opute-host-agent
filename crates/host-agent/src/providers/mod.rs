@@ -315,7 +315,7 @@ fn listen(port: &str) -> Result<std::net::TcpListener, String> {
     })
 }
 
-async fn accept(listener: std::net::TcpListener, server: Arc<Server>) {
+pub(crate) async fn accept(listener: std::net::TcpListener, server: Arc<Server>) {
     let listener = tokio::net::TcpListener::from_std(listener).expect("listener");
     let local = tokio::task::LocalSet::new();
     local
