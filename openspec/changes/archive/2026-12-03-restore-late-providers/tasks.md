@@ -14,9 +14,9 @@
 ## 3. Evidence
 
 - [x] 3.1 `make fuzz`, `rust-check`, `rust-suites`, `e2e-test`, `spec-validate`.
-- [ ] 3.2 Build `rust-0.7.1-rcN` and run journey `m48.late-provider` on the dev VM (gate `e2e-late-provider`):
+- [x] 3.2 Build `rust-0.7.1-rcN` and run journey `m48.late-provider` on the dev VM (gate `e2e-late-provider`):
   e2e-7's site comes up, the agent restarts while both providers are stopped and lists none of their tools, the
   providers start, and without another agent restart both are restored, their tools listed and the tunnel probed
-  routed. The rest of e2e-7 runs on the restored providers.
+  routed. The rest of e2e-7 runs on the restored providers. Passed on run `m48-r1` (`rust-0.7.1-rc1`, `33fa7d342`).
 
 The change is archived in the PR that checks the last task.

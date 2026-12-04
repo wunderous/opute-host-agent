@@ -1,6 +1,6 @@
 # Owner questions
 
-Each has a recommendation. The owner chose "the provider reconnect fix as m48" on 2026-12-04, and the questions were
+Each has a recommendation. The owner chose "the provider reconnect fix as m48" on 2026-12-03, and the questions were
 decided as recommended, recorded as D64.
 
 ### Q1. How long to retry

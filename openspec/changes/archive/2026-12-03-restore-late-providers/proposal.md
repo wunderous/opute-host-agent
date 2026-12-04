@@ -1,7 +1,7 @@
 # Restore providers that start after the agent
 
-Status: **decided (owner, 2026-12-04) as D64**: "the provider reconnect fix as m48", with every question in
-`questions.md` as recommended. Built in m48.
+Status: **decided (owner, 2026-12-03) as D64**: "the provider reconnect fix as m48", with every question in
+`questions.md` as recommended. Built in m48; see Implementation notes.
 
 ## Why
 
@@ -42,3 +42,12 @@ listener accepts, so a host whose providers are up starts exactly as before.
 - **Upgrading** from 0.7.0 needs nothing: the change reads the same durable generations.
 - **Rolling back** to 0.7.0 is safe: 0.7.1 writes nothing 0.7.0 cannot read. 0.7.0 again restores only providers
   that answer when it starts.
+
+## Implementation notes
+
+- **Commit.** `33fa7d342` builds `rust-0.7.1-rc1`.
+- **Gate.** `e2e-late-provider` passes on run `m48-r1` (journey `m48.late-provider`): with both providers stopped
+  the restarted agent served 139 tools and logged 2 pending restores; 4.4 s after the providers started it served
+  189, in the same process, and the tunnel made before the restart still probed routed. See
+  [`evidence/m48/README.md`](../../../../evidence/m48/README.md).
+- **Code.** `provider::runtime::Runtime::retry_restored` and `provider::activation::Activation::reconnect_if_active`.
