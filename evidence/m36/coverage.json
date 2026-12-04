@@ -381,6 +381,7 @@
     "e2e-connectors/conn.kubernetes",
     "e2e-dns-security/m46.provider",
     "e2e-headers/m44.headers",
+    "e2e-late-provider/m48.late-provider",
     "e2e-one-name/m47.one-name"
    ],
    "Each task runs in its own workload unit": [
@@ -406,6 +407,7 @@
     "e2e-connectors/conn.kubernetes",
     "e2e-dns-security/m46.provider",
     "e2e-headers/m44.headers",
+    "e2e-late-provider/m48.late-provider",
     "e2e-one-name/m47.one-name"
    ],
    "Revisioned provider-neutral catalog and lifecycle": [
@@ -414,6 +416,7 @@
     "e2e-connectors/conn.kubernetes",
     "e2e-dns-security/m46.provider",
     "e2e-headers/m44.headers",
+    "e2e-late-provider/m48.late-provider",
     "e2e-one-name/m47.one-name"
    ],
    "The Host Agent knows no orchestrator": [],
@@ -931,12 +934,25 @@
     "e2e-connectors/conn.kubernetes",
     "e2e-dns-security/m46.provider",
     "e2e-headers/m44.headers",
+    "e2e-late-provider/m48.late-provider",
     "e2e-one-name/m47.one-name"
    ]
   },
   "tests": [
    "providers::tests::a_provider_listens_on_loopback_only"
   ]
+ },
+ "provider-restore": {
+  "changes": [
+   "restore-late-providers"
+  ],
+  "requirements": {
+   "Active provider generations are restored when their provider answers": [
+    "e2e-late-provider/m48.late-provider",
+    "e2e-late-provider/m48.late-provider"
+   ]
+  },
+  "tests": []
  },
  "provider-teardown": {
   "changes": [
@@ -1018,6 +1034,7 @@
     "e2e-connectors/conn.kubernetes",
     "e2e-dns-security/m46.provider",
     "e2e-headers/m44.headers",
+    "e2e-late-provider/m48.late-provider",
     "e2e-one-name/m47.one-name"
    ]
   },
@@ -1251,6 +1268,7 @@
     "e2e-connectors/conn.kubernetes",
     "e2e-dns-security/m46.provider",
     "e2e-headers/m44.headers",
+    "e2e-late-provider/m48.late-provider",
     "e2e-one-name/m47.one-name"
    ]
   },
