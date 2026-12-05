@@ -1,0 +1,17 @@
+# evidence/d66/packed-launcher.sh on 2026-12-05: host-agents claude/launcher-version packed as 0.7.3, binary .parity/e2e/release/rust-0.7.2-rc1/host-agent-linux-x64 (= v0.7.2)
+-- version, no identity
+@opute/host-agent 0.7.3
+host-agent 0.7.2
+-- --version, no identity
+@opute/host-agent 0.7.3
+host-agent 0.7.2
+nothing started: daemon state absent
+-- missing binary
+exit 1; stdout: @opute/host-agent 0.7.3; stderr: host-agent version unavailable: /tmp/tmp.Ug9CsrNhf0/no-such-agent --version did not answer
+-- status with no daemon
+{"running":false,"healthy":false,"pid":null,"url":"http://127.0.0.1:3214/mcp","health":"http://127.0.0.1:3214/health","launcherVersion":"0.7.3","agentVersion":null}
+exit 1
+-- background start, status, stop
+http://127.0.0.1:3214/mcp
+{'running': True, 'healthy': True, 'launcherVersion': '0.7.3', 'agentVersion': '0.7.2'}
+stopped standalone agent (pid 2155246)
