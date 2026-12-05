@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""m35: bring minimal.opute.io, www.opute.io and opute.io up on the site VM, in one command.
+"""m35: bring minimal.opute.io, axiom.opute.io, www.opute.io and opute.io up on the site VM, in one command.
 
   site-restore.py [--fresh] [--sha COMMIT]
 
@@ -7,7 +7,7 @@ Builds the site VM if .parity/site-vm has none (from the release set named by
 SITE_RELEASE, default .parity/e2e/release/rust-0.7.1-rc1, the published 0.7.1 files;
 E2E_VERSION names its version and sitelib defaults it to 0.7.1),
 starts it if it is stopped, and with --fresh discards its run overlay first. Then
-the providers by typed calls, the minimal site recipe, and the docs recipe with
+the providers by typed calls, the minimal site recipe for each owner's page, and the docs recipe with
 the site image of host-agents main (or of --sha). Needs the site-VM lease.
 """
 import argparse
@@ -52,6 +52,7 @@ def main() -> int:
     if rebooted and sitelib.deployed():
         sitelib.wait_for_cluster()
     sitelib.minimal_site()
+    sitelib.axiom_site()
     sitelib.docs_site(digest, sha)
     sitelib.check_sites(mail)
     print(f"the sites serve from the site VM, {round(time.monotonic() - t0)} s in all", flush=True)

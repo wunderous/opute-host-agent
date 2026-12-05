@@ -7,11 +7,11 @@ use super::assert::{evaluate_assertions, resolve_json_pointer};
 use super::graph::{reverse_topological_nodes, topological_levels};
 use super::interpolate::{interpolate_args, interpolate_value, resolve_reference, EvalContext};
 use super::schema::{
-    self, attempts_for_pub as attempts_for, node_by_id_pub as node_by_id, AssertionFailure,
-    Capability, ContextEntry, Document, Node, NodeRunState, Recovery, Retry, RunState, Validation,
-    WaitState, MAX_FAN_OUT, RUN_STATUS_EXPIRED, RUN_STATUS_WAITING, STATUS_APPLIED,
-    STATUS_COMPENSATED, STATUS_COMPENSATION_FAILED, STATUS_EXPIRED, STATUS_FAILED, STATUS_PENDING,
-    STATUS_SATISFIED, STATUS_SKIPPED, STATUS_UNKNOWN, STATUS_WAITING,
+    self, attempts_for_pub as attempts_for, node_by_id_pub as node_by_id, Assertion,
+    AssertionFailure, Capability, ContextEntry, Document, Node, NodeRunState, Recovery, Retry,
+    RunState, Validation, WaitState, MAX_FAN_OUT, RUN_STATUS_EXPIRED, RUN_STATUS_WAITING,
+    STATUS_APPLIED, STATUS_COMPENSATED, STATUS_COMPENSATION_FAILED, STATUS_EXPIRED, STATUS_FAILED,
+    STATUS_PENDING, STATUS_SATISFIED, STATUS_SKIPPED, STATUS_UNKNOWN, STATUS_WAITING,
 };
 use serde_json::{Map, Value};
 use std::collections::BTreeMap;
@@ -934,7 +934,7 @@ impl<'a> Runner<'a> {
                     &state.context,
                 )
             } else {
-                self.validate_node(&node_ctx, doc, node, None, &state.outputs, &state.context)
+                self.preflight_node(&node_ctx, doc, node, &state.outputs, &state.context)
             };
             let (result, failure) = match preflight {
                 Ok(outcome) => outcome,
@@ -1416,7 +1416,52 @@ impl<'a> Runner<'a> {
         let args = interpolate_args(&validation.args, context)?;
         self.validate_args(&validation.tool, &args)?;
         let result = self.dispatch(ctx, &validation.tool, &args)?;
-        let content = structured_content(&result);
+        self.assess(validation, &result)
+    }
+
+    /// D65: the preflight of a node with an action. A read refused because
+    /// the resource it names does not exist finds the effect not in place,
+    /// so the action runs; every other tool error fails the node as before.
+    fn preflight_node(
+        &self,
+        ctx: &RunCtx,
+        doc: &Document,
+        node: &Node,
+        outputs: &Map<String, Value>,
+        contexts: &BTreeMap<String, ContextEntry>,
+    ) -> Result<ValidateOutcome, String> {
+        let Some(validation) = &node.validate else {
+            return Ok((None, None));
+        };
+        let context = evaluation_context(doc, outputs, contexts, None);
+        let args = interpolate_args(&validation.args, &context)?;
+        self.validate_args(&validation.tool, &args)?;
+        let result = self.dispatch_any(ctx, &validation.tool, &args)?;
+        if result.is_error {
+            let error = format!(
+                "tool {} returned an error: {}",
+                validation.tool, result.text
+            );
+            if !absent_resource(&result) {
+                return Err(error);
+            }
+            let absent = AssertionFailure {
+                assertion: Assertion::default(),
+                observed: None,
+                expected: None,
+                message: error,
+            };
+            return Ok((None, Some(absent)));
+        }
+        self.assess(validation, &result)
+    }
+
+    fn assess(
+        &self,
+        validation: &Validation,
+        result: &DispatchResult,
+    ) -> Result<ValidateOutcome, String> {
+        let content = structured_content(result);
         self.validate_output(&validation.tool, &content)?;
         let (failure, ok) = evaluate_assertions(&content, &validation.assert);
         if !ok {
@@ -1501,6 +1546,20 @@ impl<'a> Runner<'a> {
         name: &str,
         args: &Map<String, Value>,
     ) -> Result<DispatchResult, String> {
+        let result = self.dispatch_any(ctx, name, args)?;
+        if result.is_error {
+            return Err(format!("tool {name} returned an error: {}", result.text));
+        }
+        Ok(result)
+    }
+
+    /// `dispatch`, returning a tool error as its result.
+    fn dispatch_any(
+        &self,
+        ctx: &RunCtx,
+        name: &str,
+        args: &Map<String, Value>,
+    ) -> Result<DispatchResult, String> {
         let dispatch_fn = Arc::clone(&self.dispatch);
         let call_ctx = ctx.clone();
         let call_name = name.to_string();
@@ -1524,9 +1583,6 @@ impl<'a> Runner<'a> {
                 }
             }
         }?;
-        if result.is_error {
-            return Err(format!("tool {name} returned an error: {}", result.text));
-        }
         Ok(result)
     }
 
@@ -1823,6 +1879,18 @@ fn structured_content(result: &DispatchResult) -> Value {
         .unwrap_or_else(|| Value::Object(Map::new()))
 }
 
+/// D65: admission refused a resource argument because no active resource
+/// has that URI (`admission::resolve_resource`), not for its tenant or type.
+fn absent_resource(result: &DispatchResult) -> bool {
+    let Some(refusal) = &result.structured_content else {
+        return false;
+    };
+    let field = |key: &str| refusal.get(key).and_then(Value::as_str).unwrap_or_default();
+    field("owner") == "admission"
+        && field("code") == "resource_binding"
+        && field("message").contains(": resource not found: ")
+}
+
 fn redacted_run_state(state: &RunState) -> RunState {
     let mut redacted = state.clone();
     for entry in redacted.context.values_mut() {
@@ -1972,6 +2040,70 @@ mod tests {
         assert!(result.is_ok(), "{result:?}");
         assert_eq!(state.nodes.get("n1").unwrap().status, STATUS_APPLIED);
         assert_eq!(state.nodes.get("n2").unwrap().status, STATUS_SATISFIED);
+    }
+
+    /// `check` refuses like admission while `mutate` has not run, with the
+    /// given code and message, then reports ready.
+    fn refusing_dispatch<'a>(code: &'static str, message: &'static str) -> Runner<'a> {
+        let applied = Arc::new(AtomicBool::new(false));
+        runner_with_dispatch(move |_ctx, name, _args| match name {
+            "mutate" => {
+                applied.store(true, Ordering::SeqCst);
+                Ok(DispatchResult {
+                    is_error: false,
+                    structured_content: Some(Value::Object(Map::new())),
+                    text: String::new(),
+                })
+            }
+            "check" if !applied.load(Ordering::SeqCst) => Ok(DispatchResult {
+                is_error: true,
+                structured_content: Some(
+                    serde_json::json!({"code": code, "owner": "admission", "message": message}),
+                ),
+                text: format!("Error: {message}"),
+            }),
+            "check" => Ok(DispatchResult {
+                is_error: false,
+                structured_content: Some(serde_json::json!({"ready": true})),
+                text: String::new(),
+            }),
+            other => panic!("unexpected tool {other}"),
+        })
+    }
+
+    /// D65: a preflight read of a resource that does not exist yet finds the
+    /// effect not in place, so a rerun after a partial run creates it.
+    #[test]
+    fn a_preflight_of_an_absent_resource_runs_the_action() {
+        let (doc, _) = gated_action_doc();
+        let runner = refusing_dispatch(
+            "resource_binding",
+            "resolve check argument \"uri\": resource not found: container:local:g1",
+        );
+        let (state, result) = runner.run(&RunCtx::background(), &doc, RunState::default());
+        assert!(result.is_ok(), "{result:?}");
+        assert_eq!(state.nodes.get("n1").unwrap().status, STATUS_APPLIED);
+    }
+
+    /// Any other refusal of the preflight read still fails the node.
+    #[test]
+    fn a_preflight_refused_otherwise_fails_the_node() {
+        for (code, message) in [
+            (
+                "resource_binding",
+                "resolve check argument \"uri\": resource URI belongs to a different tenant",
+            ),
+            (
+                "host_capacity_saturated",
+                "resource not found: container:local:g1",
+            ),
+        ] {
+            let (doc, _) = gated_action_doc();
+            let runner = refusing_dispatch(code, message);
+            let (state, result) = runner.run(&RunCtx::background(), &doc, RunState::default());
+            assert!(result.is_err(), "{code}: {message}");
+            assert_eq!(state.nodes.get("n1").unwrap().status, STATUS_FAILED);
+        }
     }
 
     #[test]

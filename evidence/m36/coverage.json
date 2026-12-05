@@ -382,7 +382,8 @@
     "e2e-dns-security/m46.provider",
     "e2e-headers/m44.headers",
     "e2e-late-provider/m48.late-provider",
-    "e2e-one-name/m47.one-name"
+    "e2e-one-name/m47.one-name",
+    "e2e-rerun/m49.rerun"
    ],
    "Each task runs in its own workload unit": [
     "e2e-4/e2e4.restart"
@@ -408,7 +409,8 @@
     "e2e-dns-security/m46.provider",
     "e2e-headers/m44.headers",
     "e2e-late-provider/m48.late-provider",
-    "e2e-one-name/m47.one-name"
+    "e2e-one-name/m47.one-name",
+    "e2e-rerun/m49.rerun"
    ],
    "Revisioned provider-neutral catalog and lifecycle": [
     "e2e-7/e2e7.public-site",
@@ -417,7 +419,8 @@
     "e2e-dns-security/m46.provider",
     "e2e-headers/m44.headers",
     "e2e-late-provider/m48.late-provider",
-    "e2e-one-name/m47.one-name"
+    "e2e-one-name/m47.one-name",
+    "e2e-rerun/m49.rerun"
    ],
    "The Host Agent knows no orchestrator": [],
    "Typed target and effect admission": [
@@ -839,6 +842,18 @@
    "provider::delegation::tests::a_callback_without_a_delegation_mutates_only_inside_a_mutating_call"
   ]
  },
+ "plan-rerun": {
+  "changes": [
+   "rerun-after-partial-run"
+  ],
+  "requirements": {
+   "A preflight read of a resource that does not exist runs the node's action": [
+    "e2e-rerun/m49.rerun",
+    "e2e-rerun/m49.rerun"
+   ]
+  },
+  "tests": []
+ },
  "plan-reservation-inheritance": {
   "changes": [
    "plan-reservation-inheritance",
@@ -935,7 +950,8 @@
     "e2e-dns-security/m46.provider",
     "e2e-headers/m44.headers",
     "e2e-late-provider/m48.late-provider",
-    "e2e-one-name/m47.one-name"
+    "e2e-one-name/m47.one-name",
+    "e2e-rerun/m49.rerun"
    ]
   },
   "tests": [
@@ -1035,7 +1051,8 @@
     "e2e-dns-security/m46.provider",
     "e2e-headers/m44.headers",
     "e2e-late-provider/m48.late-provider",
-    "e2e-one-name/m47.one-name"
+    "e2e-one-name/m47.one-name",
+    "e2e-rerun/m49.rerun"
    ]
   },
   "tests": []
@@ -1269,7 +1286,8 @@
     "e2e-dns-security/m46.provider",
     "e2e-headers/m44.headers",
     "e2e-late-provider/m48.late-provider",
-    "e2e-one-name/m47.one-name"
+    "e2e-one-name/m47.one-name",
+    "e2e-rerun/m49.rerun"
    ]
   },
   "tests": []
