@@ -30,9 +30,11 @@ if e2elib.INSTANCE != "site":
 CONFIG = e2elib.PARITY / "minimal-site"
 GUEST_CONFIG = "/home/opute/.config/opute-m20"
 INPUTS = REPO / "evidence/e2e/journeys/inputs"
-MINIMAL = REPO / "evidence/m46/minimal-site.recipe.yaml"  # m46: the m20 recipe on neutral tunneling names (D62)
+MINIMAL = REPO / "evidence/m49/minimal-site.recipe.yaml"  # m49: the m46 recipe with axiom.opute.io and the guest's memory as an input
 DOCS = REPO / "evidence/m34/opute-io-site.recipe.yaml"
 CLUSTER = "minimal-k1"
+AXIOM = e2elib.PARITY / "axiom-site"  # the owner's axiom.opute.io page, on its own guest (2026-12-05)
+AXIOM_CLUSTER = "axiom-k1"
 IMAGE = "ghcr.io/wunderous/host-agent-www"
 DEPLOYED = e2elib.DEV / "site-deployed.json"
 TASKS = {"io.modelcontextprotocol/clientCapabilities": {"extensions": {"io.modelcontextprotocol/tasks": {}}}}
@@ -178,17 +180,37 @@ def push(path, content):
     call("ensure_host_file", {"path": path, "content": content, "mode": 420, "scope": "user"})
 
 
-def minimal_site():
+def static_site(hostname, cluster, root, memory="4GiB"):
+    """One owner's page at hostname by the minimal site recipe, on its own guest and tunnel."""
     source = f"{GUEST_CONFIG}/minimal-site.recipe.yaml"
     push(source, MINIMAL.read_text())
-    root = CONFIG / "context"
     files = {str(p.relative_to(root)): p.read_text() for p in sorted(root.rglob("*")) if p.is_file()}
     # The recipe moves the site only to a new siteVersion, so the version is the page's content: an edited page deploys.
     version = "p" + hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()[:12]
-    return run_recipe("minimal site", source, {
-        "hostname": "minimal.opute.io", "tunnelName": "minimal-opute-io", "name": CLUSTER,
-        "guestImage": "parity-noble", "contextDir": f"/home/opute/.opute/build-contexts/{CLUSTER}-{version}",
-        "contextFiles": files, "siteVersion": version, "runNonce": f"restore-{time.time_ns()}"}, 20)
+    run = run_recipe(hostname, source, {
+        "hostname": hostname, "tunnelName": hostname.replace(".", "-"), "name": cluster,
+        "guestImage": "parity-noble", "contextDir": f"/home/opute/.opute/build-contexts/{cluster}-{version}",
+        "contextFiles": files, "siteVersion": version, "guestMemory": memory, "runNonce": f"restore-{time.time_ns()}"}, 20)
+    retire_versions(cluster, f"site-{version}")
+    return run
+
+
+def retire_versions(cluster, keep):
+    """The Service now selects only `keep`; every earlier version's Deployment is removed."""
+    uri = f"cluster:local:{cluster}"
+    for d in call("list_deployments", {"uri": uri, "namespace": "site"}).get("deployments", []):
+        if d["name"].startswith("site-") and d["name"] != keep:
+            task("delete_cluster_resource", {"uri": uri, "kind": "Deployment", "namespace": "site",
+                                             "resourceName": d["name"]})
+            print(f"{cluster}: retired {d['name']}", flush=True)
+
+
+def minimal_site():
+    return static_site("minimal.opute.io", CLUSTER, CONFIG / "context")
+
+
+def axiom_site():
+    return static_site("axiom.opute.io", AXIOM_CLUSTER, AXIOM / "context", "2GiB")
 
 
 def docs_site(digest, sha):
@@ -286,12 +308,13 @@ def mail_records():
 
 
 def check_sites(mail_before=None):
-    """All three URLs answer 200 with their sites, the docs site with the baseline security headers; the apex mail
+    """All four URLs answer 200 with their sites, the docs site with the baseline security headers; the apex mail
     records are what they were."""
-    status, body = page("https://minimal.opute.io/")
-    expected = (CONFIG / "context/index.html").read_text().split("</body>", 1)[0].strip()
-    if status != 200 or expected not in body:
-        raise SystemExit("minimal.opute.io does not serve the owner's page")
+    for hostname, root in (("minimal.opute.io", CONFIG), ("axiom.opute.io", AXIOM)):
+        status, body = page(f"https://{hostname}/")
+        expected = (root / "context/index.html").read_text().split("</body>", 1)[0].strip()
+        if status != 200 or expected not in body:
+            raise SystemExit(f"{hostname} does not serve the owner's page")
     for url in ("https://www.opute.io/", "https://opute.io/"):
         status, body, headers = page(url, headers=True)
         if status != 200 or "Opute" not in body:
@@ -301,5 +324,5 @@ def check_sites(mail_before=None):
             raise SystemExit(f"{url} lacks the security headers: {wrong}")
     if mail_before is not None and mail_records() != mail_before:
         raise SystemExit("the apex mail records changed")
-    print("minimal.opute.io, www.opute.io and opute.io answer 200, the docs site with its security headers; "
+    print("minimal.opute.io, axiom.opute.io, www.opute.io and opute.io answer 200, the docs site with its security headers; "
           "apex mail records unchanged", flush=True)
