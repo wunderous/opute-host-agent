@@ -9,6 +9,13 @@ launcher, started with `--background`. A tool's refusal reaches your assistant
 as the tool result, so ask it to show you the error text if it only
 paraphrases it.
 
+When you report a problem, include the versions this prints (launcher 0.7.3
+and later):
+
+```bash
+npx @opute/host-agent version
+```
+
 ## The launcher won't start
 
 ### `OPUTE_REMOTE_AGENT_ID is required`
