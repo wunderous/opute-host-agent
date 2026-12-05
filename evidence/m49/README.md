@@ -3,7 +3,7 @@
 On 2026-12-04 the owner asked for minimal.opute.io to welcome Axiom users, then for a page at axiom.opute.io saying
 "Welcome to Axiom!", with minimal.opute.io kept as it is. The owner also asked that any gap found in the Host Agent or
 the recipe executor during the deployment be addressed, committed, merged and published. One was found in the
-executor and recorded as D65 ([`rerun-after-partial-run`](../../openspec/changes/rerun-after-partial-run/proposal.md)),
+executor and recorded as D65 ([`rerun-after-partial-run`](../../openspec/changes/archive/2026-12-04-rerun-after-partial-run/proposal.md)),
 and two in the site scripts.
 
 ## The sites
@@ -37,3 +37,16 @@ and two in the site scripts.
 - **Unit tests.** `plan::runner::tests::a_preflight_of_an_absent_resource_runs_the_action` and
   `a_preflight_refused_otherwise_fails_the_node`.
 - **Repo checks.** `make fuzz`, `rust-check`, `rust-suites`, `e2e-test` and `spec-validate` pass.
+- **Gate `e2e-rerun`, run `m49-r1`.** The candidate is `rust-0.7.2-rc1`, built from `9687fe62a`. The journey
+  `m49.rerun` ran in 8 min 26 s:
+  - The site recipe first ran with guest image `m49-no-such-image`. The run failed with the context applied and the
+    guest failed (`Image "m49-no-such-image" not found`); the context stayed staged and no guest existed.
+  - e2e-7's own run was the rerun. The context was satisfied, the guest's preflight found no guest and the node
+    created it, every later node applied, and the page at `e2e-c12-m49-r1.opute.io` served over verified TLS.
+  - The rest of e2e-7 ran: the recipe ran again and found everything in place, a deleted pod came back, and the
+    teardown recipe removed the CNAME, the tunnel and the guest.
+
+## Upgrade and rollback
+
+0.7.2 reads and writes the same records as 0.7.1, so upgrading needs nothing and rolling back to 0.7.1 is safe. 0.7.1
+again fails such a rerun at the preflight.

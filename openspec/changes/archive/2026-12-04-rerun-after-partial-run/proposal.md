@@ -38,4 +38,9 @@ Nothing else changes: no tool, field, error code, message or durable record.
 
 ## Implementation notes
 
+- **Commit.** `9687fe62a` builds `rust-0.7.2-rc1`.
+- **Gate.** `e2e-rerun` passes on run `m49-r1` (journey `m49.rerun`): e2e-7's site recipe first ran with a guest image
+  that does not exist and failed at its guest with the context staged; e2e-7's own run then found the context in
+  place, created the guest its preflight could not read, applied every later node, and the public site served. See
+  [`evidence/m49/README.md`](../../../../evidence/m49/README.md).
 - **Code.** `plan::runner::Runner::preflight_node` and `absent_resource`.

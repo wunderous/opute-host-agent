@@ -12,9 +12,9 @@
 ## 3. Evidence
 
 - [x] 3.1 `make fuzz`, `rust-check`, `rust-suites`, `e2e-test`, `spec-validate`.
-- [ ] 3.2 Build `rust-0.7.2-rcN` and run journey `m49.rerun` on the dev VM (gate `e2e-rerun`): e2e-7's site recipe
+- [x] 3.2 Build `rust-0.7.2-rcN` and run journey `m49.rerun` on the dev VM (gate `e2e-rerun`): e2e-7's site recipe
   first runs with a guest image that does not exist and fails at its guest; e2e-7's own run then finds the staged
   context in place, creates the guest, and brings the public site up; the rest of e2e-7 runs through the teardown
-  recipe.
+  recipe. Passed on run `m49-r1` (`rust-0.7.2-rc1`, `9687fe62a`).
 
 The change is archived in the PR that checks the last task.
