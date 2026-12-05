@@ -4,6 +4,7 @@ Shared by site-restore.py (bring all three sites up) and site-deploy.py (deploy 
 Every command runs against the site VM (E2E_INSTANCE=site) under its lease. The Cloudflare
 credentials file is copied into the VM, never read.
 """
+import hashlib
 import json
 import os
 import stat
@@ -182,10 +183,12 @@ def minimal_site():
     push(source, MINIMAL.read_text())
     root = CONFIG / "context"
     files = {str(p.relative_to(root)): p.read_text() for p in sorted(root.rglob("*")) if p.is_file()}
+    # The recipe moves the site only to a new siteVersion, so the version is the page's content: an edited page deploys.
+    version = "p" + hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()[:12]
     return run_recipe("minimal site", source, {
         "hostname": "minimal.opute.io", "tunnelName": "minimal-opute-io", "name": CLUSTER,
-        "guestImage": "parity-noble", "contextDir": f"/home/opute/.opute/build-contexts/{CLUSTER}-v1",
-        "contextFiles": files, "siteVersion": "v1", "runNonce": f"restore-{time.time_ns()}"}, 20)
+        "guestImage": "parity-noble", "contextDir": f"/home/opute/.opute/build-contexts/{CLUSTER}-{version}",
+        "contextFiles": files, "siteVersion": version, "runNonce": f"restore-{time.time_ns()}"}, 20)
 
 
 def docs_site(digest, sha):
