@@ -45,3 +45,18 @@ No tool, field, schema, default or durable record changed, so the catalog revisi
 
 0.7.1 reads the same durable generations as 0.7.0 and writes nothing new, so upgrading needs nothing and rolling back
 to 0.7.0 is safe. 0.7.0 again restores only providers that answer as it starts.
+
+## Release and the production sites (2026-12-04)
+
+- **GitHub release v0.7.1.** The nine verified files of `rust-0.7.1-rc1`, targeting `33fa7d342`. A fresh download
+  checks against `SHA256SUMS`.
+- **wunderous/host-agents#64.** Merged as `e4c9b92e`: `release/v0.7.1.json`, the launcher at 0.7.1, and the 0.7.1
+  catalog as a preview (its revision is unchanged from 0.7.0). Tag `v0.7.1` is on that commit. Publish run
+  47303392841 put npm `latest` at 0.7.1, and its read-only canary passed all seven checks.
+- **MCP Registry.** Run 47303824199 lists 0.7.1 as latest.
+- **wunderous/host-agents#65.** Merged as `192f6ed9`: the site is promoted to the verified 0.7.1 catalog. "Publish
+  site image" run 47304067619 succeeded.
+- **Site VM.** Rebuilt on 0.7.1 with `site-restore.py --sha 192f6ed9…`. The sites were down from 09:11:39Z to
+  09:17:08Z, 329 s in all. The 0.7.0 VM is kept in `.parity/retired/site-vm-0.7.0`.
+  - www.opute.io, opute.io and minimal.opute.io answer 200, and the docs serve the 0.7.1 catalog.
+  - The opute.io CAA records (letsencrypt.org, pki.goog, ssl.com) and the apex mail records are unchanged.
