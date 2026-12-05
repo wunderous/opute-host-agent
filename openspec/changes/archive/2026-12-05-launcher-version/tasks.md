@@ -14,4 +14,4 @@
 ## 4. Evidence and release
 
 - [x] 4.1 The packed 0.7.3 launcher, as a fresh user with a private HOME and the 0.7.2 release binary: `version` and `--version` with no identity; a background start, then `status` with both versions; a missing binary exits 1. `evidence/d66/packed-launcher.txt`.
-- [ ] 4.2 Release 0.7.3: the host-agents pin `release/v0.7.3.json` names opute-host-agent `v0.7.2`'s files unchanged; tag, Publish, read-only canary, npm `latest`, MCP Registry; the published package passes `version` from npm.
+- [x] 4.2 Release 0.7.3: the host-agents pin `release/v0.7.3.json` names opute-host-agent `v0.7.2`'s files unchanged; tag, Publish, read-only canary, npm `latest`, MCP Registry; the published package passes `version` from npm. Published 2026-12-05: host-agents#68 (merge `755acf3`), tag `v0.7.3`, Publish run 47513668966 (read-only canary passed first time), npm `latest` 0.7.3, MCP Registry; the site was promoted in host-agents#69; `npx -y @opute/host-agent@0.7.3 version` from npm prints `0.7.3` and `0.7.2` (`evidence/d66/published.txt`).

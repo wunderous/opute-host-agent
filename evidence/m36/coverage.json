@@ -555,6 +555,26 @@
   },
   "tests": []
  },
+ "launcher-version": {
+  "changes": [
+   "launcher-version"
+  ],
+  "checkedBy": {
+   "Status names the launcher and agent versions": [
+    "wunderous/host-agents npm/local-host-agent/index.test.js (npm test, its CI): 'background daemon start/status/stop owns its listener and strips platform credentials', 'status names the launcher version when no daemon runs'",
+    "repo:evidence/d66/packed-launcher.txt: status with no daemon and after start --background"
+   ],
+   "The launcher reports its version and the agent's": [
+    "wunderous/host-agents npm/local-host-agent/index.test.js (npm test, its CI): 'version prints the launcher and agent versions without starting the agent', '--version prints the launcher and agent versions without starting the agent', 'version names the launcher and fails when the agent binary cannot run'",
+    "repo:evidence/d66/packed-launcher.txt: the packed 0.7.3 launcher as a fresh user, and evidence/d66/published.txt from npm"
+   ]
+  },
+  "requirements": {
+   "Status names the launcher and agent versions": [],
+   "The launcher reports its version and the agent's": []
+  },
+  "tests": []
+ },
  "launcher-workload-slice": {
   "changes": [
    "launcher-workload-slice"

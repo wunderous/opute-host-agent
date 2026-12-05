@@ -2,7 +2,7 @@
 
 Status: **accepted (owner, 2026-12-05) as D66**: "Yes, implement, merge, publish" for
 [wunderous/opute-host-agent#81](https://github.com/wunderous/opute-host-agent/issues/81), with
-[Q1–Q3](questions.md) as recommended. Target 0.7.3, launcher only.
+[Q1–Q3](questions.md) as recommended. Target 0.7.3, launcher only. Published as `0.7.3` (launcher only) on 2026-12-05.
 
 ## Why
 
@@ -31,7 +31,7 @@ can differ.
     `null` when no daemon runs, or the daemon was started by an earlier launcher.
 - `--version` anywhere other than first is unchanged: `start --version` still passes it to the agent.
 - `help` lists the command, and the npm README's command table names it and the new `status` fields.
-- [`docs/troubleshooting.md`](../../../docs/troubleshooting.md) asks for the output of `version` in bug reports.
+- [`docs/troubleshooting.md`](../../../../docs/troubleshooting.md) asks for the output of `version` in bug reports.
 
 ## Impact
 
