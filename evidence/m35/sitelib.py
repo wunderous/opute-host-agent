@@ -17,7 +17,7 @@ from urllib.request import Request, urlopen
 
 os.environ.setdefault("E2E_INSTANCE", "site")
 # The version of site-restore.py's default SITE_RELEASE; devvm.py checks the built agent against it (m45).
-os.environ.setdefault("E2E_VERSION", "0.7.1")
+os.environ.setdefault("E2E_VERSION", "0.7.2")
 REPO = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(REPO / "evidence/e2e"), str(REPO / "evidence/e2e/devvm")]
 import devvm  # noqa: E402
