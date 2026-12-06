@@ -227,10 +227,15 @@
  },
  "cloudflare-tunneling": {
   "changes": [
-   "tunnel-cname-keeps-other-records"
+   "tunnel-cname-keeps-other-records",
+   "tunnel-teardown-own-cname"
   ],
   "requirements": {
-   "A tunnel's CNAME replaces only address records": []
+   "A tunnel's CNAME replaces only address records": [],
+   "Removing a tunnel deletes only the CNAMEs that point at it": [
+    "e2e-tunnel-move/m51.move",
+    "e2e-tunnel-move/m51.move"
+   ]
   },
   "tests": [
    "providers::cloudflare::tests::a_tunnel_cname_keeps_the_apex_mail_records"
@@ -383,7 +388,8 @@
     "e2e-headers/m44.headers",
     "e2e-late-provider/m48.late-provider",
     "e2e-one-name/m47.one-name",
-    "e2e-rerun/m49.rerun"
+    "e2e-rerun/m49.rerun",
+    "e2e-tunnel-move/m51.move"
    ],
    "Each task runs in its own workload unit": [
     "e2e-4/e2e4.restart"
@@ -410,7 +416,8 @@
     "e2e-headers/m44.headers",
     "e2e-late-provider/m48.late-provider",
     "e2e-one-name/m47.one-name",
-    "e2e-rerun/m49.rerun"
+    "e2e-rerun/m49.rerun",
+    "e2e-tunnel-move/m51.move"
    ],
    "Revisioned provider-neutral catalog and lifecycle": [
     "e2e-7/e2e7.public-site",
@@ -420,7 +427,8 @@
     "e2e-headers/m44.headers",
     "e2e-late-provider/m48.late-provider",
     "e2e-one-name/m47.one-name",
-    "e2e-rerun/m49.rerun"
+    "e2e-rerun/m49.rerun",
+    "e2e-tunnel-move/m51.move"
    ],
    "The Host Agent knows no orchestrator": [],
    "Typed target and effect admission": [
@@ -971,7 +979,8 @@
     "e2e-headers/m44.headers",
     "e2e-late-provider/m48.late-provider",
     "e2e-one-name/m47.one-name",
-    "e2e-rerun/m49.rerun"
+    "e2e-rerun/m49.rerun",
+    "e2e-tunnel-move/m51.move"
    ]
   },
   "tests": [
@@ -1072,7 +1081,8 @@
     "e2e-headers/m44.headers",
     "e2e-late-provider/m48.late-provider",
     "e2e-one-name/m47.one-name",
-    "e2e-rerun/m49.rerun"
+    "e2e-rerun/m49.rerun",
+    "e2e-tunnel-move/m51.move"
    ]
   },
   "tests": []
@@ -1307,7 +1317,8 @@
     "e2e-headers/m44.headers",
     "e2e-late-provider/m48.late-provider",
     "e2e-one-name/m47.one-name",
-    "e2e-rerun/m49.rerun"
+    "e2e-rerun/m49.rerun",
+    "e2e-tunnel-move/m51.move"
    ]
   },
   "tests": []

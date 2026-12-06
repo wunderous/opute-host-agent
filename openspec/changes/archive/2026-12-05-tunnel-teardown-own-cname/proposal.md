@@ -37,5 +37,10 @@ and take the hostname down until the new one was ensured.
 ## Implementation notes
 
 - **Code.** `providers::cloudflare::api::unpublish_dedicated_tunnel` and `cname_is_unpublished`.
+- **Commit.** `2cb69c7a0` builds `rust-0.7.4-rc1`.
 - **Failing first.** Journey `m51.move` on the 0.7.2 agent, run `m51-before`: removing tunnel A deletes the CNAME
-  tunnel B had taken, and the site stops answering.
+  tunnel B had taken, and the site stops answering ("No address associated with hostname").
+- **Gate.** `e2e-tunnel-move` passes on run `m51-r1` (journey `m51.move`): e2e-7's public site at
+  `e2e-c13-m51-r1.opute.io` moved from tunnel A to tunnel B; removing A deleted A's connector and tunnel and kept the
+  record, and the page answered through B; removing B deleted the record; the teardown recipe removed the rest. See
+  [`evidence/m51/README.md`](../../../../evidence/m51/README.md).

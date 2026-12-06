@@ -23,7 +23,7 @@ Removing a dedicated tunnel deleted the CNAME at each of its hostnames whatever 
 new tunnel (whose ensure points the CNAME at itself) and then removing the old tunnel left the hostname without a
 CNAME. The only way around it was to remove the old tunnel first and take axiom.opute.io down until the new one was
 ensured. Under the owner's rule the agent was fixed instead:
-[`tunnel-teardown-own-cname`](../../openspec/changes/tunnel-teardown-own-cname/proposal.md).
+[`tunnel-teardown-own-cname`](../../openspec/changes/archive/2026-12-05-tunnel-teardown-own-cname/proposal.md).
 
 ## Evidence
 
@@ -34,7 +34,14 @@ ensured. Under the owner's rule the agent was fixed instead:
   journey's own: a proxied CNAME never answers a CNAME query (the journey now asks for type A), it expected the
   teardown recipe's tunnel node to be satisfied (it applies), and the preflight restore differed from the baseline by
   `modules/tls` (below).
-- **Gate `e2e-tunnel-move`:** journey `m51.move` on the 0.7.4 candidate.
+- **Gate `e2e-tunnel-move`, run `m51-r1`.** The candidate is `rust-0.7.4-rc1`, built from `2cb69c7a0`, on a dev VM
+  built with the provisioning fix below (its preflight restore matched the baseline). The journey ran in 6 min 55 s:
+  - e2e-7's site came up at `e2e-c13-m51-r1.opute.io` behind tunnel A;
+  - tunnel B's ensure took the hostname, and it still resolved;
+  - removing tunnel A deleted A's connector (no Deployment left in `cloudflare-connector`) and A's tunnel (its probe
+    names no tunnel), kept the record, and the page answered over verified TLS through B, whose probe was routed;
+  - removing B deleted the record; the teardown recipe removed the rest and the guest.
+- **Repo checks.** `make fuzz`, `rust-check`, `rust-suites`, `e2e-test` and `spec-validate` pass.
 
 ## The tls module after a restore (harness)
 
