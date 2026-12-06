@@ -360,6 +360,12 @@ class Format(unittest.TestCase):
     def test_persist_must_be_allowed(self):
         self.assertTrue(runner.journey_problems(journey(effects={"allow": [], "persist": ["files//x"]})))
 
+    def test_reboot_is_a_step_of_its_own(self):
+        steps = [{"id": "h", "health": True}, {"id": "boot", "reboot": True}]
+        self.assertEqual(runner.journey_problems(journey(steps=steps)), [])
+        steps = [{"id": "h", "health": True}, {"id": "boot", "reboot": True, "guest": "true"}]
+        self.assertTrue(runner.journey_problems(journey(steps=steps)))
+
     def test_committed_journeys_are_well_formed(self):
         for path in sorted((E2E / "journeys").glob("*.json")):
             j = json.loads(path.read_text())

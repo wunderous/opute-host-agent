@@ -70,7 +70,7 @@ E2E = e2elib.E2E_DIR
 JOURNEYS = E2E / "journeys"
 RUNS = E2E / "runs"
 TOKEN_PATTERN = re.compile(r"e2e-test-token-[0-9a-f]{48}")
-STEP_KINDS = ("mcp", "health", "guest", "restore", "copy", "http", "fetch")
+STEP_KINDS = ("mcp", "health", "guest", "restore", "copy", "http", "fetch", "reboot")
 OPS = ("equals", "in", "exists", "absent", "matches", "gte", "lte", "contains", "excludes", "equalsStep")
 QUESTION = re.compile(r"^Q\d+$")
 MAX_MINUTES = 30
@@ -729,6 +729,8 @@ def run_step(step: dict, phase: str, ctx: dict) -> dict:
             record.update(kind="fetch", url=expand(step["fetch"], ctx),
                           response=fetch(expand(step["fetch"], ctx), expand(step.get("headers", {}), ctx),
                                          step.get("until"), step.get("retryTimeout", 0), step.get("interval", 5)))
+        elif "reboot" in step:
+            record.update(kind="reboot", **devvm.reboot())
         elif "copy" in step and ctx["files"][step["copy"]].get("secret"):
             source = Path(expand_path(ctx["files"][step["copy"]]["path"]))
             devvm.guest(f"install -d {shlex.quote(str(Path(step['to']).parent))}", check=True)

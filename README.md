@@ -71,6 +71,14 @@ and serves MCP at `http://127.0.0.1:3014/mcp`. Run
 `npx @opute/host-agent status` to check it and `npx @opute/host-agent stop` to
 stop it.
 
+In the background it runs as the systemd user service
+`opute-host-agent.service`, so it keeps running when this terminal closes.
+The launcher keeps the identity and token in
+`~/.config/opute/launcher/agent.env` (mode 0600) for restarts. The service
+starts when you log in; `loginctl enable-linger` keeps it running without a
+login and starts it at boot. Without a systemd user session (some containers,
+WSL without systemd), the agent stops when the session ends.
+
 **2. Connect your client.** In the same shell:
 
 - **Claude Code:**

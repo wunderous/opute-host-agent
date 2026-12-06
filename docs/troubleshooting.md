@@ -77,6 +77,36 @@ loginctl enable-linger "$USER"
 The full message also prints the slice file, if you'd rather create it by
 hand.
 
+## The agent stops when you log out, or after a reboot
+
+With launcher 0.7.5 and later, `start --background` runs the agent as the
+systemd user service `opute-host-agent.service`. `status` says how it runs:
+
+```bash
+npx @opute/host-agent status
+```
+
+- **`"mode":"process"`.** The launcher found no systemd user session, so the
+  agent belongs to the session that started it, and stderr said so at the
+  start. Start it again from a desktop or SSH login.
+- **`"startsAtBoot":false`.** Your user does not linger, so the service runs
+  only while you are logged in. Keep it running without a login, and start it
+  at boot:
+
+  ```bash
+  loginctl enable-linger "$USER"
+  ```
+
+- **The service fails to start.** Its output is in
+  `~/.cache/opute/host-agent/standalone/daemon.log`, and
+  `systemctl --user status opute-host-agent.service` shows its state.
+
+### `... exists and this launcher did not write it`
+
+Another unit named `opute-host-agent.service` is in
+`~/.config/systemd/user/`. The launcher only rewrites a unit it wrote. Rename
+or remove that unit, then start again.
+
 ## A change is refused
 
 ### `mutation refused: ... the bearer token is read-only on this agent`

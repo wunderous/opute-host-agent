@@ -1,0 +1,436 @@
+{
+ "cleanup": [
+  {
+   "guest": "loginctl disable-linger newcomer 2>/dev/null; systemctl stop e2e-svc-session.service 2>/dev/null; loginctl terminate-user newcomer 2>/dev/null; pkill -KILL -u newcomer 2>/dev/null; systemctl stop user@1002.service 2>/dev/null; for i in $(seq 80); do pgrep -u newcomer >/dev/null || break; sleep 0.25; done; userdel -r newcomer; rm -rf /opt/opute-e2e/guest/svc /opt/opute-e2e/node /opt/opute-e2e/m52 /tmp/node-compile-cache; true",
+   "id": "cleanService"
+  }
+ ],
+ "description": "The launcher runs a background agent as a systemd user service (m52, D68): a newcomer's 0.7.4 daemon moves into opute-host-agent.service, which outlives the newcomer's logins once they linger, serves again after a reboot with the same identity and no login, and is removed by stop. Pass: every step holds with the launcher under test.",
+ "effects": {
+  "allow": [
+   "files//home/newcomer*",
+   "files//opt/opute-e2e/node*",
+   "files//opt/opute-e2e/m52*",
+   "files//tmp/node-compile-cache*",
+   "files//var/lib/systemd/linger/newcomer",
+   "files//etc/passwd*",
+   "files//etc/group*",
+   "files//etc/shadow*",
+   "files//etc/gshadow*",
+   "files//etc/subuid*",
+   "files//etc/subgid*",
+   "system/units/e2e-svc-session*",
+   "system/unitFiles/e2e-svc-session*",
+   "processes//system.slice/e2e-svc-session* ssh",
+   "system/units/e2e-reboot*",
+   "processes//user.slice/user-1002.slice/session.scope sleep",
+   "processes//user.slice/user-1002.slice/session.scope sshd",
+   "processes//user.slice/user-1002.slice/user@1002.service/init.scope (sd-pam)",
+   "processes//user.slice/user-1002.slice/user@1002.service/init.scope systemd",
+   "processes//user.slice/user-1002.slice/user@1002.service/session.slice/dbus.service dbus-daemon",
+   "mounts//run/user/1002 tmpfs",
+   "system/units/user@1002.service",
+   "system/units/user-runtime-dir@1002.service",
+   "system/units/user-1002.slice",
+   "system/units/run-user-1002.mount",
+   "files//etc/passwd-*",
+   "files//etc/group-*",
+   "files//etc/shadow-*",
+   "files//etc/gshadow-*"
+  ],
+  "persist": [
+   "files//etc/passwd-*",
+   "files//etc/group-*",
+   "files//etc/shadow-*",
+   "files//etc/gshadow-*",
+   "files//etc/subuid*",
+   "files//etc/subgid*",
+   "system/units/user@1002.service",
+   "system/units/user-runtime-dir@1002.service",
+   "system/units/user-1002.slice"
+  ]
+ },
+ "gate": "e2e-launcher-service",
+ "id": "m52.service",
+ "inputs": {
+  "agent": "the v0.7.4 release binary, run by the published 0.7.4 launcher and then by the launcher under test, as a newcomer on port 3214; the VM's own agent keeps 3014",
+  "files": {
+   "binary": {
+    "path": "${PARITY}/e2e/release/rust-0.7.4-rc1/host-agent-linux-x64",
+    "sha256": "8536debd8dea9f5a888313c74d35bd04c01011e34dbfadb86135961eb350f3f2"
+   },
+   "e2etool": {
+    "path": "${REPO}/evidence/e2e/guest-tools/e2etool.py",
+    "sha256": "fb3d5480cc4a6b5f352ae67e0036a2b91179fdd8b4f1ccf9aa205474b2ba89fb"
+   },
+   "launcher": {
+    "path": "${PARITY}/m52/opute-host-agent-0.7.4.tgz",
+    "sha256": "9477e7f72e2ab295e0f29634cecc7c087ba2a8aa00e1f79ed6b618cf166bfad6"
+   },
+   "mcpwire": {
+    "path": "${REPO}/evidence/e2e/mcpwire.py",
+    "sha256": "ab7a4bbac670918d7ab10f31ad5f157998404c8548b5c3ec974cae7aec0ab4fc"
+   },
+   "node": {
+    "path": "${PARITY}/setup/node-v22.14.0-linux-x64.tar.xz",
+    "sha256": "69b09dba5c8dcb05c4e4273a4340db1005abeafe3927efda2bc5b249e80437ec"
+   },
+   "old": {
+    "path": "${PARITY}/m52/opute-host-agent-0.7.4.tgz",
+    "sha256": "9477e7f72e2ab295e0f29634cecc7c087ba2a8aa00e1f79ed6b618cf166bfad6"
+   }
+  },
+  "launcher": "${PARITY}/m52/opute-host-agent-0.7.4.tgz"
+ },
+ "maxMinutes": 25,
+ "requirements": [
+  {
+   "pass": [
+    {
+     "equals": 0,
+     "path": "exit",
+     "step": "old"
+    },
+    {
+     "contains": "http://127.0.0.1:3214/mcp",
+     "path": "stdout",
+     "step": "old"
+    },
+    {
+     "matches": "^0::/user\\.slice/user-1002\\.slice/session-[0-9]+\\.scope\\nnewcomer\\n",
+     "path": "stdout",
+     "step": "oldCgroup"
+    },
+    {
+     "matches": "^local-[0-9a-f]{16}$",
+     "path": "response.body.agentId",
+     "step": "health0"
+    },
+    {
+     "equals": 0,
+     "path": "exit",
+     "step": "start"
+    },
+    {
+     "contains": "it now runs as opute-host-agent.service",
+     "path": "stderr",
+     "step": "start"
+    },
+    {
+     "equals": "gone\n",
+     "path": "stdout",
+     "step": "oldGone"
+    }
+   ],
+   "requirement": "An earlier launcher's daemon moves into the service",
+   "scenario": "A 0.7.4 launcher's background daemon is a process of the newcomer's login; the launcher under test, run from a login, stops it, and the agent serves from the service",
+   "spec": "openspec/specs/launcher-service/spec.md"
+  },
+  {
+   "pass": [
+    {
+     "equals": "active\nno\nbus\n",
+     "path": "stdout",
+     "step": "session"
+    },
+    {
+     "contains": "http://127.0.0.1:3214/mcp",
+     "path": "stdout",
+     "step": "start"
+    },
+    {
+     "matches": "^0::/user\\.slice/user-1002\\.slice/user@1002\\.service/(app\\.slice/)?opute-host-agent\\.service\\nnewcomer\n$",
+     "path": "stdout",
+     "step": "cgroup"
+    },
+    {
+     "contains": "# Written by @opute/host-agent",
+     "path": "stdout",
+     "step": "files"
+    },
+    {
+     "contains": "Restart=on-failure\nWantedBy=default.target\n",
+     "path": "stdout",
+     "step": "files"
+    },
+    {
+     "equals": "service",
+     "path": "json.mode",
+     "step": "status"
+    },
+    {
+     "equals": true,
+     "path": "json.running",
+     "step": "status"
+    },
+    {
+     "equals": true,
+     "path": "json.healthy",
+     "step": "status"
+    }
+   ],
+   "requirement": "A background start runs the agent as a systemd user service",
+   "scenario": "The agent's process belongs to opute-host-agent.service under the newcomer's user manager, not to the login that ran the launcher",
+   "spec": "openspec/specs/launcher-service/spec.md"
+  },
+  {
+   "pass": [
+    {
+     "matches": "^644 newcomer /home/newcomer/.config/systemd/user/opute-host-agent.service\n700 newcomer /home/newcomer/.config/opute/launcher\n600 newcomer /home/newcomer/.config/opute/launcher/agent.env\n1\n0\n",
+     "path": "stdout",
+     "step": "files"
+    }
+   ],
+   "requirement": "The service keeps the agent's settings in a private file",
+   "scenario": "The settings file is 0600 in a 0700 directory, holds the token, and no HOME",
+   "spec": "openspec/specs/launcher-service/spec.md"
+  },
+  {
+   "pass": [
+    {
+     "contains": "loginctl enable-linger",
+     "path": "stderr",
+     "step": "start"
+    },
+    {
+     "equals": false,
+     "path": "json.startsAtBoot",
+     "step": "status"
+    },
+    {
+     "equals": "yes\n",
+     "path": "stdout",
+     "step": "linger"
+    },
+    {
+     "equals": true,
+     "path": "json.startsAtBoot",
+     "step": "statusLinger"
+    }
+   ],
+   "requirement": "Lingering stays the user's choice",
+   "scenario": "Until the newcomer lingers, the launcher names loginctl enable-linger and status says the agent does not start at boot; once the newcomer lingers, it does",
+   "spec": "openspec/specs/launcher-service/spec.md"
+  },
+  {
+   "pass": [
+    {
+     "equals": "0\nlingering\n",
+     "path": "stdout",
+     "step": "logout"
+    },
+    {
+     "equalsStep": {
+      "path": "response.body.agentId",
+      "step": "health0"
+     },
+     "path": "response.body.agentId",
+     "step": "afterLogout"
+    },
+    {
+     "equals": "0\n",
+     "path": "stdout",
+     "step": "sessionsAtBoot"
+    },
+    {
+     "equalsStep": {
+      "path": "response.body.agentId",
+      "step": "health0"
+     },
+     "path": "json.agentId",
+     "step": "afterBoot"
+    },
+    {
+     "matches": "^0::/user\\.slice/user-1002\\.slice/user@1002\\.service/(app\\.slice/)?opute-host-agent\\.service\\nnewcomer\n$",
+     "path": "stdout",
+     "step": "bootCgroup"
+    },
+    {
+     "in": [
+      false,
+      "<absent>"
+     ],
+     "path": "response.body.result.isError",
+     "step": "bootInfo"
+    },
+    {
+     "matches": ":local-[0-9a-f]{16}$",
+     "path": "response.body.result.structuredContent.uri",
+     "step": "bootInfo"
+    }
+   ],
+   "requirement": "A background start runs the agent as a systemd user service",
+   "scenario": "With every login of the newcomer closed, the agent answers with its identity; after a reboot, before anyone logs in, the service serves again with the same identity and token",
+   "spec": "openspec/specs/launcher-service/spec.md"
+  },
+  {
+   "pass": [
+    {
+     "equals": 0,
+     "path": "exit",
+     "step": "stop"
+    },
+    {
+     "contains": "stopped and removed opute-host-agent.service",
+     "path": "stderr",
+     "step": "stop"
+    },
+    {
+     "equals": "000\nnounit\nnosettings\n",
+     "path": "stdout",
+     "step": "stopped"
+    }
+   ],
+   "requirement": "Stop removes the service",
+   "scenario": "stop closes the listener and removes the unit and the settings file",
+   "spec": "openspec/specs/launcher-service/spec.md"
+  }
+ ],
+ "steps": [
+  {
+   "copy": "e2etool",
+   "id": "tool",
+   "to": "/opt/opute-e2e/guest/e2etool.py"
+  },
+  {
+   "copy": "mcpwire",
+   "id": "wire",
+   "to": "/opt/opute-e2e/guest/mcpwire.py"
+  },
+  {
+   "copy": "node",
+   "id": "nodeCopy",
+   "to": "/opt/opute-e2e/node.tar.xz"
+  },
+  {
+   "guest": "mkdir -p /opt/opute-e2e/node && tar -xJf /opt/opute-e2e/node.tar.xz -C /opt/opute-e2e/node --strip-components=1 && rm /opt/opute-e2e/node.tar.xz && /opt/opute-e2e/node/bin/node --version",
+   "id": "node"
+  },
+  {
+   "copy": "binary",
+   "id": "binaryCopy",
+   "mode": "0755",
+   "to": "/opt/opute-e2e/m52/host-agent"
+  },
+  {
+   "copy": "old",
+   "id": "oldCopy",
+   "mode": "0644",
+   "to": "/opt/opute-e2e/m52/old.tgz"
+  },
+  {
+   "copy": "launcher",
+   "id": "launcherCopy",
+   "mode": "0644",
+   "to": "/opt/opute-e2e/m52/launcher.tgz"
+  },
+  {
+   "guest": "useradd -m -s /bin/bash newcomer && install -d -m 0700 /opt/opute-e2e/guest/svc && ssh-keygen -q -t ed25519 -N '' -f /opt/opute-e2e/guest/svc/id && install -d -o newcomer -g newcomer -m 0700 /home/newcomer/.ssh && install -o newcomer -g newcomer -m 0600 /opt/opute-e2e/guest/svc/id.pub /home/newcomer/.ssh/authorized_keys && id -u newcomer",
+   "id": "user"
+  },
+  {
+   "guest": "systemd-run --unit=e2e-svc-session --collect ssh -i /opt/opute-e2e/guest/svc/id -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/opt/opute-e2e/guest/svc/known_hosts -o LogLevel=ERROR newcomer@127.0.0.1 'exec sleep 1700' && for i in $(seq 120); do [ -S /run/user/1002/bus ] && [ \"$(loginctl show-user newcomer -p State --value)\" = active ] && break; sleep 0.25; done; loginctl show-user newcomer -p State,Linger --value; test -S /run/user/1002/bus && echo bus",
+   "id": "session"
+  },
+  {
+   "guest": "ssh -i /opt/opute-e2e/guest/svc/id -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/opt/opute-e2e/guest/svc/known_hosts -o LogLevel=ERROR newcomer@127.0.0.1 'export PATH=/opt/opute-e2e/node/bin:$PATH; export OPUTE_REMOTE_AGENT_ID=\"local-$(openssl rand -hex 8)\"\nexport MCP_AUTH_TOKEN=\"${SECRET:svc}\"\nexport HOST_MCP_PORT=3214 OPUTE_HOST_AGENT_BINARY=/opt/opute-e2e/m52/host-agent\n(umask 077; export -p | grep -E '\"'\"' (OPUTE_REMOTE_AGENT_ID|MCP_AUTH_TOKEN|HOST_MCP_PORT|OPUTE_HOST_AGENT_BINARY)='\"'\"' > ~/.svc-shell)\nnpx -y --package=/opt/opute-e2e/m52/old.tgz opute-host-agent start --background --allow-mutations'",
+   "id": "old",
+   "timeout": 300
+  },
+  {
+   "guest": "pid=$(ss -ltnpH 'sport = :3214' | grep -o 'pid=[0-9]*' | head -1 | cut -d= -f2); cat /proc/$pid/cgroup; stat -c %U /proc/$pid; ss -ltnpH 'sport = :3214' | grep -o 'pid=[0-9]*' | head -1 | cut -d= -f2 > /opt/opute-e2e/guest/svc/old.pid",
+   "id": "oldCgroup"
+  },
+  {
+   "health": true,
+   "id": "health0",
+   "port": 3214
+  },
+  {
+   "guest": "ssh -i /opt/opute-e2e/guest/svc/id -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/opt/opute-e2e/guest/svc/known_hosts -o LogLevel=ERROR newcomer@127.0.0.1 'export PATH=/opt/opute-e2e/node/bin:$PATH; . ~/.svc-shell; npx -y --package=/opt/opute-e2e/m52/launcher.tgz opute-host-agent start --background --allow-mutations'",
+   "id": "start",
+   "timeout": 300
+  },
+  {
+   "confirms": [
+    "start"
+   ],
+   "guest": "kill -0 $(cat /opt/opute-e2e/guest/svc/old.pid) 2>/dev/null && echo alive || echo gone",
+   "id": "oldGone"
+  },
+  {
+   "confirms": [
+    "start"
+   ],
+   "guest": "pid=$(ss -ltnpH 'sport = :3214' | grep -o 'pid=[0-9]*' | head -1 | cut -d= -f2); cat /proc/$pid/cgroup; stat -c %U /proc/$pid",
+   "id": "cgroup"
+  },
+  {
+   "confirms": [
+    "start"
+   ],
+   "guest": "stat -c '%a %U %n' /home/newcomer/.config/systemd/user/opute-host-agent.service /home/newcomer/.config/opute/launcher /home/newcomer/.config/opute/launcher/agent.env; grep -c '^MCP_AUTH_TOKEN=' /home/newcomer/.config/opute/launcher/agent.env; grep -c '^HOME=' /home/newcomer/.config/opute/launcher/agent.env; head -1 /home/newcomer/.config/systemd/user/opute-host-agent.service; grep -E '^(Restart|WantedBy)=' /home/newcomer/.config/systemd/user/opute-host-agent.service; true",
+   "id": "files"
+  },
+  {
+   "guest": "ssh -i /opt/opute-e2e/guest/svc/id -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/opt/opute-e2e/guest/svc/known_hosts -o LogLevel=ERROR newcomer@127.0.0.1 'export PATH=/opt/opute-e2e/node/bin:$PATH; . ~/.svc-shell; npx -y --package=/opt/opute-e2e/m52/launcher.tgz opute-host-agent status'",
+   "id": "status"
+  },
+  {
+   "guest": "ssh -i /opt/opute-e2e/guest/svc/id -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/opt/opute-e2e/guest/svc/known_hosts -o LogLevel=ERROR newcomer@127.0.0.1 'export PATH=/opt/opute-e2e/node/bin:$PATH; . ~/.svc-shell; loginctl enable-linger; loginctl show-user newcomer -p Linger --value'",
+   "id": "linger"
+  },
+  {
+   "guest": "ssh -i /opt/opute-e2e/guest/svc/id -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/opt/opute-e2e/guest/svc/known_hosts -o LogLevel=ERROR newcomer@127.0.0.1 'export PATH=/opt/opute-e2e/node/bin:$PATH; . ~/.svc-shell; npx -y --package=/opt/opute-e2e/m52/launcher.tgz opute-host-agent status'",
+   "id": "statusLinger"
+  },
+  {
+   "guest": "systemctl stop e2e-svc-session.service; for i in $(seq 120); do [ \"$(loginctl list-sessions --no-legend | awk '$3 == \"newcomer\"' | wc -l)\" = 0 ] && break; sleep 0.25; done; loginctl list-sessions --no-legend | awk '$3 == \"newcomer\"' | wc -l; loginctl show-user newcomer -p State --value",
+   "id": "logout"
+  },
+  {
+   "health": true,
+   "id": "afterLogout",
+   "port": 3214
+  },
+  {
+   "id": "boot",
+   "reboot": true
+  },
+  {
+   "guest": "loginctl list-sessions --no-legend | awk '$3 == \"newcomer\"' | wc -l",
+   "id": "sessionsAtBoot"
+  },
+  {
+   "guest": "for i in $(seq 120); do curl -fsS http://127.0.0.1:3214/health && exit 0; sleep 1; done; echo no health; exit 1",
+   "id": "afterBoot",
+   "timeout": 200
+  },
+  {
+   "guest": "pid=$(ss -ltnpH 'sport = :3214' | grep -o 'pid=[0-9]*' | head -1 | cut -d= -f2); cat /proc/$pid/cgroup; stat -c %U /proc/$pid",
+   "id": "bootCgroup"
+  },
+  {
+   "arguments": {},
+   "auth": "secret:svc",
+   "id": "bootInfo",
+   "mcp": "tools/call",
+   "port": 3214,
+   "retryOn": [
+    "host_capacity_saturated"
+   ],
+   "tool": "get_host_info"
+  },
+  {
+   "guest": "ssh -i /opt/opute-e2e/guest/svc/id -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/opt/opute-e2e/guest/svc/known_hosts -o LogLevel=ERROR newcomer@127.0.0.1 'export PATH=/opt/opute-e2e/node/bin:$PATH; . ~/.svc-shell; npx -y --package=/opt/opute-e2e/m52/launcher.tgz opute-host-agent stop'",
+   "id": "stop"
+  },
+  {
+   "confirms": [
+    "stop"
+   ],
+   "guest": "curl -s -o /dev/null -w '%{http_code}\\n' http://127.0.0.1:3214/health; test -e /home/newcomer/.config/systemd/user/opute-host-agent.service && echo unit || echo nounit; test -e /home/newcomer/.config/opute/launcher/agent.env && echo settings || echo nosettings",
+   "id": "stopped"
+  }
+ ]
+}
