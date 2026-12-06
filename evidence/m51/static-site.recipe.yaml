@@ -1,0 +1,257 @@
+# m51: one owner's static page, built from a staged context and served from a K3s cluster this Host Agent already
+# runs, in a namespace of its own, at a Cloudflare hostname through its own tunnel, by one run_host_local_recipe.
+#
+# The minimal site recipe creates a guest, its cluster and registry, and then the site. Run for a second site with
+# another name, it created a whole second guest and cluster for one page (m49's axiom-k1, about 1.1 GiB of K3s for
+# 3 MiB of nginx). This recipe adds a site to the cluster the minimal site recipe made: it uses that cluster's
+# registry (NodePort 30500 on the guest) and Traefik, and owns only its namespace, the namespace of its connector,
+# and its tunnel.
+#
+# Every deploy is a new siteVersion, with its own Deployment and Service; the Ingress moves to it, and once the public
+# URL answers the previous version (retiredVersion) is deleted. Every node validates its effect, so a second run with
+# the same inputs skips every action.
+contractVersion: host-recipe.v1
+recipeId: com.opute.host-agent.static-site
+recipeVersion: 1.0.0
+execution:
+  coordinator: host-agent
+  mode: local
+compatibility:
+  requiredTools:
+    - stage_build_context
+    - inspect_host_file
+    - get_vm_info
+    - build_and_push_oci_image
+    - probe_http_endpoint
+    - apply_manifest
+    - get_cluster_resource_status
+    - configure_service_domain
+    - get_cluster_resource
+    - delete_cluster_resource
+    - opute.capability.tunneling.ensure-host-tunnel
+    - opute.capability.tunneling.probe-host-tunnel
+inputs:
+  guestUri:
+    required: true
+    description: The guest that runs the cluster and its registry (made by the minimal site recipe).
+    schema: {type: string, pattern: '^container:local:[a-z][a-z0-9-]{0,30}$'}
+  clusterUri:
+    required: true
+    description: The guest's K3s cluster.
+    schema: {type: string, pattern: '^cluster:local:[a-z][a-z0-9-]{0,30}$'}
+  namespace:
+    required: true
+    description: The site's namespace; its connector runs in <namespace>-tunnel.
+    schema: {type: string, pattern: '^[a-z][a-z0-9-]{0,40}$'}
+  hostname:
+    required: true
+    description: Public hostname; the provider creates its tunnel route and CNAME.
+    schema: {type: string, pattern: '^(axiom|e2e-[a-z0-9-]{1,40})\.opute\.io$'}
+  tunnelName:
+    required: true
+    description: Name of the site's dedicated Cloudflare tunnel.
+    schema: {type: string, pattern: '^[a-z][a-z0-9-]{0,62}$'}
+  contextDir:
+    required: true
+    description: Absolute host directory the build context is staged into, one per site version.
+    schema: {type: string, pattern: '^/.+$'}
+  contextFiles:
+    required: true
+    description: The site's build context (relative path to file content), with a Dockerfile at its root.
+    schema: {type: object, minProperties: 1, additionalProperties: {type: string}, required: [Dockerfile]}
+  contextEncoding:
+    default: utf8
+    schema: {type: string, enum: [utf8, base64]}
+  siteVersion:
+    required: true
+    description: Version of the site image; a new context needs a new version.
+    schema: {type: string, pattern: '^[a-z0-9][a-z0-9.-]{0,40}$'}
+  retiredVersion:
+    default: none
+    description: The siteVersion this deploy replaces; its Deployment and Service are deleted once the URL answers.
+    schema: {type: string, pattern: '^[a-z0-9][a-z0-9.-]{0,40}$'}
+  containerPort:
+    default: 80
+    schema: {type: integer, minimum: 1, maximum: 65535}
+  runNonce:
+    default: default
+    description: A new value starts a new run with the same inputs; it finds every effect in place and skips.
+    schema: {type: string, minLength: 1, maxLength: 128}
+plan:
+  contractVersion: host-plan.v1
+  planId: com.opute.host-agent.static-site
+  generation: 1
+  idempotencyKey: com.opute.host-agent.static-site-${vars.inputs.clusterUri}-${vars.inputs.namespace}-${vars.inputs.siteVersion}-${vars.inputs.runNonce}
+  defaults:
+    timeoutMs: 900000
+  nodes:
+    - id: context
+      action:
+        tool: stage_build_context
+        args: {destDir: '${vars.inputs.contextDir}', files: '${vars.inputs.contextFiles}',
+          fileEncoding: '${vars.inputs.contextEncoding}'}
+      validate:
+        tool: inspect_host_file
+        args: {path: '${vars.inputs.contextDir}/Dockerfile'}
+        assert:
+          - {path: /exists, op: eq, value: true}
+    # Validation only: the guest's address, which the image node pushes to.
+    - id: guest-address
+      validate:
+        tool: get_vm_info
+        args: {uri: '${vars.inputs.guestUri}', fast: true}
+        assert:
+          - {path: /ipv4/0, op: matches, value: '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$'}
+    - id: image
+      dependsOn: [context, guest-address]
+      timeoutMs: 1200000
+      action:
+        tool: build_and_push_oci_image
+        args: {contextDir: '${vars.inputs.contextDir}', insecureRegistry: true,
+          image: '${nodes.guest-address.output.ipv4.0}:30500/${vars.inputs.namespace}/${vars.inputs.siteVersion}:latest'}
+      # A repository per version: its tag list exists once that version is pushed.
+      validate:
+        tool: probe_http_endpoint
+        args: {endpoint: 'http://${nodes.guest-address.output.ipv4.0}:30500/v2/${vars.inputs.namespace}/${vars.inputs.siteVersion}/tags/list'}
+        assert:
+          - {path: /statusCode, op: eq, value: 200}
+    # Assertion values are not interpolated, so the version is in the Deployment's and the Service's names.
+    - id: workload
+      dependsOn: [image]
+      timeoutMs: 600000
+      action:
+        tool: apply_manifest
+        args:
+          uri: '${vars.inputs.clusterUri}'
+          manifest: |
+            apiVersion: v1
+            kind: Namespace
+            metadata:
+              name: ${vars.inputs.namespace}
+            ---
+            apiVersion: apps/v1
+            kind: Deployment
+            metadata:
+              name: site-${vars.inputs.siteVersion}
+              namespace: ${vars.inputs.namespace}
+            spec:
+              replicas: 1
+              selector:
+                matchLabels: {app.kubernetes.io/name: site, app.kubernetes.io/version: '${vars.inputs.siteVersion}'}
+              template:
+                metadata:
+                  labels: {app.kubernetes.io/name: site, app.kubernetes.io/version: '${vars.inputs.siteVersion}'}
+                spec:
+                  containers:
+                    - name: web
+                      image: localhost:30500/${vars.inputs.namespace}/${vars.inputs.siteVersion}:latest
+                      ports: [{name: http, containerPort: ${vars.inputs.containerPort}}]
+                      readinessProbe:
+                        httpGet: {path: /, port: http}
+                      resources:
+                        requests: {cpu: 10m, memory: 16Mi}
+                        limits: {cpu: 100m, memory: 64Mi}
+            ---
+            apiVersion: v1
+            kind: Service
+            metadata:
+              name: site-${vars.inputs.siteVersion}
+              namespace: ${vars.inputs.namespace}
+            spec:
+              selector: {app.kubernetes.io/name: site, app.kubernetes.io/version: '${vars.inputs.siteVersion}'}
+              ports: [{name: http, port: 80, targetPort: http}]
+      validate:
+        tool: get_cluster_resource_status
+        args: {uri: '${vars.inputs.clusterUri}', resourceKind: Deployment, namespace: '${vars.inputs.namespace}',
+          resourceName: 'site-${vars.inputs.siteVersion}'}
+        assert:
+          - {path: /status, op: eq, value: ready}
+        pollIntervalMs: 5000
+        timeoutMs: 300000
+    # The Ingress, named after the hostname, sends it to this version's Service with the baseline security headers
+    # (D61). The workload is always new, so this node runs again and moves the backend.
+    - id: domain
+      dependsOn: [workload]
+      action:
+        tool: configure_service_domain
+        args: {uri: '${vars.inputs.clusterUri}', namespace: '${vars.inputs.namespace}',
+          ingressName: '${vars.inputs.hostname}', ingressClass: traefik, hostname: '${vars.inputs.hostname}',
+          serviceName: 'site-${vars.inputs.siteVersion}', servicePort: 80, securityHeaders: baseline}
+      validate:
+        tool: get_cluster_resource
+        args: {uri: '${vars.inputs.clusterUri}', kind: Ingress, namespace: '${vars.inputs.namespace}',
+          resourceName: '${vars.inputs.hostname}'}
+        assert:
+          - {path: /json, op: notEmpty}
+    # The connector runs in the cluster and sends the hostname to Traefik, which routes it by the Ingress.
+    - id: tunnel
+      dependsOn: [domain]
+      timeoutMs: 600000
+      action:
+        tool: opute.capability.tunneling.ensure-host-tunnel
+        args: &tunnel
+          bindingId: '${vars.inputs.namespace}'
+          hostname: '${vars.inputs.hostname}'
+          tunnelName: '${vars.inputs.tunnelName}'
+          localTarget: 'http://traefik.kube-system.svc.cluster.local:80'
+          placement: kubernetes
+          targetUri: '${vars.inputs.clusterUri}'
+          namespace: '${vars.inputs.namespace}-tunnel'
+          name: cloudflared
+          manageHostConnector: true
+      validate:
+        tool: opute.capability.tunneling.probe-host-tunnel
+        args: *tunnel
+        assert:
+          - {path: /routed, op: eq, value: true}
+    # Validation only: the connector the tunnel node installed is running.
+    - id: connector
+      dependsOn: [tunnel]
+      validate:
+        tool: get_cluster_resource_status
+        args: {uri: '${vars.inputs.clusterUri}', resourceKind: Deployment, namespace: '${vars.inputs.namespace}-tunnel',
+          resourceName: cloudflared}
+        assert:
+          - {path: /status, op: eq, value: ready}
+        pollIntervalMs: 5000
+        timeoutMs: 300000
+    # Validation only: the public URL answers over TLS the agent verifies.
+    - id: public
+      dependsOn: [connector]
+      validate:
+        tool: probe_http_endpoint
+        args: {endpoint: 'https://${vars.inputs.hostname}/'}
+        assert:
+          - {path: /statusCode, op: eq, value: 200}
+        pollIntervalMs: 10000
+        timeoutMs: 600000
+    # The previous deploy's Deployment and Service, once the new one serves. "none" (the first deploy) is missing,
+    # so both nodes are satisfied without a delete.
+    - id: retire-workload
+      dependsOn: [public]
+      action:
+        tool: delete_cluster_resource
+        args: {uri: '${vars.inputs.clusterUri}', kind: Deployment, namespace: '${vars.inputs.namespace}',
+          resourceName: 'site-${vars.inputs.retiredVersion}'}
+      validate:
+        tool: get_cluster_resource_status
+        args: {uri: '${vars.inputs.clusterUri}', resourceKind: Deployment, namespace: '${vars.inputs.namespace}',
+          resourceName: 'site-${vars.inputs.retiredVersion}'}
+        assert:
+          - {path: /status, op: eq, value: missing}
+        pollIntervalMs: 5000
+        timeoutMs: 120000
+    - id: retire-service
+      dependsOn: [public]
+      action:
+        tool: delete_cluster_resource
+        args: {uri: '${vars.inputs.clusterUri}', kind: Service, namespace: '${vars.inputs.namespace}',
+          resourceName: 'site-${vars.inputs.retiredVersion}'}
+      validate:
+        tool: get_cluster_resource_status
+        args: {uri: '${vars.inputs.clusterUri}', resourceKind: Service, namespace: '${vars.inputs.namespace}',
+          resourceName: 'site-${vars.inputs.retiredVersion}'}
+        assert:
+          - {path: /status, op: eq, value: missing}
+        pollIntervalMs: 5000
+        timeoutMs: 120000

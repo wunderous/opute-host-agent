@@ -369,7 +369,8 @@ class Format(unittest.TestCase):
     def test_e2e1_journeys_are_the_generator_output(self):
         sys.path.insert(0, str(E2E / "journeys"))
         import make_e2e1
-        if not Path(make_e2e1.CANDIDATE.replace("${PARITY}", str(make_e2e1.PARITY))).exists():
+        pinned = [make_e2e1.CANDIDATE, make_e2e1.CANDIDATE_NEXT + "/host-agent-linux-x64.gz"]
+        if not all(Path(p.replace("${PARITY}", str(make_e2e1.PARITY))).exists() for p in pinned):
             self.skipTest("the journeys' pinned inputs live under .parity/ (absent on CI)")
         for name, text in make_e2e1.render().items():
             self.assertEqual((E2E / "journeys" / name).read_text(), text, f"{name}: rerun make_e2e1.py")
