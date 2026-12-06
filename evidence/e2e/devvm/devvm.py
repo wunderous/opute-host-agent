@@ -78,6 +78,10 @@ HOST_KEY_ALIAS = "opute-parity-t2-golden"
 # status. None carries a secret: the env file is copied in, never echoed.
 PROVISION = [
     "incus admin waitready --timeout=180",
+    # m51: the login banner's release-upgrade check (check-new-release) runs on the first SSH login after a restore,
+    # once its daily stamp is stale, calls Ubuntu over HTTPS and so loads the kernel's tls module: a restore then
+    # differed from the baseline by modules/tls (m30-before, m51-before). The VM never upgrades its release.
+    "sed -i 's/^Prompt=.*/Prompt=never/' /etc/update-manager/release-upgrades",
     # The 100 GiB overlay: grow the root partition and filesystem into it.
     "dev=$(findmnt -no SOURCE /) && disk=/dev/$(lsblk -no PKNAME \"$dev\") && "
     "part=$(cat /sys/class/block/$(basename \"$dev\")/partition) && "

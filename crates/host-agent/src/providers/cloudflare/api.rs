@@ -161,6 +161,26 @@ pub(super) fn refuse_reserved_ingress(rules: &[IngressRule]) -> Result<(), Strin
     Ok(())
 }
 
+/// D67: whether removing a tunnel deletes a hostname's CNAME with this
+/// content. Only a CNAME that points at that tunnel is deleted; when the tunnel
+/// is already gone (`tunnel_id` None), a CNAME that points at a tunnel which
+/// no longer exists is deleted too. A CNAME to another tunnel or to any other
+/// target stays.
+pub(super) fn cname_is_unpublished(
+    content: &str,
+    tunnel_id: Option<&str>,
+    target_exists: bool,
+) -> bool {
+    let target = parse_tunnel_id_from_cname(content);
+    if target.is_empty() {
+        return false;
+    }
+    match tunnel_id {
+        Some(id) => target == id.to_lowercase(),
+        None => !target_exists,
+    }
+}
+
 fn parse_tunnel_id_from_cname(content: &str) -> String {
     let lowered = content.trim().to_lowercase();
     let trimmed = lowered.strip_suffix('.').unwrap_or(&lowered);
@@ -282,11 +302,19 @@ pub(super) fn unpublish_dedicated_tunnel(args: &Args) -> Result<(), String> {
         let Some(record) = find_hostname_cname(&token, &zone, hostname)? else {
             continue;
         };
+        // D67: a CNAME that a later ensure moved to another tunnel, or that
+        // points anywhere else, is not this tunnel's to delete.
         let target_id = parse_tunnel_id_from_cname(&record.content);
-        if !target_id.is_empty() {
-            if let Some(target) = get_tunnel(&token, &account, &target_id)? {
-                refuse_reserved_ingress(&tunnel_ingress(&token, &account, &target.id)?)?;
-            }
+        let target_exists = match (&tunnel, target_id.is_empty()) {
+            (None, false) => get_tunnel(&token, &account, &target_id)?.is_some(),
+            _ => true,
+        };
+        if !cname_is_unpublished(
+            &record.content,
+            tunnel.as_ref().map(|t| t.id.as_str()),
+            target_exists,
+        ) {
+            continue;
         }
         delete(
             &token,

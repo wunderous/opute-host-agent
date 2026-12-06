@@ -33,8 +33,10 @@ INPUTS = REPO / "evidence/e2e/journeys/inputs"
 MINIMAL = REPO / "evidence/m49/minimal-site.recipe.yaml"  # m49: the m46 recipe with axiom.opute.io and the guest's memory as an input
 DOCS = REPO / "evidence/m34/opute-io-site.recipe.yaml"
 CLUSTER = "minimal-k1"
-AXIOM = e2elib.PARITY / "axiom-site"  # the owner's axiom.opute.io page, on its own guest (2026-12-05)
-AXIOM_CLUSTER = "axiom-k1"
+AXIOM = e2elib.PARITY / "axiom-site"  # the owner's axiom.opute.io page (2026-12-05)
+STATIC = REPO / "evidence/m51/static-site.recipe.yaml"  # m51: a page in a namespace of the minimal site's cluster
+AXIOM_NAMESPACE = "axiom"
+AXIOM_TUNNEL = "site-axiom-opute-io"
 IMAGE = "ghcr.io/wunderous/host-agent-www"
 DEPLOYED = e2elib.DEV / "site-deployed.json"
 TASKS = {"io.modelcontextprotocol/clientCapabilities": {"extensions": {"io.modelcontextprotocol/tasks": {}}}}
@@ -209,8 +211,29 @@ def minimal_site():
     return static_site("minimal.opute.io", CLUSTER, CONFIG / "context")
 
 
+def page_version(root):
+    """The page's files and its version, the hash of their content: an edited page deploys."""
+    files = {str(p.relative_to(root)): p.read_text() for p in sorted(root.rglob("*")) if p.is_file()}
+    return files, "p" + hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()[:12]
+
+
 def axiom_site():
-    return static_site("axiom.opute.io", AXIOM_CLUSTER, AXIOM / "context", "2GiB")
+    """The owner's axiom.opute.io page in namespace axiom of the minimal site's cluster (m51), not a guest of its own."""
+    source = f"{GUEST_CONFIG}/static-site.recipe.yaml"
+    push(source, STATIC.read_text())
+    files, version = page_version(AXIOM / "context")
+    uri = f"cluster:local:{CLUSTER}"
+    # before the first deploy the namespace does not exist, and the list is empty or an error
+    listed = raw("tools/call", {"name": "list_deployments", "arguments": {"uri": uri, "namespace": AXIOM_NAMESPACE}})
+    deployments = ((listed.get("result") or {}).get("structuredContent") or {}).get("deployments") or []
+    served = [d["name"].removeprefix("site-") for d in deployments
+              if d["name"].startswith("site-") and d["name"] != f"site-{version}"]
+    return run_recipe("axiom.opute.io", source, {
+        "guestUri": f"container:local:{CLUSTER}", "clusterUri": uri, "namespace": AXIOM_NAMESPACE,
+        "hostname": "axiom.opute.io", "tunnelName": AXIOM_TUNNEL,
+        "contextDir": f"/home/opute/.opute/build-contexts/{CLUSTER}-{AXIOM_NAMESPACE}-{version}",
+        "contextFiles": files, "siteVersion": version, "retiredVersion": served[0] if served else "none",
+        "runNonce": f"restore-{time.time_ns()}"}, 20)
 
 
 def docs_site(digest, sha):

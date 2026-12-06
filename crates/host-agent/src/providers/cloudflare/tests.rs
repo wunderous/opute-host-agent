@@ -147,6 +147,39 @@ fn a_tunnel_cname_keeps_the_apex_mail_records() {
     assert_eq!(replaced, ["old", "v4", "v6"]);
 }
 
+/// D67: removing a tunnel deletes a hostname's CNAME only when it points at
+/// that tunnel, so a hostname a later ensure moved to another tunnel keeps
+/// serving.
+#[test]
+fn a_teardown_deletes_only_its_own_tunnel_cname() {
+    let own = "1a2b-own";
+    assert!(api::cname_is_unpublished(
+        "1A2B-own.cfargotunnel.com.",
+        Some(own),
+        true
+    ));
+    // Moved to another tunnel, or pointing anywhere else: kept.
+    assert!(!api::cname_is_unpublished(
+        "9z9z-other.cfargotunnel.com",
+        Some(own),
+        true
+    ));
+    assert!(!api::cname_is_unpublished("example.net", Some(own), true));
+    // The tunnel is already gone: a CNAME to a tunnel that no longer exists
+    // is deleted, one to a tunnel that exists, or to another target, stays.
+    assert!(api::cname_is_unpublished(
+        "1a2b-own.cfargotunnel.com",
+        None,
+        false
+    ));
+    assert!(!api::cname_is_unpublished(
+        "9z9z-other.cfargotunnel.com",
+        None,
+        true
+    ));
+    assert!(!api::cname_is_unpublished("example.net", None, false));
+}
+
 /// The typed refusal's code, or None when the call was not refused that way.
 fn refusal_code(result: Result<(), String>) -> Option<String> {
     let error = result.err()?;
