@@ -61,3 +61,21 @@ The same restore error is in `m30-before`.
 2. the old tunnel `axiom-opute-io` and its connector in `axiom-k1` are removed, and the CNAME stays;
 3. `delete_vm` deletes `axiom-k1`;
 4. every site answers.
+
+## Release
+
+- **GitHub.** Release [`v0.7.4`](https://github.com/wunderous/opute-host-agent/releases/tag/v0.7.4) targets `2cb69c7a0`
+  and carries the candidate's 9 files.
+- **host-agents.** [#70](https://github.com/wunderous/host-agents/pull/70) pins them in `release/v0.7.4.json`, tag
+  `v0.7.4` on its merge `25ddc4a`; Publish run 47606975384 passed its canary first time; npm `latest` is 0.7.4; MCP
+  Registry run 47607292606 marks 0.7.4 latest. [#71](https://github.com/wunderous/host-agents/pull/71) promotes the site
+  catalog (merge `0f9b754`, site image run 47607433072).
+- **Site VM.** Rebuilt on 0.7.4 (the 0.7.2 VM is kept in `.parity/retired/site-vm-0.7.2`), the sites down from
+  04:18:02 to 04:24:05 UTC: `site-restore.py --sha 0f9b754…` brought minimal.opute.io up in `minimal-k1`, axiom.opute.io
+  in namespace `axiom` of the same cluster by the static site recipe (tunnel `site-axiom-opute-io`), and www.opute.io
+  and opute.io; all four answered 200 and the apex mail records were unchanged.
+- **The move.** `axiom-move.py` then found the axiom site in place (every node satisfied), removed the old tunnel
+  `axiom-opute-io` (`deleted: true`; its connector had gone with the 0.7.2 VM), and the CNAME stayed on the new tunnel
+  (D67 in production): axiom.opute.io answered 200 with the D61 headers. `axiom-k1` does not exist on the rebuilt VM.
+- **After.** By the agent's read tools: one guest (`minimal-k1`); the old tunnel is gone and the new one routed; the
+  site VM uses 1.38 GB of memory (about 2.1 GB with `axiom-k1`), 6.9 GB available.

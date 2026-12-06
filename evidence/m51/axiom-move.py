@@ -6,10 +6,11 @@ Host Agent commands only (the owner's rule, 2026-12-06).
 
 Needs the site VM on 0.7.4 or later (D67): the old tunnel's removal must keep the CNAME the new tunnel took.
 
-1. The static site recipe serves the page from minimal-k1 and points axiom.opute.io at its own new tunnel. Both
-   clusters serve the same page while the CNAME moves.
-2. The old tunnel axiom-opute-io is removed with its connector in axiom-k1; the CNAME, now the new tunnel's, stays.
-3. The guest axiom-k1 is deleted.
+1. The static site recipe serves the page from minimal-k1 and points axiom.opute.io at its own new tunnel (on a site
+   VM rebuilt on 0.7.4, site-restore.py has already done this and the run finds it in place).
+2. The old tunnel axiom-opute-io is removed with its connector, if axiom-k1 still runs it; the CNAME, now the new
+   tunnel's, stays (D67).
+3. The guest axiom-k1 is deleted, if it exists.
 4. Every site answers.
 """
 import json
@@ -49,8 +50,14 @@ def main():
         if status == 200:
             break
         time.sleep(10)
-    sitelib.task("delete_vm", {"uri": f"container:local:{OLD_GUEST}"}, timeout=600)
-    print(f"{OLD_GUEST} deleted", flush=True)
+    # A site VM rebuilt on 0.7.4 never had the guest; only the old tunnel was left in Cloudflare.
+    found = sitelib.raw("tools/call", {"name": "get_vm_info", "arguments": {"uri": f"container:local:{OLD_GUEST}",
+                                                                            "fast": True}})
+    if (found.get("result") or {}).get("isError") or "error" in found:
+        print(f"{OLD_GUEST} does not exist on this site VM", flush=True)
+    else:
+        sitelib.task("delete_vm", {"uri": f"container:local:{OLD_GUEST}"}, timeout=600)
+        print(f"{OLD_GUEST} deleted", flush=True)
     sitelib.check_sites(mail)
 
 
