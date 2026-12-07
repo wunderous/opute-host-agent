@@ -102,7 +102,8 @@
   "restore-late-providers",
   "rerun-after-partial-run",
   "launcher-version",
-  "tunnel-teardown-own-cname"
+  "tunnel-teardown-own-cname",
+  "launcher-service"
  ],
  "reviewedModifications": {
   "note": "Each MODIFIED delta of a requirement that existed before m36, diffed by hand against that earlier text. A modification not listed here fails the check: an older delta can revert a decision archived after it was written (m36 finding A2, the rollback window).",
@@ -319,6 +320,42 @@
    "Status names the launcher and agent versions": [
     "wunderous/host-agents npm/local-host-agent/index.test.js (npm test, its CI): 'background daemon start/status/stop owns its listener and strips platform credentials', 'status names the launcher version when no daemon runs'",
     "repo:evidence/d66/packed-launcher.txt: status with no daemon and after start --background"
+   ]
+  },
+  "launcher-service": {
+   "A background start runs the agent as a systemd user service": [
+    "wunderous/host-agents npm/local-host-agent/index.test.js (npm test, its CI): 'background start runs the agent as a user service with a private settings file', 'a runtime directory of its own gets a unit and settings file of its own', 'background start refuses a unit of the same name it did not write', 'a service that never answers health is removed'",
+    "repo:evidence/e2e/journeys/m52.service.json: gate e2e-launcher-service, the agent runs under user@.service, outlives the newcomer's logins, and serves after a reboot with the same identity"
+   ],
+   "The service keeps the agent's settings in a private file": [
+    "wunderous/host-agents npm/local-host-agent/index.test.js (npm test, its CI): 'background start runs the agent as a user service with a private settings file', 'a setting with a line break is refused before anything is written'",
+    "repo:evidence/e2e/journeys/m52.service.json: gate e2e-launcher-service, the settings file is 0600 in a 0700 directory, with the token and no HOME"
+   ],
+   "Starting again changes only what changed": [
+    "wunderous/host-agents npm/local-host-agent/index.test.js (npm test, its CI): 'background start runs the agent as a user service with a private settings file' (an unchanged start restarts nothing; a rotated token restarts the service)"
+   ],
+   "An earlier launcher's daemon moves into the service": [
+    "wunderous/host-agents npm/local-host-agent/index.test.js (npm test, its CI): 'background start moves a daemon an earlier launcher started into the service'",
+    "repo:evidence/e2e/journeys/m52.service.json: gate e2e-launcher-service, a published 0.7.4 launcher's daemon moves into the service"
+   ],
+   "Lingering stays the user's choice": [
+    "wunderous/host-agents npm/local-host-agent/index.test.js (npm test, its CI): 'a runtime directory of its own gets a unit and settings file of its own' (the hint, no linger call)",
+    "repo:evidence/e2e/journeys/m52.service.json: gate e2e-launcher-service, the hint before the newcomer lingers, startsAtBoot after"
+   ],
+   "Without a user manager the launcher starts a process and says so": [
+    "wunderous/host-agents npm/local-host-agent/index.test.js (npm test, its CI): 'background daemon start/status/stop owns its listener and strips platform credentials'"
+   ],
+   "Stop removes the service": [
+    "wunderous/host-agents npm/local-host-agent/index.test.js (npm test, its CI): 'background start runs the agent as a user service with a private settings file', 'a runtime directory of its own gets a unit and settings file of its own'",
+    "repo:evidence/e2e/journeys/m52.service.json: gate e2e-launcher-service, stop closes the listener and removes the unit and the settings file"
+   ],
+   "Status names how the agent runs": [
+    "wunderous/host-agents npm/local-host-agent/index.test.js (npm test, its CI): 'background start runs the agent as a user service with a private settings file', 'background daemon start/status/stop owns its listener and strips platform credentials'",
+    "repo:evidence/e2e/journeys/m52.service.json: gate e2e-launcher-service, status reports mode service and startsAtBoot"
+   ],
+   "A second agent keeps its instance apart": [
+    "wunderous/host-agents npm/local-host-agent/index.test.js (npm test, its CI): 'background start runs the agent as a user service with a private settings file'",
+    "wunderous/host-agents `make check-site` (local read-only canary, run beside the owner's native agent in m52)"
    ]
   }
  }

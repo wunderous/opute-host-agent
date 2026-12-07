@@ -188,10 +188,39 @@ def boot(disk: Path) -> None:
         time.sleep(2)
     else:
         raise RuntimeError("dev VM ssh did not come up")
-    # As the T2 twins do: let boot finish (and fsckd leave) before anything is observed.
+    settle()
+
+
+def settle() -> None:
+    """As the T2 twins do: let boot finish (and fsckd leave) before anything is observed."""
     guest("systemctl is-system-running --wait >/dev/null 2>&1; "
           "timeout 180 sh -c 'while systemctl is-active --quiet systemd-fsckd.service; do sleep 1; done'; "
           "incus admin waitready --timeout=180", timeout=400)
+
+
+def boot_id() -> str:
+    return guest("cat /proc/sys/kernel/random/boot_id", check=True, timeout=30).stdout.strip()
+
+
+def reboot() -> dict:
+    """Reboot the guest from inside, as its owner would (D68 journeys: what runs again after a boot); qemu keeps
+    running on the same overlay. Returns once SSH answers with a new boot id and the boot has settled."""
+    before = boot_id()
+    guest("systemd-run --on-active=2 --unit=e2e-reboot /usr/bin/systemctl reboot", check=True, timeout=30)
+    deadline = time.monotonic() + 300
+    after = before
+    while time.monotonic() < deadline:
+        if not pid():
+            raise RuntimeError("qemu exited during the reboot; see qemu.log and serial.log")
+        done = subprocess.run(ssh_base() + ["cat /proc/sys/kernel/random/boot_id"], capture_output=True, text=True)
+        after = done.stdout.strip() if done.returncode == 0 else before
+        if after and after != before:
+            break
+        time.sleep(2)
+    else:
+        raise RuntimeError("the dev VM did not come back from its reboot")
+    settle()
+    return {"bootIdBefore": before, "bootIdAfter": after}
 
 
 def shutdown() -> None:
