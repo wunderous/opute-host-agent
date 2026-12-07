@@ -207,7 +207,7 @@ def setup() -> dict:
             a("acl", "stdout", equals=f"user:{UID}:rw\n"), a("aclAgain", "stdout", equals=f"user:{UID}:rw\n"),
             a("agentGroup", "stdout", equals="0\n"),
             a("podman", "stdout", equals="/usr/bin/podman\n"),
-            res("builder", "isError", equals=False), res("builder", "structuredContent.builder", equals="podman"),
+            res("builder", "isError", equals=False), res("builder", "structuredContent.path", equals="/usr/bin/podman"),
             a("podmanAgain", "stdout", equals="/usr/bin/podman\n"),
             res("sandbox", "isError", equals=False),
             res("sandbox", "structuredContent.uri", matches=":local:sandbox$"),
@@ -227,7 +227,10 @@ def setup() -> dict:
         f"loginctl terminate-user {U} 2>/dev/null; pkill -KILL -u {U} 2>/dev/null; "
         f"systemctl stop user@{UID}.service 2>/dev/null; for i in $(seq 80); do pgrep -u {U} >/dev/null || "
         f"break; sleep 0.25; done; userdel -r {U}; rm -rf {QS} {NODE} {KIT} /tmp/node-compile-cache "
-        f"/var/tmp/sudo-lecture /var/lib/sudo/lectured/{U}; " + e4.PODMAN_CLEANUP + "true")}]
+        f"/var/tmp/sudo-lecture /var/lib/sudo/lectured/{U}; "
+        # the snapshot's VM image, which create_vm unpacked into the default pool
+        "incus storage volume list default -f csv | awk -F, '$1==\"image\"{print $2}' | "
+        "xargs -r -I{} incus storage volume delete default image/{}; " + e4.PODMAN_CLEANUP + "true")}]
     dbus = f"processes//user.slice/user-{UID}.slice/user@{UID}.service/session.slice/dbus.service dbus-daemon"
     # the held login (its sshd and sleep) and the user manager it starts
     session = [*(f"processes//user.slice/user-{UID}.slice/{p}" for p in (
@@ -236,21 +239,22 @@ def setup() -> dict:
                f"mounts//run/user/{UID} tmpfs",
                f"system/units/user@{UID}.service", f"system/units/user-runtime-dir@{UID}.service",
                f"system/units/user-{UID}.slice", f"system/units/run-user-{UID}.mount"]
+    # what installing podman changes, without the agent user (opute, 1001) state of the OCI journeys
+    podman = [e for e in e4.PODMAN_EFFECTS if "1001" not in e and "/home/opute/" not in e and not e.startswith("opute/")]
     allow = [f"files/{H}*", f"files/{NODE}*", f"files/{KIT}*", "files//tmp/node-compile-cache*",
-             f"files//var/lib/systemd/linger/{U}", f"files//var/lib/sudo/lectured/{U}",
+             f"files//var/lib/systemd/linger/{U}",
              *(f"files//etc/{f}*" for f in ("passwd", "group", "shadow", "gshadow", "subuid", "subgid")),
              "linger", "system/units/e2e-setup-session*", "system/unitFiles/e2e-setup-session*",
              "processes//system.slice/e2e-setup-session* ssh",
-             "incus/instances/sandbox", "incus/volumes/default/virtual-machine/sandbox",
-             "incus/profiles/default/used_by", "incus/networks/incusbr0/used_by", "incus/storage/default/used_by",
-             "files//var/lib/incus/virtual-machines-bitmaps",
-             *session, *e4.PODMAN_EFFECTS, *e4.STACK_REINSTALL, *e4.APT_STATE, *e4.VM_KERNEL,
-             f"files//tmp/containers-user-{UID}*", f"files//tmp/podman-run-{UID}*"]
+             "incus/storage/default/used_by", "files//var/lib/incus/virtual-machines-bitmaps", e4.VM_IMAGE_VOLUME,
+             *session, *podman, *e4.STACK_REINSTALL, *e4.APT_STATE, *e4.VM_KERNEL,
+             # rootless podman, which ensure_oci_builder runs as the newcomer: its pause scope and overlayfs
+             f"processes//user.slice/user-{UID}.slice/user@{UID}.service/user.slice/podman-pause-*", "modules/overlay"]
     persist = [*(f"files//etc/{f}-*" for f in ("passwd", "group", "shadow", "gshadow")),
                *(f"files//etc/{f}*" for f in ("subuid", "subgid")),
                f"system/units/user@{UID}.service", f"system/units/user-runtime-dir@{UID}.service",
                f"system/units/user-{UID}.slice", "files//var/lib/incus/virtual-machines-bitmaps",
-               "incus/storage/default/used_by",
+               "modules/overlay",
                *e4.STACK_REINSTALL, *e4.APT_STATE, *e4.VM_KERNEL]
     files = {**base.TOOL_FILES, "node": inp("${PARITY}/setup/node-v22.14.0-linux-x64.tar.xz"),
              "binary": inp(BINARY), "launcher": inp(LAUNCHER)}
@@ -262,6 +266,7 @@ def setup() -> dict:
         "or sudoers change. Pass: every step holds with the launcher and agent under test.",
         reqs, steps, cleanup, allow=allow, persist=persist, minutes=28,
         optional={dbus: "the user's bus starts on demand from a login",
+                  "system/units/packagekit.service": "PackageKit, which apt's hook starts, exits on its own idle timer",
                   **e4.APT_OPTIONAL, **e4.PODMAN_OPTIONAL},
         inputs={"agent": "the agent binary under test, run by the launcher under test as a lingering newcomer's "
                          "service on port 3214; the VM's own agent keeps 3014",

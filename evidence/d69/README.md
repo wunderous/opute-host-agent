@@ -44,3 +44,33 @@ when Incus restarts or the host reboots, and by then the manager has the group.
   - The ACL encoding test (`socket_acl_with_user`, the bytes `setfacl -m u:UID:rw` writes for a 0660 socket) has no
     0.7.4 counterpart to fail on; the journey's `acl` step reads the entry back from the kernel.
   - Agent: 478 tests pass. Launcher: 31 pass. The root refusal runs under `unshare -r`.
+- **Failing first: run `m53-before`.** Journey `m53.setup` with the published 0.7.5 launcher and the v0.7.4
+  binary, on a draft of the journey:
+  - `install_virtualization_stack` and `ensure_oci_builder` were refused by `sudo -n` with no remedy;
+  - the socket refusal said to run `install_virtualization_stack` or `usermod`, then log in again;
+  - `setup` printed the usage and exited 1, so the newcomer never got Incus access, and every VM step failed.
+
+  The draft's other failures were the journey's own (an unconfirmed `builder` step, the held login's processes).
+  The run's opening restore also differed from the baseline by Ubuntu's release-upgrade stamp alone, which the
+  login banner rewrites once the snapshot's daily stamp is stale; restores now ignore that file (`devvm.py`
+  `RESTORE_VOLATILE`, with a harness test).
+- **Gate `e2e-setup`, run `m53-r3`.** It used candidate `rust-0.8.0-rc1` (commit `901cc3ab2`) and the packed 0.8.0
+  launcher of host-agents `150e8b0` (the tarball that ships). The newcomer is in the `sudo` group, with sudo that
+  asks for a password, and lingers. Their service agent was refused with the remedy:
+  - `sudo: a password is required; run `npx @opute/host-agent setup` in a terminal, …`, for both package tools;
+  - `newcomer is not in incus-admin: run `npx @opute/host-agent setup` in a terminal, …`, for `create_vm`.
+
+  `setup` in a pty took 83 s, and sudo prompted once. It printed the JSON and `restarted opute-host-agent.service`.
+  It moved the VM's Incus from 7.5.1 to 7.7 (Zabbly stable, within the pinned major, as the tool does) and
+  installed podman. Afterwards:
+  - the boot id and the held login were unchanged;
+  - the socket ACL held `user:1002:rw`;
+  - the restarted agent's process still lacked `incus-admin`, yet `create_vm` made `sandbox` RUNNING, and
+    `delete_vm` removed it;
+  - `ensure_oci_builder` found podman;
+  - `sudo -n` was still refused, and the sudoers files hashed the same;
+  - a rerun of `setup` passed in 7 s, with one entry on the socket.
+
+  `m53-r1` and `m53-r2` passed every product assertion. They failed on the journey's own declarations: a guessed
+  result field, the cached VM image volume, the overlay module, and podman's pause scope; then two persist
+  entries that the corrected cleanup no longer needed. They are retired to `.parity/retired/m53`.
