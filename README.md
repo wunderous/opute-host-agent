@@ -124,12 +124,22 @@ limits every change runs under, and the agent refuses changes without it. You
 can edit it to lower the limits. Creating it needs a systemd user session,
 which a normal desktop or SSH login has.
 
-Then try *"Install Incus and create a small Ubuntu VM called sandbox."* VM and
-cluster tools need Incus, and `install_virtualization_stack` installs it when
-the host user has the privileges to. If your user wasn't in the `incus-admin`
-group yet, the install adds it, but the running agent can't use the new group
-until it restarts, and its error says so. Log out and back in, restart the
-agent as above, and ask again.
+**5. Prepare the host for VMs.** VM, cluster and image tools need Incus and
+podman, and need you in the `incus-admin` group. Run this once, as
+yourself, in a terminal:
+
+```bash
+npx -y @opute/host-agent setup
+```
+
+`sudo` asks for your password once. `setup` installs Incus from its pinned
+repository (its package carries the QEMU its VMs run on) and podman, adds you to `incus-admin`, and restarts the
+agent so it can use Incus at once: no logout or reboot. It leaves no sudoers
+file or other standing grant, so the agent itself never needs root. Running it
+again is safe, and the agent's errors name it whenever Incus is missing or
+refuses the agent.
+
+Then try *"Create a small Ubuntu VM called sandbox."*
 
 If a step is refused, [Troubleshooting](docs/troubleshooting.md) has each
 common refusal's message and the command that fixes it.

@@ -1303,6 +1303,7 @@ fn virtualization_stack(host: &crate::tools::Host) -> Service {
                         channel: text(call.args, "incusChannel").into(),
                         version: text(call.args, "incusVersion").into(),
                         install_qemu: flag(call.args, "installQemu"),
+                        admin_user: String::new(),
                     };
                     crate::hostvirt::install_incus_stack(&env, &owner, &incus, &args).map(|v| {
                         structured_result(v, Some("Incus virtualization prerequisites installed"))
@@ -1365,6 +1366,7 @@ fn virtualization_stack(host: &crate::tools::Host) -> Service {
                                 channel: String::new(),
                                 version: String::new(),
                                 install_qemu: false,
+                                admin_user: String::new(),
                             },
                         )
                     };

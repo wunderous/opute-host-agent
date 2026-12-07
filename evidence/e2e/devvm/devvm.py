@@ -375,6 +375,17 @@ def check_base() -> None:
         raise SystemExit("refused: base.qcow2 is writable; the snapshot must stay read-only")
 
 
+# m53: Ubuntu's release-upgrade stamp, rewritten by the login banner on the first SSH login once the snapshot's
+# daily stamp is stale (m53-before: the restore differed by this file alone). Like /var/lib/update-notifier, which
+# the guest's state leaves out, it depends on the date, not on any run; the committed baseline still holds it.
+RESTORE_VOLATILE = ("files//var/lib/ubuntu-release-upgrader/",)
+
+
+def restore_diff(baseline: dict, current: dict) -> list[dict]:
+    """How a restored VM's state differs from the baseline, apart from what the date alone changes."""
+    return [d for d in state_diff(baseline, current) if not d["path"].startswith(RESTORE_VOLATILE)]
+
+
 def restore(check: bool) -> dict:
     """Discard the run overlay and boot a fresh one from the snapshot."""
     e2elib.require_lease()
@@ -387,7 +398,7 @@ def restore(check: bool) -> dict:
     if check:
         baseline = json.loads((DEV / "baseline.json").read_text())
         current = baseline_document()
-        diff = state_diff(baseline["state"], current["state"])
+        diff = restore_diff(baseline["state"], current["state"])
         out.update(equal=not diff and current["toolsList"] == baseline["toolsList"]
                    and current["health"] == baseline["health"], diff=diff,
                    toolsList=current["toolsList"] == baseline["toolsList"],

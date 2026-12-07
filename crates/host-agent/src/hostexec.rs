@@ -174,25 +174,57 @@ fn run_piped(
     (output, errors, result)
 }
 
-/// `hostexec.RunPrivilegedPackage`: `sudo -n <command> <args>`; a failure is
-/// the trimmed combined output, else the process error.
+/// `hostexec.RunPrivilegedPackage`: `sudo -n <command> <args>`, or the
+/// command itself for an agent run as root (D69); a failure is the trimmed
+/// combined output, else the process error.
 pub fn run_privileged_package(
     env: &Env,
     deadline: Instant,
     command: &str,
     args: &[&str],
 ) -> Result<(), String> {
-    let mut argv = vec!["sudo".to_string(), "-n".to_string(), command.to_string()];
-    argv.extend(args.iter().map(|a| a.to_string()));
+    let argv = privileged_argv(nix::unistd::geteuid().is_root(), command, args);
     let (output, result) = combined_output(env, &argv, Some(deadline));
     result.map_err(|err| {
         let message = String::from_utf8_lossy(&output).trim().to_string();
         if message.is_empty() {
             err
+        } else if sudo_refused(&message) {
+            format!("{message}; {SETUP_REMEDY}")
         } else {
             message
         }
     })
+}
+
+/// D69: what a user whose sudo asks for a password runs instead.
+pub const SETUP_REMEDY: &str = "run `npx @opute/host-agent setup` in a terminal, which installs \
+     this with your password; the agent needs no root after it";
+
+fn privileged_argv(root: bool, command: &str, args: &[&str]) -> Vec<String> {
+    let mut argv = if root {
+        Vec::new()
+    } else {
+        vec!["sudo".to_string(), "-n".to_string()]
+    };
+    argv.push(command.to_string());
+    argv.extend(args.iter().map(|a| a.to_string()));
+    argv
+}
+
+/// sudo's refusals of `-n`: it wants a password, or this user may not use it.
+/// Classic sudo and sudo-rs (Ubuntu 26.04's default) word them differently.
+fn sudo_refused(message: &str) -> bool {
+    let first = message.lines().next().unwrap_or_default();
+    [
+        "sudo: a password is required",
+        "sudo: a terminal is required",
+        "interactive authentication is required",
+        "is not in the sudoers file",
+        "is not allowed to run sudo",
+    ]
+    .iter()
+    .any(|refusal| first.contains(refusal))
 }
 
 /// `HostCommandRunnerContext` with a zero timeout under a caller deadline:
@@ -336,6 +368,61 @@ pub fn run_host_workload(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn fake_sudo(dir: &std::path::Path, stderr: &str) -> Env {
+        use std::os::unix::fs::PermissionsExt;
+        let fake = dir.join("sudo");
+        std::fs::write(&fake, format!("#!/bin/sh\necho '{stderr}' >&2\nexit 1\n")).unwrap();
+        std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+        Env::from_pairs([("PATH", dir.to_str().unwrap())])
+    }
+
+    /// D69: an agent run as root runs the package command itself.
+    #[test]
+    fn root_installs_without_sudo() {
+        assert_eq!(
+            privileged_argv(true, "apt-get", &["update"]),
+            ["apt-get", "update"]
+        );
+        assert_eq!(
+            privileged_argv(false, "apt-get", &["update"]),
+            ["sudo", "-n", "apt-get", "update"]
+        );
+    }
+
+    /// D69: a package step sudo refuses for want of a password names setup;
+    /// any other failure is reported as before.
+    #[test]
+    fn a_refused_package_step_names_setup() {
+        if nix::unistd::geteuid().is_root() {
+            return;
+        }
+        let deadline = Instant::now() + Duration::from_secs(10);
+        for refusal in [
+            "sudo: a password is required",
+            "sudo: a terminal is required to read the password; either use the -S option to read from standard input or configure an askpass helper",
+            "alice is not in the sudoers file.",
+            // sudo-rs
+            "sudo: interactive authentication is required",
+            "sudo-rs: interactive authentication is required",
+            "sudo: User alice is not allowed to run sudo on host.",
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            let err = run_privileged_package(&fake_sudo(dir.path(), refusal), deadline, "apt-get", &["update"])
+                .unwrap_err();
+            assert!(err.starts_with(refusal), "{err}");
+            assert!(err.contains("npx @opute/host-agent setup"), "{err}");
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let err = run_privileged_package(
+            &fake_sudo(dir.path(), "E: Unable to locate package nope"),
+            deadline,
+            "apt-get",
+            &["install", "-y", "nope"],
+        )
+        .unwrap_err();
+        assert_eq!(err, "E: Unable to locate package nope");
+    }
 
     #[test]
     fn exit_texts_follow_go() {

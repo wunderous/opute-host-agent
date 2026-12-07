@@ -37,13 +37,15 @@ const SOCKET_DENIED: &str = "You don't have the needed permissions to talk to th
 /// groups it started with.
 fn daemon_access_hint(user: &str, member: bool, process_has_group: bool) -> String {
     match (member, process_has_group) {
+        // D69: a lingering user's agent never gets the group from a new
+        // login; setup gives the running agent access to the socket.
         (true, false) => format!(
             "{user} is in incus-admin, but this agent started before that: \
-             log in again and restart the agent"
+             run `npx @opute/host-agent setup` in a terminal, which gives the running agent access"
         ),
         (false, _) => format!(
-            "{user} is not in incus-admin: install_virtualization_stack adds it, or run \
-             `sudo usermod -aG incus-admin {user}`; then log in again and restart the agent"
+            "{user} is not in incus-admin: run `npx @opute/host-agent setup` in a terminal, \
+             which installs Incus and adds {user} with your password"
         ),
         (true, true) => String::new(),
     }
@@ -261,7 +263,8 @@ impl Incus {
         let binary = self.binary.trim();
         if binary.is_empty() || look_path(&self.env, binary).is_none() {
             return Err(format!(
-                "virtualization_stack_absent: the incus virtualization stack is not installed on this host; install it with {}",
+                "virtualization_stack_absent: the incus virtualization stack is not installed on this host; install it with {}, \
+                 or run `npx @opute/host-agent setup` in a terminal",
                 "install_virtualization_stack"
             ));
         }
@@ -1139,22 +1142,45 @@ mod tests {
         let res = incus.run(&["list"], Duration::ZERO).unwrap();
         assert_eq!(res.exit_code, 1);
         assert!(
-            res.stderr.contains("log in again and restart the agent"),
+            res.stderr.contains("npx @opute/host-agent setup"),
             "{}",
             res.stderr
         );
 
+        // D69: a lingering user's agent never gets the group from a new login,
+        // so both hints name setup, which gives the running agent access.
         assert_eq!(
             daemon_access_hint("alice", true, false),
             "alice is in incus-admin, but this agent started before that: \
-             log in again and restart the agent"
+             run `npx @opute/host-agent setup` in a terminal, which gives the running agent access"
         );
         assert_eq!(
             daemon_access_hint("alice", false, false),
-            "alice is not in incus-admin: install_virtualization_stack adds it, or run \
-             `sudo usermod -aG incus-admin alice`; then log in again and restart the agent"
+            "alice is not in incus-admin: run `npx @opute/host-agent setup` in a terminal, \
+             which installs Incus and adds alice with your password"
         );
         assert_eq!(daemon_access_hint("alice", true, true), "");
+    }
+
+    /// D69: Incus missing names setup beside the tool.
+    #[test]
+    fn a_missing_stack_names_setup() {
+        let incus = Incus {
+            env: Env::from_pairs([("PATH", "/nonexistent")]),
+            binary: "/nonexistent/incus".into(),
+            instance_id: String::new(),
+            ownership_mode: String::new(),
+            agent_id: String::new(),
+            tenant_id: String::new(),
+            network_name: String::new(),
+            network_address: String::new(),
+        };
+        let Err(err) = incus.run(&["list"], Duration::ZERO) else {
+            panic!("a missing incus binary ran")
+        };
+        assert!(err.starts_with("virtualization_stack_absent: "), "{err}");
+        assert!(err.contains("install_virtualization_stack"), "{err}");
+        assert!(err.contains("npx @opute/host-agent setup"), "{err}");
     }
 
     #[test]

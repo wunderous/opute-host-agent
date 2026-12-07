@@ -347,27 +347,50 @@ spec:
 
 // --- commands (container_runtime.go, build_and_push.go) ------------------------------
 
-impl Oci {
-    /// `exec.LookPath` (`Shared.ContainerLookPath`), as a path string.
-    fn look_path(&self, name: &str) -> Option<String> {
-        crate::hostobs::look_path(&self.env, name).map(|p| p.display().to_string())
-    }
+/// `exec.LookPath` (`Shared.ContainerLookPath`), as a path string.
+fn tool_path(env: &crate::config::Env, name: &str) -> Option<String> {
+    crate::hostobs::look_path(env, name).map(|p| p.display().to_string())
+}
 
-    /// `hostexec.Run`: the run's output; a failure folds it into the error
-    /// when there is any.
-    fn run(&self, argv: &[String]) -> Result<Vec<u8>, String> {
-        let (output, result) = (self.command)(argv, None);
-        match result {
-            Ok(()) => Ok(output),
-            Err(err) => {
-                let text = String::from_utf8_lossy(&output).trim().to_string();
-                if text.is_empty() {
-                    Err(err)
-                } else {
-                    Err(format!("{err}: {text}"))
-                }
+/// `hostexec.Run`: the run's output; a failure folds it into the error
+/// when there is any.
+fn run_command(command: &Command, argv: &[String]) -> Result<Vec<u8>, String> {
+    let (output, result) = command(argv, None);
+    match result {
+        Ok(()) => Ok(output),
+        Err(err) => {
+            let text = String::from_utf8_lossy(&output).trim().to_string();
+            if text.is_empty() {
+                Err(err)
+            } else {
+                Err(format!("{err}: {text}"))
             }
         }
+    }
+}
+
+/// `podmanRuntimeAdapter.Ready`.
+fn podman_ready_with(command: &Command, path: &str) -> Result<(), String> {
+    run_command(
+        command,
+        &[
+            path.to_string(),
+            "info".into(),
+            "--format".into(),
+            "json".into(),
+        ],
+    )
+    .map(|_| ())
+    .map_err(|e| format!("Podman is not ready: {e}"))
+}
+
+impl Oci {
+    fn look_path(&self, name: &str) -> Option<String> {
+        tool_path(&self.env, name)
+    }
+
+    fn run(&self, argv: &[String]) -> Result<Vec<u8>, String> {
+        run_command(&self.command, argv)
     }
 
     /// `runStreamingCommand`: the run's output, folded into the error.
@@ -389,11 +412,8 @@ impl Oci {
         self.run(&argv)
     }
 
-    /// `podmanRuntimeAdapter.Ready`.
     fn podman_ready(&self, path: &str) -> Result<(), String> {
-        self.podman(path, &["info", "--format", "json"])
-            .map(|_| ())
-            .map_err(|e| format!("Podman is not ready: {e}"))
+        podman_ready_with(&self.command, path)
     }
 
     /// `resolveContainerRuntime`: the ready Podman adapter's path.
@@ -494,71 +514,76 @@ fn builder_result(builder: &str, path: &str, already_available: bool) -> Map<Str
 
 impl Oci {
     pub fn ensure_builder(&self, builder: &str) -> Result<Map<String, J>, String> {
-        let mut builder = builder.trim().to_lowercase();
-        if builder.is_empty() || builder == "auto" {
-            if let Some(path) = self.look_path("podman") {
-                if self.podman_ready(&path).is_ok() {
-                    return Ok(builder_result("podman", &path, true));
-                }
-            }
-            for candidate in ["buildah", "buildkitd"] {
-                if let Some(path) = self.look_path(candidate) {
-                    let name = if candidate == "buildkitd" {
-                        "buildkit"
-                    } else {
-                        candidate
-                    };
-                    return Ok(builder_result(name, &path, true));
-                }
-            }
-            builder = "podman".into();
-        }
-        if !matches!(builder.as_str(), "podman" | "buildah" | "buildkit") {
-            return Err("builder must be one of auto, podman, buildah, or buildkit".into());
-        }
-        if builder == "podman" {
-            if let Some(path) = self.look_path("podman") {
-                self.podman_ready(&path)?;
+        ensure_builder(&self.env, &self.command, builder)
+    }
+}
+
+/// `ensure_oci_builder`, over the host's tools: the builder found, else the
+/// package installed (D69: `host-agent setup` runs it as root too).
+pub fn ensure_builder(
+    env: &crate::config::Env,
+    command: &Command,
+    builder: &str,
+) -> Result<Map<String, J>, String> {
+    let mut builder = builder.trim().to_lowercase();
+    if builder.is_empty() || builder == "auto" {
+        if let Some(path) = tool_path(env, "podman") {
+            if podman_ready_with(command, &path).is_ok() {
                 return Ok(builder_result("podman", &path, true));
             }
         }
-        let command = if builder == "buildkit" {
-            "buildkitd"
-        } else {
-            builder.as_str()
-        };
-        if let Some(path) = self.look_path(command) {
-            return Ok(builder_result(&builder, &path, true));
+        for candidate in ["buildah", "buildkitd"] {
+            if let Some(path) = tool_path(env, candidate) {
+                let name = if candidate == "buildkitd" {
+                    "buildkit"
+                } else {
+                    candidate
+                };
+                return Ok(builder_result(name, &path, true));
+            }
         }
-        let package = if builder == "buildkit" {
-            "moby-buildkit"
-        } else {
-            builder.as_str()
-        };
-        if self.look_path("apt-get").is_none() {
-            return Err(format!(
+        builder = "podman".into();
+    }
+    if !matches!(builder.as_str(), "podman" | "buildah" | "buildkit") {
+        return Err("builder must be one of auto, podman, buildah, or buildkit".into());
+    }
+    if builder == "podman" {
+        if let Some(path) = tool_path(env, "podman") {
+            podman_ready_with(command, &path)?;
+            return Ok(builder_result("podman", &path, true));
+        }
+    }
+    let command = if builder == "buildkit" {
+        "buildkitd"
+    } else {
+        builder.as_str()
+    };
+    if let Some(path) = tool_path(env, command) {
+        return Ok(builder_result(&builder, &path, true));
+    }
+    let package = if builder == "buildkit" {
+        "moby-buildkit"
+    } else {
+        builder.as_str()
+    };
+    if tool_path(env, "apt-get").is_none() {
+        return Err(format!(
                 "{builder} is not installed and apt-get is unavailable; install package {} through the host OS package manager",
                 quote(package)
             ));
-        }
-        let deadline = Instant::now() + Duration::from_secs(5 * 60);
-        crate::hostexec::run_privileged_package(&self.env, deadline, "apt-get", &["update"])
-            .map_err(|e| format!("update apt package indexes: {e}"))?;
-        crate::hostexec::run_privileged_package(
-            &self.env,
-            deadline,
-            "apt-get",
-            &["install", "-y", package],
-        )
+    }
+    let deadline = Instant::now() + Duration::from_secs(5 * 60);
+    crate::hostexec::run_privileged_package(env, deadline, "apt-get", &["update"])
+        .map_err(|e| format!("update apt package indexes: {e}"))?;
+    crate::hostexec::run_privileged_package(env, deadline, "apt-get", &["install", "-y", package])
         .map_err(|e| format!("install OCI builder {builder}: {e}"))?;
-        let path = self.look_path(command).ok_or_else(|| {
+    let path = tool_path(env, command).ok_or_else(|| {
             format!(
                 "OCI builder {builder} was installed but {command} is still unavailable: exec: {}: executable file not found in $PATH",
                 quote(command)
             )
         })?;
-        Ok(builder_result(&builder, &path, false))
-    }
+    Ok(builder_result(&builder, &path, false))
 }
 
 // --- staging (stage_build_context.go) --------------------------------------------------

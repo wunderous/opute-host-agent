@@ -1,0 +1,952 @@
+{
+ "cleanup": [
+  {
+   "guest": "incus delete -f sandbox 2>/dev/null; python3 -c 'import os; os.removexattr(\"/var/lib/incus/unix.socket\", \"system.posix_acl_access\")' 2>/dev/null; loginctl disable-linger newcomer 2>/dev/null; systemctl stop e2e-setup-session.service 2>/dev/null; loginctl terminate-user newcomer 2>/dev/null; pkill -KILL -u newcomer 2>/dev/null; systemctl stop user@1002.service 2>/dev/null; for i in $(seq 80); do pgrep -u newcomer >/dev/null || break; sleep 0.25; done; userdel -r newcomer; rm -rf /opt/opute-e2e/guest/setup /opt/opute-e2e/node /opt/opute-e2e/m53 /tmp/node-compile-cache /var/tmp/sudo-lecture /var/lib/sudo/lectured/newcomer; rm -rf /home/opute/.local/share/containers /home/opute/.config/containers /home/opute/.config/cni /home/opute/.opute/build-contexts; rmdir /home/opute/.opute 2>/dev/null; if [ -f /tmp/e2e-pkgs-before ]; then dpkg -l | awk '/^ii/{print $2}' | sort > /tmp/e2e-pkgs-after; comm -13 /tmp/e2e-pkgs-before /tmp/e2e-pkgs-after | DEBIAN_FRONTEND=noninteractive xargs -r apt-get purge -y -q >/dev/null 2>&1; fi; rm -f /tmp/e2e-pkgs-before /tmp/e2e-pkgs-after; pkill -x catatonit; rm -rf /tmp/containers-user-1001 /tmp/podman-run-1001 /var/lib/containers; rm -rf /etc/containers; mkdir -p -m 0755 /etc/apparmor.d/disable; systemctl daemon-reload; systemctl stop packagekit.service boot-complete.target 2>/dev/null; systemctl reset-failed podman-restart.service 2>/dev/null; true",
+   "id": "cleanSetup"
+  }
+ ],
+ "description": "A newcomer without passwordless sudo prepares the host with one command (m53, D69): the agent's root steps are refused and name npx @opute/host-agent setup; setup, run once in a terminal with the password typed once, installs what is missing and lets the running service create a VM with no logout, reboot or sudoers change. Pass: every step holds with the launcher and agent under test.",
+ "effects": {
+  "allow": [
+   "files//home/newcomer*",
+   "files//opt/opute-e2e/node*",
+   "files//opt/opute-e2e/m53*",
+   "files//tmp/node-compile-cache*",
+   "files//var/lib/systemd/linger/newcomer",
+   "files//var/lib/sudo/lectured/newcomer",
+   "files//etc/passwd*",
+   "files//etc/group*",
+   "files//etc/shadow*",
+   "files//etc/gshadow*",
+   "files//etc/subuid*",
+   "files//etc/subgid*",
+   "linger",
+   "system/units/e2e-setup-session*",
+   "system/unitFiles/e2e-setup-session*",
+   "processes//system.slice/e2e-setup-session* ssh",
+   "incus/instances/sandbox",
+   "incus/volumes/default/virtual-machine/sandbox",
+   "incus/profiles/default/used_by",
+   "incus/networks/incusbr0/used_by",
+   "incus/storage/default/used_by",
+   "files//var/lib/incus/virtual-machines-bitmaps",
+   "processes//user.slice/user-1002.slice/user@1002.service/init.scope (sd-pam)",
+   "processes//user.slice/user-1002.slice/user@1002.service/init.scope systemd",
+   "processes//user.slice/user-1002.slice/user@1002.service/session.slice/dbus.service dbus-daemon",
+   "mounts//run/user/1002 tmpfs",
+   "system/units/user@1002.service",
+   "system/units/user-runtime-dir@1002.service",
+   "system/units/user-1002.slice",
+   "system/units/run-user-1002.mount",
+   "files//var/lib/dpkg/info/aardvark-dns.*",
+   "files//var/lib/dpkg/info/buildah.*",
+   "files//var/lib/dpkg/info/catatonit.*",
+   "files//var/lib/dpkg/info/conmon.*",
+   "files//var/lib/dpkg/info/containernetworking-plugins.*",
+   "files//var/lib/dpkg/info/crun.*",
+   "files//var/lib/dpkg/info/fuse-overlayfs.*",
+   "files//var/lib/dpkg/info/golang-github-containers-common.*",
+   "files//var/lib/dpkg/info/golang-github-containers-image.*",
+   "files//var/lib/dpkg/info/libslirp0:amd64.*",
+   "files//var/lib/dpkg/info/libsubid4:amd64.*",
+   "files//var/lib/dpkg/info/libyajl2:amd64.*",
+   "files//var/lib/dpkg/info/netavark.*",
+   "files//var/lib/dpkg/info/passt.*",
+   "files//var/lib/dpkg/info/podman.*",
+   "files//var/lib/dpkg/info/slirp4netns.*",
+   "files//var/lib/dpkg/info/uidmap.*",
+   "files//usr/bin/buildah",
+   "files//usr/bin/catatonit",
+   "files//usr/bin/conmon",
+   "files//usr/bin/crun",
+   "files//usr/bin/fuse-overlayfs",
+   "files//usr/bin/getsubids",
+   "files//usr/bin/newgidmap",
+   "files//usr/bin/newuidmap",
+   "files//usr/bin/passt",
+   "files//usr/bin/passt.avx2",
+   "files//usr/bin/pasta",
+   "files//usr/bin/pasta.avx2",
+   "files//usr/bin/podman",
+   "files//usr/bin/podmansh",
+   "files//usr/bin/qrap",
+   "files//usr/bin/slirp4netns",
+   "files//usr/lib/systemd/system/podman*",
+   "files//usr/lib/systemd/system/cni-dhcp.*",
+   "files//usr/lib/systemd/user/podman*",
+   "files//usr/lib/systemd/system-generators/podman-system-generator",
+   "files//usr/lib/systemd/user-generators/podman-user-generator",
+   "files//etc/apparmor.d/abstractions/passt",
+   "files//etc/apparmor.d/abstractions/pasta",
+   "files//etc/apparmor.d/local/usr.bin.passt",
+   "files//etc/apparmor.d/usr.bin.passt",
+   "files//etc/cni*",
+   "files//etc/containers*",
+   "files//etc/systemd/system/default.target.wants",
+   "files//etc/systemd/system/default.target.wants/podman*",
+   "files//etc/systemd/system/sockets.target.wants/podman.socket",
+   "files//etc/systemd/system/timers.target.wants",
+   "files//etc/systemd/system/timers.target.wants/podman-auto-update.timer",
+   "system/unitFiles/podman*",
+   "system/unitFiles/cni-dhcp.*",
+   "system/units/podman*",
+   "system/units/boot-complete.target",
+   "system/units/packagekit.service",
+   "files//home/opute/.local/share/containers*",
+   "files//home/opute/.config/cni*",
+   "files//var/lib/systemd/deb-systemd-helper-enabled/cni-dhcp.service.dsh-also",
+   "files//var/lib/systemd/deb-systemd-helper-enabled/cni-dhcp.socket.dsh-also",
+   "files//var/lib/systemd/deb-systemd-helper-enabled/default.target.wants",
+   "files//var/lib/systemd/deb-systemd-helper-enabled/default.target.wants/podman-auto-update.service",
+   "files//var/lib/systemd/deb-systemd-helper-enabled/default.target.wants/podman-clean-transient.service",
+   "files//var/lib/systemd/deb-systemd-helper-enabled/default.target.wants/podman-restart.service",
+   "files//var/lib/systemd/deb-systemd-helper-enabled/default.target.wants/podman.service",
+   "files//var/lib/systemd/deb-systemd-helper-enabled/podman-auto-update.service.dsh-also",
+   "files//var/lib/systemd/deb-systemd-helper-enabled/podman-auto-update.timer.dsh-also",
+   "files//var/lib/systemd/deb-systemd-helper-enabled/podman-clean-transient.service.dsh-also",
+   "files//var/lib/systemd/deb-systemd-helper-enabled/podman-restart.service.dsh-also",
+   "files//var/lib/systemd/deb-systemd-helper-enabled/podman.service.dsh-also",
+   "files//var/lib/systemd/deb-systemd-helper-enabled/podman.socket.dsh-also",
+   "files//var/lib/systemd/deb-systemd-helper-enabled/sockets.target.wants/podman.socket",
+   "files//var/lib/systemd/deb-systemd-helper-enabled/timers.target.wants/podman-auto-update.timer",
+   "files//var/lib/apt/extended_states*",
+   "files//tmp/e2e-pkgs-before",
+   "files//tmp/containers-user-1001*",
+   "files//tmp/podman-run-1001*",
+   "files//var/lib/containers*",
+   "opute/units/podman-pause-*",
+   "processes//user.slice/user-1001.slice/user@1001.service/user.slice/podman-pause-*",
+   "processes//system.slice/opute-bootstrap-mcp.service catatonit",
+   "files//opt/incus*",
+   "files//usr/lib/systemd/system/incus.service*",
+   "files//var/lib/dpkg/info/incus*",
+   "system/units/linstor-satellite.service",
+   "system/units/packagekit.service",
+   "files//var/lib/apt/lists/archive.ubuntu.com_ubuntu_dists_noble*",
+   "files//var/lib/apt/lists/security.ubuntu.com_ubuntu_dists_noble-security*",
+   "files//var/lib/apt/lists/pkgs.zabbly.com_incus_stable_dists_noble*",
+   "files//var/lib/dpkg/status*",
+   "processes//system.slice/packagekit.service packagekitd",
+   "modules/tap",
+   "modules/vhost_net",
+   "files//tmp/containers-user-1002*",
+   "files//tmp/podman-run-1002*",
+   "files//etc/passwd-*",
+   "files//etc/group-*",
+   "files//etc/shadow-*",
+   "files//etc/gshadow-*"
+  ],
+  "optional": {
+   "files//tmp/podman-run-1001*": "Podman uses a /tmp runtime directory only without XDG_RUNTIME_DIR",
+   "files//var/lib/apt/lists/archive.ubuntu.com_ubuntu_dists_noble*": "the archive's indexes depend on the mirror's state at run time",
+   "files//var/lib/apt/lists/pkgs.zabbly.com_incus_stable_dists_noble*": "the archive's indexes depend on the mirror's state at run time",
+   "files//var/lib/apt/lists/security.ubuntu.com_ubuntu_dists_noble-security*": "the archive's indexes depend on the mirror's state at run time",
+   "processes//system.slice/opute-bootstrap-mcp.service catatonit": "Podman may still have its pause process",
+   "processes//system.slice/packagekit.service packagekitd": "PackageKit exits on its own idle timer",
+   "processes//user.slice/user-1002.slice/user@1002.service/session.slice/dbus.service dbus-daemon": "the user's bus starts on demand from a login"
+  },
+  "persist": [
+   "files//etc/passwd-*",
+   "files//etc/group-*",
+   "files//etc/shadow-*",
+   "files//etc/gshadow-*",
+   "files//etc/subuid*",
+   "files//etc/subgid*",
+   "system/units/user@1002.service",
+   "system/units/user-runtime-dir@1002.service",
+   "system/units/user-1002.slice",
+   "files//var/lib/incus/virtual-machines-bitmaps",
+   "incus/storage/default/used_by",
+   "files//opt/incus*",
+   "files//usr/lib/systemd/system/incus.service*",
+   "files//var/lib/dpkg/info/incus*",
+   "system/units/linstor-satellite.service",
+   "system/units/packagekit.service",
+   "files//var/lib/apt/lists/archive.ubuntu.com_ubuntu_dists_noble*",
+   "files//var/lib/apt/lists/security.ubuntu.com_ubuntu_dists_noble-security*",
+   "files//var/lib/apt/lists/pkgs.zabbly.com_incus_stable_dists_noble*",
+   "files//var/lib/dpkg/status*",
+   "processes//system.slice/packagekit.service packagekitd",
+   "modules/tap",
+   "modules/vhost_net"
+  ]
+ },
+ "gate": "e2e-setup",
+ "id": "m53.setup",
+ "inputs": {
+  "agent": "the agent binary under test, run by the launcher under test as a lingering newcomer's service on port 3214; the VM's own agent keeps 3014",
+  "binary": "${PARITY}/e2e/release/rust-0.7.4-rc1/host-agent-linux-x64",
+  "files": {
+   "binary": {
+    "path": "${PARITY}/e2e/release/rust-0.7.4-rc1/host-agent-linux-x64",
+    "sha256": "8536debd8dea9f5a888313c74d35bd04c01011e34dbfadb86135961eb350f3f2"
+   },
+   "e2etool": {
+    "path": "${REPO}/evidence/e2e/guest-tools/e2etool.py",
+    "sha256": "fb3d5480cc4a6b5f352ae67e0036a2b91179fdd8b4f1ccf9aa205474b2ba89fb"
+   },
+   "launcher": {
+    "path": "${PARITY}/m53/opute-host-agent-0.7.5.tgz",
+    "sha256": "4f651e398e338e10dbe8aa56905308280cb6dbe2739e7902b844757e7da55fb9"
+   },
+   "mcpwire": {
+    "path": "${REPO}/evidence/e2e/mcpwire.py",
+    "sha256": "ab7a4bbac670918d7ab10f31ad5f157998404c8548b5c3ec974cae7aec0ab4fc"
+   },
+   "node": {
+    "path": "${PARITY}/setup/node-v22.14.0-linux-x64.tar.xz",
+    "sha256": "69b09dba5c8dcb05c4e4273a4340db1005abeafe3927efda2bc5b249e80437ec"
+   }
+  },
+  "launcher": "${PARITY}/m53/opute-host-agent-0.7.5.tgz"
+ },
+ "maxMinutes": 28,
+ "requirements": [
+  {
+   "pass": [
+    {
+     "equals": "1002\nnewcomer sudo\n",
+     "path": "stdout",
+     "step": "user"
+    },
+    {
+     "equals": "active\nbus\n",
+     "path": "stdout",
+     "step": "session"
+    },
+    {
+     "equals": "yes\n",
+     "path": "stdout",
+     "step": "linger"
+    },
+    {
+     "equals": "sudo: a password is required\nrc=1\n",
+     "path": "stdout",
+     "step": "sudoN"
+    },
+    {
+     "equals": 0,
+     "path": "exit",
+     "step": "start"
+    },
+    {
+     "contains": "http://127.0.0.1:3214/mcp",
+     "path": "stdout",
+     "step": "start"
+    },
+    {
+     "equals": "service",
+     "path": "json.mode",
+     "step": "status"
+    },
+    {
+     "equals": true,
+     "path": "json.healthy",
+     "step": "status"
+    },
+    {
+     "equals": 200,
+     "path": "response.status",
+     "step": "list"
+    },
+    {
+     "equals": true,
+     "path": "response.body.result.result.isError",
+     "step": "virt"
+    },
+    {
+     "matches": "sudo: a password is required.*npx @opute/host-agent setup",
+     "path": "response.body.result.result.content[0].text",
+     "step": "virt"
+    },
+    {
+     "equals": true,
+     "path": "response.body.result.result.isError",
+     "step": "builder0"
+    },
+    {
+     "matches": "sudo: a password is required.*npx @opute/host-agent setup",
+     "path": "response.body.result.result.content[0].text",
+     "step": "builder0"
+    }
+   ],
+   "requirement": "A refused package step names setup",
+   "scenario": "A lingering newcomer whose sudo asks for a password runs the agent as a service with changes allowed; install_virtualization_stack and ensure_oci_builder are refused by sudo -n, and each refusal names npx @opute/host-agent setup",
+   "spec": "openspec/specs/host-setup/spec.md"
+  },
+  {
+   "pass": [
+    {
+     "equals": true,
+     "path": "response.body.result.result.isError",
+     "step": "vm0"
+    },
+    {
+     "matches": "newcomer is not in incus-admin: run `npx @opute/host-agent setup` in a terminal",
+     "path": "response.body.result.result.content[0].text",
+     "step": "vm0"
+    }
+   ],
+   "requirement": "A refused Incus socket names the remedy",
+   "scenario": "create_vm is refused by the Incus socket, and the refusal names setup",
+   "spec": "openspec/specs/incus-access/spec.md"
+  },
+  {
+   "pass": [
+    {
+     "equals": 0,
+     "path": "exit",
+     "step": "setup"
+    },
+    {
+     "equals": "prompts=1\n",
+     "path": "stderr",
+     "step": "setup"
+    },
+    {
+     "contains": "restarted opute-host-agent.service",
+     "path": "stdout",
+     "step": "setup"
+    },
+    {
+     "contains": "\"incusAdmin\": \"newcomer\"",
+     "path": "stdout",
+     "step": "setup"
+    },
+    {
+     "equalsStep": {
+      "path": "stdout",
+      "step": "before"
+     },
+     "path": "stdout",
+     "step": "after"
+    },
+    {
+     "matches": "\nactive\nactive\n$",
+     "path": "stdout",
+     "step": "after"
+    },
+    {
+     "equals": "sudo: a password is required\nrc=1\n",
+     "path": "stdout",
+     "step": "sudoAfter"
+    },
+    {
+     "equalsStep": {
+      "path": "stdout",
+      "step": "sudoersBefore"
+     },
+     "path": "stdout",
+     "step": "sudoersAfter"
+    },
+    {
+     "equals": "service",
+     "path": "json.mode",
+     "step": "status2"
+    },
+    {
+     "equals": true,
+     "path": "json.healthy",
+     "step": "status2"
+    },
+    {
+     "equals": 0,
+     "path": "exit",
+     "step": "again"
+    },
+    {
+     "contains": "restarted opute-host-agent.service",
+     "path": "stdout",
+     "step": "again"
+    }
+   ],
+   "requirement": "The launcher's setup command uses the user's own password",
+   "scenario": "The newcomer runs npx @opute/host-agent setup in a terminal and types the password once; the agent's service restarts with no logout and no reboot (the same boot, the held login still active); afterwards sudo -n is still refused and the sudoers files are unchanged; a rerun succeeds",
+   "spec": "openspec/specs/host-setup/spec.md"
+  },
+  {
+   "pass": [
+    {
+     "matches": "^(\\S+ )*incus-admin( |\\n)",
+     "path": "stdout",
+     "step": "groups"
+    },
+    {
+     "equals": "user:1002:rw\n",
+     "path": "stdout",
+     "step": "acl"
+    },
+    {
+     "equals": "user:1002:rw\n",
+     "path": "stdout",
+     "step": "aclAgain"
+    },
+    {
+     "equals": "0\n",
+     "path": "stdout",
+     "step": "agentGroup"
+    },
+    {
+     "equals": "/usr/bin/podman\n",
+     "path": "stdout",
+     "step": "podman"
+    },
+    {
+     "equals": false,
+     "path": "response.body.result.result.isError",
+     "step": "builder"
+    },
+    {
+     "equals": false,
+     "path": "response.body.result.result.isError",
+     "step": "sandbox"
+    },
+    {
+     "matches": ":local:sandbox$",
+     "path": "response.body.result.result.structuredContent.uri",
+     "step": "sandbox"
+    },
+    {
+     "in": [
+      false,
+      "<absent>"
+     ],
+     "path": "response.body.result.isError",
+     "step": "vms"
+    },
+    {
+     "equals": "sandbox,RUNNING\n",
+     "path": "stdout",
+     "step": "sandboxState"
+    },
+    {
+     "equals": false,
+     "path": "response.body.result.result.isError",
+     "step": "deleteSandbox"
+    },
+    {
+     "equals": "0\n",
+     "path": "stdout",
+     "step": "sandboxGone"
+    },
+    {
+     "in": [
+      false,
+      "<absent>"
+     ],
+     "path": "response.body.result.isError",
+     "step": "vmsAgain"
+    }
+   ],
+   "requirement": "The agent's setup command prepares the host as root",
+   "scenario": "setup adds the newcomer to incus-admin, installs podman and gives the newcomer's uid read and write on the live Incus socket; the restarted agent still lacks the group (its user manager took its groups at boot) yet creates and deletes a VM, and finds the image builder; a rerun leaves one entry",
+   "spec": "openspec/specs/host-setup/spec.md"
+  }
+ ],
+ "steps": [
+  {
+   "copy": "e2etool",
+   "id": "tool",
+   "to": "/opt/opute-e2e/guest/e2etool.py"
+  },
+  {
+   "copy": "mcpwire",
+   "id": "wire",
+   "to": "/opt/opute-e2e/guest/mcpwire.py"
+  },
+  {
+   "copy": "node",
+   "id": "nodeCopy",
+   "to": "/opt/opute-e2e/node.tar.xz"
+  },
+  {
+   "guest": "mkdir -p /opt/opute-e2e/node && tar -xJf /opt/opute-e2e/node.tar.xz -C /opt/opute-e2e/node --strip-components=1 && rm /opt/opute-e2e/node.tar.xz && /opt/opute-e2e/node/bin/node --version",
+   "id": "node"
+  },
+  {
+   "copy": "binary",
+   "id": "binaryCopy",
+   "mode": "0755",
+   "to": "/opt/opute-e2e/m53/host-agent"
+  },
+  {
+   "copy": "launcher",
+   "id": "launcherCopy",
+   "mode": "0644",
+   "to": "/opt/opute-e2e/m53/launcher.tgz"
+  },
+  {
+   "guest": "cat > /opt/opute-e2e/m53/terminal.py <<'EOF'\nimport os, pty, select, sys\npassword = sys.stdin.readline().rstrip(\"\\n\")\npid, fd = pty.fork()\nif pid == 0:\n    os.execvp(sys.argv[1], sys.argv[1:])\nprompts, tail = 0, b\"\"\nwhile select.select([fd], [], [], 1200)[0]:\n    try:\n        data = os.read(fd, 4096)\n    except OSError:\n        break\n    if not data:\n        break\n    sys.stdout.buffer.write(data)\n    sys.stdout.flush()\n    tail = (tail + data)[-200:]\n    if b\"password for\" in tail:\n        prompts, tail = prompts + 1, b\"\"\n        os.write(fd, password.encode() + b\"\\n\")\nstatus = os.waitpid(pid, 0)[1]\nprint(f\"prompts={prompts}\", file=sys.stderr)\nsys.exit(os.waitstatus_to_exitcode(status))\nEOF\nchmod 0755 /opt/opute-e2e/m53/terminal.py && echo ok",
+   "id": "terminal"
+  },
+  {
+   "guest": "dpkg -l | awk '/^ii/{print $2}' | sort > /tmp/e2e-pkgs-before && echo recorded",
+   "id": "pkgsBefore"
+  },
+  {
+   "guest": "cat /etc/sudoers /etc/sudoers.d/* | sha256sum | cut -c1-64; ls /etc/sudoers.d | tr '\\n' ' '; echo",
+   "id": "sudoersBefore"
+  },
+  {
+   "guest": "useradd -m -s /bin/bash -G sudo newcomer && printf '%s\\n' 'newcomer:${SECRET:pw}' | chpasswd && install -d -m 0700 /opt/opute-e2e/guest/setup && ssh-keygen -q -t ed25519 -N '' -f /opt/opute-e2e/guest/setup/id && install -d -o newcomer -g newcomer -m 0700 /home/newcomer/.ssh && install -o newcomer -g newcomer -m 0600 /opt/opute-e2e/guest/setup/id.pub /home/newcomer/.ssh/authorized_keys && id -u newcomer && id -nG newcomer",
+   "id": "user"
+  },
+  {
+   "guest": "systemd-run --unit=e2e-setup-session --collect ssh -i /opt/opute-e2e/guest/setup/id -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/opt/opute-e2e/guest/setup/known_hosts -o LogLevel=ERROR newcomer@127.0.0.1 'exec sleep 1700' && for i in $(seq 120); do [ -S /run/user/1002/bus ] && [ \"$(loginctl show-user newcomer -p State --value)\" = active ] && break; sleep 0.25; done; loginctl show-user newcomer -p State --value; test -S /run/user/1002/bus && echo bus",
+   "id": "session"
+  },
+  {
+   "guest": "ssh -i /opt/opute-e2e/guest/setup/id -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/opt/opute-e2e/guest/setup/known_hosts -o LogLevel=ERROR newcomer@127.0.0.1 'export PATH=/opt/opute-e2e/node/bin:$PATH; loginctl enable-linger; loginctl show-user $USER -p Linger --value'",
+   "id": "linger"
+  },
+  {
+   "guest": "ssh -i /opt/opute-e2e/guest/setup/id -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/opt/opute-e2e/guest/setup/known_hosts -o LogLevel=ERROR newcomer@127.0.0.1 'export PATH=/opt/opute-e2e/node/bin:$PATH; sudo -n true 2>&1; echo rc=$?'",
+   "id": "sudoN"
+  },
+  {
+   "guest": "ssh -i /opt/opute-e2e/guest/setup/id -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/opt/opute-e2e/guest/setup/known_hosts -o LogLevel=ERROR newcomer@127.0.0.1 'export PATH=/opt/opute-e2e/node/bin:$PATH; export OPUTE_REMOTE_AGENT_ID=\"local-$(openssl rand -hex 8)\"\nexport MCP_AUTH_TOKEN=\"${SECRET:svc}\"\nexport HOST_MCP_PORT=3214 OPUTE_HOST_AGENT_BINARY=/opt/opute-e2e/m53/host-agent\n(umask 077; export -p | grep -E '\"'\"' (OPUTE_REMOTE_AGENT_ID|MCP_AUTH_TOKEN|HOST_MCP_PORT|OPUTE_HOST_AGENT_BINARY)='\"'\"' > ~/.setup-shell)\nnpx -y --package=/opt/opute-e2e/m53/launcher.tgz opute-host-agent start --background --allow-mutations'",
+   "id": "start",
+   "timeout": 300
+  },
+  {
+   "guest": "ssh -i /opt/opute-e2e/guest/setup/id -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/opt/opute-e2e/guest/setup/known_hosts -o LogLevel=ERROR newcomer@127.0.0.1 'export PATH=/opt/opute-e2e/node/bin:$PATH; . ~/.setup-shell; npx -y --package=/opt/opute-e2e/m53/launcher.tgz opute-host-agent status'",
+   "id": "status"
+  },
+  {
+   "health": true,
+   "id": "health0",
+   "port": 3214
+  },
+  {
+   "auth": "secret:svc",
+   "id": "list",
+   "mcp": "tools/list",
+   "port": 3214
+  },
+  {
+   "arguments": {},
+   "auth": "secret:svc",
+   "capture": {
+    "TID_virt": "response.body.result.taskId"
+   },
+   "id": "virtCall",
+   "mcp": "tools/call",
+   "meta": {
+    "io.modelcontextprotocol/clientCapabilities": {
+     "extensions": {
+      "io.modelcontextprotocol/tasks": {}
+     }
+    }
+   },
+   "port": 3214,
+   "retryOn": [
+    "host_capacity_saturated"
+   ],
+   "tool": "install_virtualization_stack"
+  },
+  {
+   "auth": "secret:svc",
+   "id": "virt",
+   "interval": 3,
+   "mcp": "tasks/get",
+   "meta": {
+    "io.modelcontextprotocol/clientCapabilities": {
+     "extensions": {
+      "io.modelcontextprotocol/tasks": {}
+     }
+    }
+   },
+   "params": {
+    "taskId": "${TID_virt}"
+   },
+   "port": 3214,
+   "timeout": 600,
+   "until": {
+    "in": [
+     "completed",
+     "failed",
+     "cancelled"
+    ],
+    "path": "response.body.result.status"
+   }
+  },
+  {
+   "arguments": {},
+   "auth": "secret:svc",
+   "capture": {
+    "TID_builder0": "response.body.result.taskId"
+   },
+   "id": "builder0Call",
+   "mcp": "tools/call",
+   "meta": {
+    "io.modelcontextprotocol/clientCapabilities": {
+     "extensions": {
+      "io.modelcontextprotocol/tasks": {}
+     }
+    }
+   },
+   "port": 3214,
+   "retryOn": [
+    "host_capacity_saturated"
+   ],
+   "tool": "ensure_oci_builder"
+  },
+  {
+   "auth": "secret:svc",
+   "id": "builder0",
+   "interval": 3,
+   "mcp": "tasks/get",
+   "meta": {
+    "io.modelcontextprotocol/clientCapabilities": {
+     "extensions": {
+      "io.modelcontextprotocol/tasks": {}
+     }
+    }
+   },
+   "params": {
+    "taskId": "${TID_builder0}"
+   },
+   "port": 3214,
+   "timeout": 600,
+   "until": {
+    "in": [
+     "completed",
+     "failed",
+     "cancelled"
+    ],
+    "path": "response.body.result.status"
+   }
+  },
+  {
+   "arguments": {
+    "cpus": 1,
+    "disk": "10GiB",
+    "image": "parity-noble-vm",
+    "memory": "1GiB",
+    "name": "sandbox"
+   },
+   "auth": "secret:svc",
+   "capture": {
+    "TID_vm0": "response.body.result.taskId"
+   },
+   "id": "vm0Call",
+   "mcp": "tools/call",
+   "meta": {
+    "io.modelcontextprotocol/clientCapabilities": {
+     "extensions": {
+      "io.modelcontextprotocol/tasks": {}
+     }
+    }
+   },
+   "port": 3214,
+   "retryOn": [
+    "host_capacity_saturated"
+   ],
+   "tool": "create_vm"
+  },
+  {
+   "auth": "secret:svc",
+   "id": "vm0",
+   "interval": 3,
+   "mcp": "tasks/get",
+   "meta": {
+    "io.modelcontextprotocol/clientCapabilities": {
+     "extensions": {
+      "io.modelcontextprotocol/tasks": {}
+     }
+    }
+   },
+   "params": {
+    "taskId": "${TID_vm0}"
+   },
+   "port": 3214,
+   "timeout": 600,
+   "until": {
+    "in": [
+     "completed",
+     "failed",
+     "cancelled"
+    ],
+    "path": "response.body.result.status"
+   }
+  },
+  {
+   "guest": "cat /proc/sys/kernel/random/boot_id; systemctl is-active e2e-setup-session.service; loginctl show-user newcomer -p State --value",
+   "id": "before"
+  },
+  {
+   "guest": "printf '%s\\n' '${SECRET:pw}' | ssh -i /opt/opute-e2e/guest/setup/id -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/opt/opute-e2e/guest/setup/known_hosts -o LogLevel=ERROR newcomer@127.0.0.1 'export PATH=/opt/opute-e2e/node/bin:$PATH; . ~/.setup-shell; python3 /opt/opute-e2e/m53/terminal.py npx -y --package=/opt/opute-e2e/m53/launcher.tgz opute-host-agent setup'",
+   "id": "setup",
+   "timeout": 1500
+  },
+  {
+   "confirms": [
+    "setup"
+   ],
+   "guest": "cat /proc/sys/kernel/random/boot_id; systemctl is-active e2e-setup-session.service; loginctl show-user newcomer -p State --value",
+   "id": "after"
+  },
+  {
+   "confirms": [
+    "setup"
+   ],
+   "guest": "id -nG newcomer",
+   "id": "groups"
+  },
+  {
+   "confirms": [
+    "setup"
+   ],
+   "guest": "python3 -c 'import os, struct\ntry: b = os.getxattr(\"/var/lib/incus/unix.socket\", \"system.posix_acl_access\")\nexcept OSError: b = b\"\"\nfor i in range(4, len(b), 8):\n    tag, perm, uid = struct.unpack(\"<HHI\", b[i:i + 8])\n    if tag == 2: print(\"user:%d:%s%s\" % (uid, \"r\" if perm & 4 else \"-\", \"w\" if perm & 2 else \"-\"))'",
+   "id": "acl"
+  },
+  {
+   "confirms": [
+    "setup"
+   ],
+   "guest": "gid=$(getent group incus-admin | cut -d: -f3); grep ^Groups: /proc/$(ss -ltnpH 'sport = :3214' | grep -o 'pid=[0-9]*' | head -1 | cut -d= -f2)/status | tr '\\t ' '\\n\\n' | grep -cx $gid",
+   "id": "agentGroup"
+  },
+  {
+   "confirms": [
+    "setup"
+   ],
+   "guest": "command -v podman",
+   "id": "podman"
+  },
+  {
+   "confirms": [
+    "setup"
+   ],
+   "guest": "ssh -i /opt/opute-e2e/guest/setup/id -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/opt/opute-e2e/guest/setup/known_hosts -o LogLevel=ERROR newcomer@127.0.0.1 'export PATH=/opt/opute-e2e/node/bin:$PATH; sudo -n true 2>&1; echo rc=$?'",
+   "id": "sudoAfter"
+  },
+  {
+   "confirms": [
+    "setup"
+   ],
+   "guest": "cat /etc/sudoers /etc/sudoers.d/* | sha256sum | cut -c1-64; ls /etc/sudoers.d | tr '\\n' ' '; echo",
+   "id": "sudoersAfter"
+  },
+  {
+   "guest": "ssh -i /opt/opute-e2e/guest/setup/id -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/opt/opute-e2e/guest/setup/known_hosts -o LogLevel=ERROR newcomer@127.0.0.1 'export PATH=/opt/opute-e2e/node/bin:$PATH; . ~/.setup-shell; npx -y --package=/opt/opute-e2e/m53/launcher.tgz opute-host-agent status'",
+   "id": "status2"
+  },
+  {
+   "auth": "secret:svc",
+   "id": "list2",
+   "mcp": "tools/list",
+   "port": 3214
+  },
+  {
+   "arguments": {},
+   "auth": "secret:svc",
+   "capture": {
+    "TID_builder": "response.body.result.taskId"
+   },
+   "id": "builderCall",
+   "mcp": "tools/call",
+   "meta": {
+    "io.modelcontextprotocol/clientCapabilities": {
+     "extensions": {
+      "io.modelcontextprotocol/tasks": {}
+     }
+    }
+   },
+   "port": 3214,
+   "retryOn": [
+    "host_capacity_saturated"
+   ],
+   "tool": "ensure_oci_builder"
+  },
+  {
+   "auth": "secret:svc",
+   "id": "builder",
+   "interval": 3,
+   "mcp": "tasks/get",
+   "meta": {
+    "io.modelcontextprotocol/clientCapabilities": {
+     "extensions": {
+      "io.modelcontextprotocol/tasks": {}
+     }
+    }
+   },
+   "params": {
+    "taskId": "${TID_builder}"
+   },
+   "port": 3214,
+   "timeout": 600,
+   "until": {
+    "in": [
+     "completed",
+     "failed",
+     "cancelled"
+    ],
+    "path": "response.body.result.status"
+   }
+  },
+  {
+   "arguments": {
+    "cpus": 1,
+    "disk": "10GiB",
+    "image": "parity-noble-vm",
+    "memory": "1GiB",
+    "name": "sandbox"
+   },
+   "auth": "secret:svc",
+   "capture": {
+    "TID_sandbox": "response.body.result.taskId"
+   },
+   "id": "sandboxCall",
+   "mcp": "tools/call",
+   "meta": {
+    "io.modelcontextprotocol/clientCapabilities": {
+     "extensions": {
+      "io.modelcontextprotocol/tasks": {}
+     }
+    }
+   },
+   "port": 3214,
+   "retryOn": [
+    "host_capacity_saturated"
+   ],
+   "tool": "create_vm"
+  },
+  {
+   "auth": "secret:svc",
+   "capture": {
+    "SBX": "response.body.result.result.structuredContent.uri"
+   },
+   "id": "sandbox",
+   "interval": 3,
+   "mcp": "tasks/get",
+   "meta": {
+    "io.modelcontextprotocol/clientCapabilities": {
+     "extensions": {
+      "io.modelcontextprotocol/tasks": {}
+     }
+    }
+   },
+   "params": {
+    "taskId": "${TID_sandbox}"
+   },
+   "port": 3214,
+   "timeout": 900,
+   "until": {
+    "in": [
+     "completed",
+     "failed",
+     "cancelled"
+    ],
+    "path": "response.body.result.status"
+   }
+  },
+  {
+   "arguments": {},
+   "auth": "secret:svc",
+   "id": "vms",
+   "mcp": "tools/call",
+   "port": 3214,
+   "retryOn": [
+    "host_capacity_saturated"
+   ],
+   "tool": "list_vms"
+  },
+  {
+   "confirms": [
+    "sandbox"
+   ],
+   "guest": "incus list sandbox -c ns -f csv",
+   "id": "sandboxState"
+  },
+  {
+   "arguments": {
+    "uri": "${SBX}"
+   },
+   "auth": "secret:svc",
+   "capture": {
+    "TID_deleteSandbox": "response.body.result.taskId"
+   },
+   "id": "deleteSandboxCall",
+   "mcp": "tools/call",
+   "meta": {
+    "io.modelcontextprotocol/clientCapabilities": {
+     "extensions": {
+      "io.modelcontextprotocol/tasks": {}
+     }
+    }
+   },
+   "port": 3214,
+   "retryOn": [
+    "host_capacity_saturated"
+   ],
+   "tool": "delete_vm"
+  },
+  {
+   "auth": "secret:svc",
+   "id": "deleteSandbox",
+   "interval": 3,
+   "mcp": "tasks/get",
+   "meta": {
+    "io.modelcontextprotocol/clientCapabilities": {
+     "extensions": {
+      "io.modelcontextprotocol/tasks": {}
+     }
+    }
+   },
+   "params": {
+    "taskId": "${TID_deleteSandbox}"
+   },
+   "port": 3214,
+   "timeout": 600,
+   "until": {
+    "in": [
+     "completed",
+     "failed",
+     "cancelled"
+    ],
+    "path": "response.body.result.status"
+   }
+  },
+  {
+   "confirms": [
+    "deleteSandbox"
+   ],
+   "guest": "incus list -c n -f csv | grep -c '^sandbox$'; true",
+   "id": "sandboxGone"
+  },
+  {
+   "guest": "printf '%s\\n' '${SECRET:pw}' | ssh -i /opt/opute-e2e/guest/setup/id -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/opt/opute-e2e/guest/setup/known_hosts -o LogLevel=ERROR newcomer@127.0.0.1 'export PATH=/opt/opute-e2e/node/bin:$PATH; . ~/.setup-shell; python3 /opt/opute-e2e/m53/terminal.py npx -y --package=/opt/opute-e2e/m53/launcher.tgz opute-host-agent setup'",
+   "id": "again",
+   "timeout": 1500
+  },
+  {
+   "confirms": [
+    "again"
+   ],
+   "guest": "python3 -c 'import os, struct\ntry: b = os.getxattr(\"/var/lib/incus/unix.socket\", \"system.posix_acl_access\")\nexcept OSError: b = b\"\"\nfor i in range(4, len(b), 8):\n    tag, perm, uid = struct.unpack(\"<HHI\", b[i:i + 8])\n    if tag == 2: print(\"user:%d:%s%s\" % (uid, \"r\" if perm & 4 else \"-\", \"w\" if perm & 2 else \"-\"))'",
+   "id": "aclAgain"
+  },
+  {
+   "auth": "secret:svc",
+   "id": "list3",
+   "mcp": "tools/list",
+   "port": 3214
+  },
+  {
+   "arguments": {},
+   "auth": "secret:svc",
+   "id": "vmsAgain",
+   "mcp": "tools/call",
+   "port": 3214,
+   "retryOn": [
+    "host_capacity_saturated"
+   ],
+   "tool": "list_vms"
+  },
+  {
+   "guest": "ssh -i /opt/opute-e2e/guest/setup/id -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/opt/opute-e2e/guest/setup/known_hosts -o LogLevel=ERROR newcomer@127.0.0.1 'export PATH=/opt/opute-e2e/node/bin:$PATH; . ~/.setup-shell; npx -y --package=/opt/opute-e2e/m53/launcher.tgz opute-host-agent stop'",
+   "id": "stop"
+  }
+ ]
+}

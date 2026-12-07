@@ -180,33 +180,57 @@ npx -y @opute/host-agent start --background --allow-mutations
 ### `virtualization_stack_absent`
 
 ```text
-Error: virtualization_stack_absent: the incus virtualization stack is not installed on this host; install it with install_virtualization_stack
+Error: virtualization_stack_absent: the incus virtualization stack is not installed on this host; install it with install_virtualization_stack, or run `npx @opute/host-agent setup` in a terminal
 ```
 
-VM and cluster tools need Incus. With changes allowed, ask your assistant to
-*"Install the virtualization stack"*: it calls
-`install_virtualization_stack`, which installs Incus when your user may
-install packages.
+VM and cluster tools need Incus. Run, as yourself, in a terminal:
+
+```bash
+npx -y @opute/host-agent setup
+```
+
+`sudo` asks for your password once; `setup` installs Incus, whose package
+carries the QEMU its VMs run on, and podman, adds you to `incus-admin`, and restarts the agent. If you have
+passwordless sudo, or the agent runs as root, the
+`install_virtualization_stack` tool installs Incus too.
 
 ### `... is not in incus-admin`
 
 ```text
-alice is not in incus-admin: install_virtualization_stack adds it, or run `sudo usermod -aG incus-admin alice`; then log in again and restart the agent
+alice is not in incus-admin: run `npx @opute/host-agent setup` in a terminal, which installs Incus and adds alice with your password
 ```
 
-or, after the install added you:
+or, when you are in the group but the agent started before you were:
 
 ```text
-alice is in incus-admin, but this agent started before that: log in again and restart the agent
+alice is in incus-admin, but this agent started before that: run `npx @opute/host-agent setup` in a terminal, which gives the running agent access
 ```
 
-A running process keeps the groups it started with. Log out and back in, then
-restart the agent:
+A running process keeps the groups it started with, and since the agent runs
+as a user service, logging out and back in doesn't give it new ones: its user
+manager keeps the groups it had at boot. `setup` gives the running agent access
+to Incus's socket at once, and restarts it:
 
 ```bash
-npx @opute/host-agent stop
-npx -y @opute/host-agent start --background --allow-mutations
+npx -y @opute/host-agent setup
 ```
+
+That access lasts until Incus next restarts or the host reboots; by then a new
+login has the group. If Incus restarts first, the agent's error names `setup`
+again, and running it again restores access.
+
+### `sudo: a password is required`
+
+```text
+... sudo: a password is required; run `npx @opute/host-agent setup` in a terminal, which installs this with your password; the agent needs no root after it
+```
+
+On Ubuntu 26.04, whose default sudo is sudo-rs, the refusal reads
+`sudo: interactive authentication is required` instead. The agent installs
+packages with `sudo -n`, which never asks for a password, so it is refused
+unless you have passwordless sudo. Don't add a sudoers rule for
+the agent: run `npx -y @opute/host-agent setup` in a terminal, which installs
+Incus and podman with your password once.
 
 ## Provider tools are missing
 

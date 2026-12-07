@@ -370,6 +370,9 @@ pub struct InstallArgs {
     pub channel: String,
     pub version: String,
     pub install_qemu: bool,
+    /// D69: the user `host-agent setup` adds to incus-admin; empty means this
+    /// process's user, as the tool has always done.
+    pub admin_user: String,
 }
 
 /// `Service.InstallIncusStack`: packages are upgraded; instances and the
@@ -453,7 +456,10 @@ pub fn install_incus_stack(
     run_privileged_package(env, deadline, "apt-get", &install)
         .map_err(|e| format!("install virtualization packages: {e}"))?;
     // The package creates incus-admin; a root agent needs no membership.
-    let user = current_user_name();
+    let user = match args.admin_user.trim() {
+        "" => current_user_name(),
+        named => named.to_string(),
+    };
     if !user.is_empty() && user != "root" {
         run_privileged_package(env, deadline, "usermod", &["-aG", "incus-admin", &user])
             .map_err(|e| format!("grant Incus admin access: {e}"))?;
@@ -603,9 +609,180 @@ pub fn uninstall_incus_stack(
     Ok(result)
 }
 
+/// The Incus daemon's local socket, as the Incus client finds it.
+fn incus_socket(env: &Env) -> std::path::PathBuf {
+    let dir = env.get("INCUS_DIR");
+    let dir = if dir.trim().is_empty() {
+        "/var/lib/incus"
+    } else {
+        dir.trim()
+    };
+    std::path::Path::new(dir).join("unix.socket")
+}
+
+/// `system.posix_acl_access` entries: (tag, permissions, id).
+const ACL_USER_OBJ: u16 = 0x01;
+const ACL_USER: u16 = 0x02;
+const ACL_GROUP_OBJ: u16 = 0x04;
+const ACL_GROUP: u16 = 0x08;
+const ACL_MASK: u16 = 0x10;
+const ACL_OTHER: u16 = 0x20;
+const ACL_UNDEFINED_ID: u32 = u32::MAX;
+
+/// The access ACL that adds read and write for `uid` to `existing` (the
+/// file's ACL, or its mode as the minimal ACL), with a mask that lets every
+/// named entry keep what it had (D69).
+pub(crate) fn socket_acl_with_user(existing: &[(u16, u16, u32)], uid: u32) -> Vec<u8> {
+    let mut entries: Vec<(u16, u16, u32)> = existing
+        .iter()
+        .copied()
+        .filter(|(tag, _, id)| !(*tag == ACL_USER && *id == uid) && *tag != ACL_MASK)
+        .collect();
+    entries.push((ACL_USER, 6, uid));
+    let mask = entries
+        .iter()
+        .filter(|(tag, _, _)| matches!(*tag, ACL_USER | ACL_GROUP_OBJ | ACL_GROUP))
+        .fold(0, |m, (_, perm, _)| m | perm);
+    entries.push((ACL_MASK, mask, ACL_UNDEFINED_ID));
+    entries.sort_by_key(|(tag, _, id)| (*tag, *id));
+    let mut out = 2u32.to_le_bytes().to_vec();
+    for (tag, perm, id) in entries {
+        out.extend_from_slice(&tag.to_le_bytes());
+        out.extend_from_slice(&perm.to_le_bytes());
+        out.extend_from_slice(&id.to_le_bytes());
+    }
+    out
+}
+
+fn parse_acl(blob: &[u8]) -> Option<Vec<(u16, u16, u32)>> {
+    if blob.len() < 4
+        || u32::from_le_bytes(blob[..4].try_into().ok()?) != 2
+        || (blob.len() - 4) % 8 != 0
+    {
+        return None;
+    }
+    Some(
+        blob[4..]
+            .chunks(8)
+            .map(|c| {
+                (
+                    u16::from_le_bytes([c[0], c[1]]),
+                    u16::from_le_bytes([c[2], c[3]]),
+                    u32::from_le_bytes([c[4], c[5], c[6], c[7]]),
+                )
+            })
+            .collect(),
+    )
+}
+
+/// D69: `user` may use the running Incus socket at once, as incus-admin will
+/// let them from their next login. The entry is on the live socket only: the
+/// next socket Incus creates has none.
+fn grant_socket_access(env: &Env, user: &nix::unistd::User) -> Result<J, String> {
+    use std::os::unix::fs::MetadataExt;
+    let path = incus_socket(env);
+    let meta = std::fs::metadata(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let name = "system.posix_acl_access";
+    let mut buf = vec![0u8; 1024];
+    let existing = match rustix::fs::getxattr(&path, name, &mut buf) {
+        Ok(n) => parse_acl(&buf[..n]),
+        Err(_) => None,
+    }
+    .unwrap_or_else(|| {
+        let mode = meta.mode();
+        vec![
+            (ACL_USER_OBJ, ((mode >> 6) & 7) as u16, ACL_UNDEFINED_ID),
+            (ACL_GROUP_OBJ, ((mode >> 3) & 7) as u16, ACL_UNDEFINED_ID),
+            (ACL_OTHER, (mode & 7) as u16, ACL_UNDEFINED_ID),
+        ]
+    });
+    let acl = socket_acl_with_user(&existing, user.uid.as_raw());
+    rustix::fs::setxattr(&path, name, &acl, rustix::fs::XattrFlags::empty())
+        .map_err(|e| format!("grant {} access to {}: {e}", user.name, path.display()))?;
+    Ok(json!({"path": path.display().to_string(), "user": user.name}))
+}
+
+/// D69 `host-agent setup --user <name>`, as root: what install_virtualization_stack
+/// and ensure_oci_builder do by default, for `name`, and then access to the
+/// running Incus socket. Each step is a no-op when it is already in place.
+pub fn setup_host(env: &Env, incus: &Incus, name: &str) -> Result<J, String> {
+    if !nix::unistd::geteuid().is_root() {
+        return Err("setup needs root: run `npx @opute/host-agent setup` as yourself, which asks for your password, \
+                    or `sudo host-agent setup --user <you>`"
+            .into());
+    }
+    let name = name.trim();
+    if name.is_empty() {
+        return Err("setup requires --user, the user who runs the agent".into());
+    }
+    if name == "root" {
+        return Err("setup is for the user who runs the agent, not root".into());
+    }
+    let user = match nix::unistd::User::from_name(name) {
+        Ok(Some(user)) => user,
+        _ => return Err(format!("setup: no user {}", crate::goerr::quote(name))),
+    };
+    let owner = Owner {
+        instance_id: "",
+        owner_instance: "",
+    };
+    let args = InstallArgs {
+        package_name: String::new(),
+        qemu_package: String::new(),
+        gpu_packages: Vec::new(),
+        channel: String::new(),
+        version: String::new(),
+        install_qemu: false,
+        admin_user: user.name.clone(),
+    };
+    let stack = install_incus_stack(env, &owner, incus, &args)
+        .map_err(|e| format!("setup: install Incus: {e}"))?;
+    let command = crate::ociops::host_command(env.clone());
+    let builder = crate::ociops::ensure_builder(env, &command, "auto")
+        .map_err(|e| format!("setup: install the image builder: {e}"))?;
+    let access = grant_socket_access(env, &user).map_err(|e| format!("setup: {e}"))?;
+    Ok(json!({
+        "incus": stack,
+        "incusAdmin": user.name,
+        "imageBuilder": builder,
+        "socketAccess": access,
+    }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// D69: the socket entry is the blob `setfacl -m u:UID:rw` writes for a
+    /// 0660 socket, and setting it again changes nothing.
+    #[test]
+    fn socket_acl_entry_gives_the_user_read_and_write() {
+        let minimal = [
+            (ACL_USER_OBJ, 6, ACL_UNDEFINED_ID),
+            (ACL_GROUP_OBJ, 6, ACL_UNDEFINED_ID),
+            (ACL_OTHER, 0, ACL_UNDEFINED_ID),
+        ];
+        let acl = socket_acl_with_user(&minimal, 1001);
+        let mut want = 2u32.to_le_bytes().to_vec();
+        for (tag, perm, id) in [
+            (0x01u16, 6u16, u32::MAX),
+            (0x02, 6, 1001),
+            (0x04, 6, u32::MAX),
+            (0x10, 6, u32::MAX),
+            (0x20, 0, u32::MAX),
+        ] {
+            want.extend_from_slice(&tag.to_le_bytes());
+            want.extend_from_slice(&perm.to_le_bytes());
+            want.extend_from_slice(&id.to_le_bytes());
+        }
+        assert_eq!(acl, want);
+        let again = socket_acl_with_user(&parse_acl(&acl).unwrap(), 1001);
+        assert_eq!(again, acl);
+        // Another user's entry stays.
+        let both = parse_acl(&socket_acl_with_user(&parse_acl(&acl).unwrap(), 1002)).unwrap();
+        assert!(both.contains(&(ACL_USER, 6, 1001)) && both.contains(&(ACL_USER, 6, 1002)));
+        assert_eq!(parse_acl(b"\x01\x00\x00\x00"), None);
+    }
 
     #[test]
     fn incus_candidate_satisfies_go_cases() {
