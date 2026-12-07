@@ -703,6 +703,15 @@ class GuestState(unittest.TestCase):
         c = ["table inet incus {", "\tchain a {", "\t\trule changed", "\t}", "\tchain b {", "\t\trule b", "\t}", "}"]
         self.assertNotEqual(state.nft_blocks(a), state.nft_blocks(c))
 
+    def test_a_restore_ignores_the_release_upgrade_stamp_only(self):
+        sys.path.insert(0, str(E2E / "devvm"))
+        import devvm
+        stamp = "/var/lib/ubuntu-release-upgrader/release-upgrade-available"
+        baseline = {"files": {stamp: {"sha256": "a"}, "/etc/hosts": {"sha256": "b"}}}
+        self.assertEqual(devvm.restore_diff(baseline, {"files": {stamp: {"sha256": "e"}, "/etc/hosts": {"sha256": "b"}}}), [])
+        self.assertEqual([d["path"] for d in devvm.restore_diff(baseline, {"files": {stamp: {"sha256": "a"}}})],
+                         ["files//etc/hosts"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,52 @@
+
+running 5 tests
+cli::tests::setup_needs_root_and_a_user --- FAILED
+incus::tests::a_missing_stack_names_setup --- FAILED
+cli::tests::dispatch_errors_match_go --- FAILED
+hostexec::tests::a_refused_package_step_names_setup --- FAILED
+incus::tests::a_refused_incus_socket_says_how_to_get_access --- FAILED
+
+failures:
+
+---- cli::tests::setup_needs_root_and_a_user stdout ----
+
+thread 'cli::tests::setup_needs_root_and_a_user' (2687723) panicked at crates/host-agent/src/cli.rs:1024:9:
+assertion `left == right` failed
+  left: Err("unknown command \"setup\"; use standalone, serve, public-mcp, recipe, provider, or help")
+ right: Err("setup needs root: run `npx @opute/host-agent setup` as yourself, which asks for your password, or `sudo host-agent setup --user <you>`")
+
+---- incus::tests::a_missing_stack_names_setup stdout ----
+
+thread 'incus::tests::a_missing_stack_names_setup' (2687725) panicked at crates/host-agent/src/incus.rs:1180:9:
+virtualization_stack_absent: the incus virtualization stack is not installed on this host; install it with install_virtualization_stack
+
+---- cli::tests::dispatch_errors_match_go stdout ----
+
+thread 'cli::tests::dispatch_errors_match_go' (2687722) panicked at crates/host-agent/src/cli.rs:945:9:
+assertion `left == right` failed
+  left: Err("unknown command \"bogus\"; use standalone, serve, public-mcp, recipe, provider, or help")
+ right: Err("unknown command \"bogus\"; use standalone, serve, public-mcp, recipe, provider, setup, or help")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- hostexec::tests::a_refused_package_step_names_setup stdout ----
+
+thread 'hostexec::tests::a_refused_package_step_names_setup' (2687724) panicked at crates/host-agent/src/hostexec.rs:365:13:
+sudo: a password is required
+
+---- incus::tests::a_refused_incus_socket_says_how_to_get_access stdout ----
+
+thread 'incus::tests::a_refused_incus_socket_says_how_to_get_access' (2687726) panicked at crates/host-agent/src/incus.rs:1141:9:
+Error: You don't have the needed permissions to talk to the incus daemon (socket path: /var/lib/incus/unix.socket); houman is not in incus-admin: install_virtualization_stack adds it, or run `sudo usermod -aG incus-admin houman`; then log in again and restart the agent
+
+
+
+failures:
+    cli::tests::dispatch_errors_match_go
+    cli::tests::setup_needs_root_and_a_user
+    hostexec::tests::a_refused_package_step_names_setup
+    incus::tests::a_missing_stack_names_setup
+    incus::tests::a_refused_incus_socket_says_how_to_get_access
+
+test result: FAILED. 0 passed; 5 failed; 0 ignored; 0 measured; 494 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p opute-host-agent --lib`

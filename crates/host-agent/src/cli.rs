@@ -38,12 +38,13 @@ impl Io<'_> {
     }
 }
 
-const COMMANDS: [&str; 6] = [
+const COMMANDS: [&str; 7] = [
     "standalone",
     "serve",
     "public-mcp",
     "recipe",
     "provider",
+    "setup",
     "help",
 ];
 
@@ -60,13 +61,14 @@ pub fn run(args: &[String], env: Env, io: &mut Io<'_>) -> Result<()> {
         "public-mcp" => run_public_mcp(&rest, env, io),
         "recipe" => run_recipe(&rest, env, io),
         "provider" => run_provider(&rest, env, io),
+        "setup" => run_setup(&rest, env, io),
         "oauth" => run_oauth(&rest, env, io),
         "help" => {
             let _ = io.stdout.write_all(USAGE.as_bytes());
             Ok(())
         }
         other => Err(go_err!(
-            "unknown command {}; use standalone, serve, public-mcp, recipe, provider, or help",
+            "unknown command {}; use standalone, serve, public-mcp, recipe, provider, setup, or help",
             quote(other)
         )),
     }
@@ -87,7 +89,7 @@ fn split_command(args: &[String]) -> (String, Vec<String>) {
     (trimmed.into(), args[1..].to_vec())
 }
 
-const USAGE: &str = "Usage: opute-host-agent [standalone|serve|public-mcp|recipe|provider|help] [flags]
+const USAGE: &str = "Usage: opute-host-agent [standalone|serve|public-mcp|recipe|provider|setup|help] [flags]
 
   opute-host-agent                   MCP server only (HTTP)
   opute-host-agent serve             MCP server only (HTTP)
@@ -96,6 +98,7 @@ const USAGE: &str = "Usage: opute-host-agent [standalone|serve|public-mcp|recipe
   opute-host-agent recipe status --run-id RUN_ID
   opute-host-agent public-mcp --allow-mutations --binding-id ID --endpoint https://host.example/mcp --local-target http://127.0.0.1:3004/mcp --token-file ~/.config/opute/tunnels/ID.env [--origin-host-id ID]
   opute-host-agent provider install --allow-mutations --source ./plugin.yaml --activate
+  sudo opute-host-agent setup --user NAME   install Incus and podman for NAME (npx @opute/host-agent setup runs it)
 
 recipe, provider and public-mcp run in this process on the agent's state, so
 they refuse while an agent holds it. Calls that change the host need
@@ -552,6 +555,32 @@ fn run_provider(args: &[String], env: Env, io: &mut Io<'_>) -> Result<()> {
     )
 }
 
+/// D69 `setup --user NAME`: prepares the host as root, so the agent NAME runs
+/// needs no root afterwards. It takes no agent identity and opens no state.
+fn run_setup(args: &[String], env: Env, io: &mut Io<'_>) -> Result<()> {
+    let fs = FlagSet::new("setup").string("user", "", "the user who runs the agent");
+    let flags = parse(&fs, args, io)?;
+    let cfg = crate::config::Config::load(&env);
+    let incus = crate::incus::Incus {
+        binary: crate::incus::provider_binary(&cfg.env),
+        env: cfg.env.clone(),
+        instance_id: cfg.instance_id.clone(),
+        ownership_mode: cfg.ownership_mode.clone(),
+        agent_id: cfg.remote_agent_id.clone(),
+        tenant_id: cfg.tenant_id.clone(),
+        network_name: cfg.incus_network_name.trim().to_string(),
+        network_address: cfg.incus_network_address.trim().to_string(),
+    };
+    let done = crate::hostvirt::setup_host(&cfg.env, &incus, &flags.string("user"))
+        .map_err(|e| go_err!("{e}"))?;
+    let _ = writeln!(
+        io.stdout,
+        "{}",
+        serde_json::to_string_pretty(&done).unwrap_or_default()
+    );
+    Ok(())
+}
+
 const OAUTH_USAGE: &str =
     "usage: opute-host-agent oauth <command> [--env-file FILE] [--state-dir DIR] [args]
 
@@ -944,7 +973,7 @@ mod tests {
     fn dispatch_errors_match_go() {
         assert_eq!(
             run_capture(&["bogus"], &[]).0,
-            Err("unknown command \"bogus\"; use standalone, serve, public-mcp, recipe, provider, or help".into())
+            Err("unknown command \"bogus\"; use standalone, serve, public-mcp, recipe, provider, setup, or help".into())
         );
         assert_eq!(
             run_capture(&["recipe"], &[]).0,
@@ -1012,6 +1041,20 @@ mod tests {
             run_capture(&["serve"], &[("OPUTE_TRANSPORT", "stdio")]).0,
             Err("invalid --transport \"stdio\": only Streamable HTTP (http) is supported".into())
         );
+    }
+
+    /// D69: setup runs only as root, for a named user other than root.
+    #[test]
+    fn setup_needs_root_and_a_user() {
+        if nix::unistd::geteuid().is_root() {
+            return;
+        }
+        let (r, out, _) = run_capture(&["setup", "--user", "alice"], &[]);
+        assert_eq!(
+            r,
+            Err("setup needs root: run `npx @opute/host-agent setup` as yourself, which asks for your password, or `sudo host-agent setup --user <you>`".into())
+        );
+        assert_eq!(out, "");
     }
 
     #[test]
