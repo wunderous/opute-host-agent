@@ -43,7 +43,7 @@ when Incus restarts or the host reboots, and by then the manager has the group.
     `index.js`.
   - The ACL encoding test (`socket_acl_with_user`, the bytes `setfacl -m u:UID:rw` writes for a 0660 socket) has no
     0.7.4 counterpart to fail on; the journey's `acl` step reads the entry back from the kernel.
-  - Agent: 478 tests pass. Launcher: 31 pass. The root refusal runs under `unshare -r`.
+  - Agent: 477 unit tests pass, with `rust-check`, the suites and the fuzz targets. Launcher: 31 pass. The root refusal runs under `unshare -r`.
 - **Failing first: run `m53-before`.** Journey `m53.setup` with the published 0.7.5 launcher and the v0.7.4
   binary, on a draft of the journey:
   - `install_virtualization_stack` and `ensure_oci_builder` were refused by `sudo -n` with no remedy;
